@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Ascend">
+<meta name="theme-color" content="#05070f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<title>Ascend</title>
+<style>
+:root{--bg:#05070f;--panel:#0a1222;--panel2:#0e1a31;--line:#1d3557;--glow:#4fd1ff;--glow2:#7b5cff;--text:#e6f1ff;--dim:#8ea3c2;--good:#3ee08f;--bad:#ff5c7a;--gold:#ffd166}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+body{min-height:100vh;padding-top:env(safe-area-inset-top);padding-bottom:calc(70px + env(safe-area-inset-bottom));background:radial-gradient(120% 60% at 50% -10%,#10234a 0%,var(--bg) 60%) fixed}
+body.noNav{padding-bottom:env(safe-area-inset-bottom)}
+header{display:flex;align-items:center;justify-content:space-between;padding:10px 16px 4px;max-width:560px;margin:0 auto}
+.logo{font-weight:800;letter-spacing:.32em;font-size:15px;color:var(--glow);text-shadow:0 0 12px rgba(79,209,255,.6)}
+.pill{font-size:12px;color:var(--dim);border:1px solid var(--line);border-radius:99px;padding:4px 10px}
+main{padding:8px 16px 24px;max-width:560px;margin:0 auto}
+.panel{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.sys{border-color:rgba(79,209,255,.55);box-shadow:0 0 22px rgba(79,209,255,.18),inset 0 0 18px rgba(79,209,255,.06)}
+.h{font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--glow);margin:0 0 10px;font-weight:700}
+.muted{color:var(--dim);font-size:13px}
+.row{display:flex;align-items:center;gap:10px}
+.between{justify-content:space-between}
+.wrap{flex-wrap:wrap}
+.grow{flex:1}
+.bar{height:10px;background:#071020;border:1px solid var(--line);border-radius:99px;overflow:hidden}
+.bar>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--glow2),var(--glow));box-shadow:0 0 10px var(--glow);transition:width .4s}
+.bar.good>i{background:linear-gradient(90deg,#1fae6a,var(--good));box-shadow:0 0 10px var(--good)}
+button{font:inherit;font-size:15px;color:var(--text);background:#12203a;border:1px solid var(--line);border-radius:10px;padding:10px 14px;cursor:pointer}
+button:active{transform:scale(.97)}
+button:disabled{opacity:.4}
+.primary{background:linear-gradient(90deg,#173a70,#2b2378);border-color:var(--glow);box-shadow:0 0 14px rgba(79,209,255,.35);font-weight:700;letter-spacing:.04em}
+.danger{border-color:var(--bad);color:var(--bad)}
+.full{width:100%}
+.sm{padding:7px 11px;font-size:14px}
+.big{font-size:44px;font-weight:800;line-height:1}
+.lv{font-size:56px;font-weight:800;line-height:1;text-shadow:0 0 18px rgba(79,209,255,.5)}
+.rank{display:inline-flex;align-items:center;justify-content:center;width:46px;height:46px;border-radius:12px;border:2px solid currentColor;font-weight:900;font-size:24px;box-shadow:0 0 14px currentColor inset}
+.stat{display:flex;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px solid rgba(29,53,87,.6)}
+.stat:last-child{border-bottom:0}
+.stat b{font-size:20px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{padding:7px 12px;border-radius:99px;font-size:14px}
+.chip.on{border-color:var(--glow);color:var(--glow);box-shadow:0 0 10px rgba(79,209,255,.3)}
+.grid6{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.rbtn{padding:12px 0;font-weight:900;font-size:18px}
+.rbtn.on{box-shadow:0 0 14px currentColor;border-color:currentColor}
+.task{padding:10px 0;border-bottom:1px solid rgba(29,53,87,.6)}
+.task:last-child{border-bottom:0}
+.num{font-variant-numeric:tabular-nums}
+.exi{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid rgba(29,53,87,.6)}
+.exi:last-child{border-bottom:0}
+.tag{font-size:11px;padding:2px 7px;border-radius:6px;border:1px solid var(--line);color:var(--dim);text-transform:uppercase;letter-spacing:.08em}
+.done{color:var(--good)}
+.timer{font-size:64px;font-weight:800;text-align:center;font-variant-numeric:tabular-nums;text-shadow:0 0 18px rgba(79,209,255,.5);margin:6px 0}
+.center{text-align:center}
+.mt{margin-top:12px}
+input,select,textarea{font:inherit;font-size:16px;color:var(--text);background:#071020;border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%}
+label{display:block;font-size:13px;color:var(--dim);margin:12px 0 6px}
+nav#tabs{position:fixed;bottom:0;left:0;right:0;display:flex;background:rgba(5,7,15,.94);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav#tabs button{flex:1;background:none;border:0;border-radius:0;padding:9px 0 10px;font-size:11px;color:var(--dim);display:flex;flex-direction:column;align-items:center;gap:3px}
+nav#tabs button svg{width:22px;height:22px}
+nav#tabs button.on{color:var(--glow)}
+nav#tabs .dot{position:absolute;margin-left:18px;width:8px;height:8px;border-radius:50%;background:var(--bad);box-shadow:0 0 8px var(--bad)}
+#modal{position:fixed;inset:0;background:rgba(2,4,10,.78);display:flex;align-items:center;justify-content:center;padding:24px;z-index:10}
+#modal[hidden]{display:none}
+.mbox{width:100%;max-width:420px;background:linear-gradient(180deg,#0f1e3a,#0a1222);border:1px solid var(--glow);border-radius:16px;padding:18px;box-shadow:0 0 40px rgba(79,209,255,.35);animation:pop .25s ease-out}
+.mbox.bad{border-color:var(--bad);box-shadow:0 0 40px rgba(255,92,122,.35)}
+.mbox.bad .h{color:var(--bad)}
+.mbox.gold{border-color:var(--gold);box-shadow:0 0 40px rgba(255,209,102,.35)}
+.mbox.gold .h{color:var(--gold)}
+.mbody{font-size:15px;line-height:1.45}
+.mbtns{display:flex;gap:8px;margin-top:16px}
+.mbtns button{flex:1}
+@keyframes pop{from{transform:scale(.9);opacity:0}to{transform:scale(1);opacity:1}}
+.listlog{font-size:14px}
+.listlog .exi{align-items:flex-start}
+.xp{font-weight:700;white-space:nowrap}
+.xp.pos{color:var(--good)} .xp.neg{color:var(--bad)}
+.kpi{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.kpi div{background:#071020;border:1px solid var(--line);border-radius:10px;padding:10px}
+.kpi b{display:block;font-size:22px}
+</style>
+</head>
+<body>
+<header id="top"></header>
+<main id="view"></main>
+<nav id="tabs"></nav>
+<div id="modal" hidden></div>
+<script>
+'use strict';
+/* ================= CONFIG ================= */
+const KEY = 'ascend.save.v1';
+const RANKS = ['E','D','C','B','A','S'];
+const RANK_MIN_LEVEL = [1,10,20,35,50,70];
+const TITLES = ['Novice','Awakened','Hunter','Elite Hunter','Vanguard','Monarch'];
+const RANK_COLORS = ['#a3afc2','#6fdc8c','#4fd1ff','#b28cff','#ffb347','#ff5c7a'];
+const GATE = {
+  E:{n:4,sets:2,diff:[1,2],vol:.8, xp:.20},
+  D:{n:5,sets:3,diff:[1,2],vol:1,  xp:.30},
+  C:{n:5,sets:3,diff:[2,3],vol:1.15,xp:.40},
+  B:{n:6,sets:3,diff:[2,4],vol:1.3, xp:.50},
+  A:{n:6,sets:4,diff:[3,4],vol:1.5, xp:.65},
+  S:{n:7,sets:4,diff:[3,5],vol:1.75,xp:.80}
+};
+const FOCUS = {
+  full:  {label:'Full body', plan:['upper','lower','core','cardio']},
+  upper: {label:'Upper',     plan:['upper','upper','core']},
+  lower: {label:'Lower',     plan:['lower','lower','core']},
+  core:  {label:'Core',      plan:['core','core','cardio']},
+  cardio:{label:'Cardio',    plan:['cardio','cardio','lower','core']}
+};
+const STAT_OF = {upper:'STR', lower:'STR', core:'VIT', cardio:'AGI'};
+const STAT_INFO = {STR:'Strength — upper & lower body work', AGI:'Agility — cardio & explosive work', VIT:'Vitality — core & endurance work'};
+const FIT_LABELS = ['Beginner','Intermediate','Advanced'];
+const FIT_MULT = [0.8, 1, 1.2];
+const QUEST_XP_FRAC = 0.35;   // share of the current level's requirement
+const PENALTY_FRAC = 0.25;    // XP lost per missed Daily Quest
+
+// id, name, group, difficulty 1-5, unit, base amount, needs dumbbells, cue
+const EX = [
+ ['kpush','Knee push-ups','upper',1,'reps',10,0,'Knees down, straight line from knees to head.'],
+ ['push','Push-ups','upper',2,'reps',12,0,'Hands under shoulders, chest close to the floor.'],
+ ['wpush','Wide push-ups','upper',2,'reps',12,0,'Hands wider than shoulders.'],
+ ['dips','Chair dips','upper',2,'reps',12,0,'Hands on a sturdy chair edge, lower to 90° at the elbows.'],
+ ['dpush','Diamond push-ups','upper',3,'reps',10,0,'Hands together under your chest, elbows tucked.'],
+ ['pike','Pike push-ups','upper',3,'reps',10,0,'Hips high, lower the top of your head toward the floor.'],
+ ['decl','Decline push-ups','upper',3,'reps',12,0,'Feet on a chair, hands on the floor.'],
+ ['archer','Archer push-ups','upper',4,'reps',8,0,'Shift onto one arm, the other stays straight. Reps per side.'],
+ ['ppush','Pseudo-planche push-ups','upper',5,'reps',8,0,'Hands by your hips, fingers turned out, lean forward.'],
+ ['dbrow','Dumbbell rows','upper',2,'reps',12,1,'Hinge forward, pull the weight to your hip. Reps per side.'],
+ ['dbpress','Dumbbell shoulder press','upper',2,'reps',10,1,'Press overhead without arching your lower back.'],
+ ['dbcurl','Dumbbell curls','upper',1,'reps',12,1,'Elbows pinned to your sides.'],
+ ['sq','Bodyweight squats','lower',1,'reps',15,0,'Sit back, chest up, knees over toes.'],
+ ['bridge','Glute bridges','lower',1,'reps',15,0,'Drive through your heels, squeeze at the top.'],
+ ['calf','Calf raises','lower',1,'reps',20,0,'Rise slowly, pause at the top.'],
+ ['rlunge','Reverse lunges','lower',2,'reps',12,0,'Step back, back knee just above the floor. Reps per side.'],
+ ['sumo','Sumo squats','lower',2,'reps',15,0,'Wide stance, toes turned out.'],
+ ['wallsit','Wall sit','lower',2,'sec',40,0,'Thighs parallel to the floor, back flat on the wall.'],
+ ['bss','Bulgarian split squats','lower',3,'reps',10,0,'Rear foot on a chair. Reps per side.'],
+ ['jsq','Jump squats','lower',3,'reps',12,0,'Land softly, go straight into the next rep.'],
+ ['slbridge','Single-leg glute bridges','lower',3,'reps',10,0,'One foot planted, other leg up. Reps per side.'],
+ ['pistol','Pistol squat negatives','lower',4,'reps',6,0,'Lower slowly on one leg to a chair. Reps per side.'],
+ ['shrimp','Shrimp squats','lower',5,'reps',6,0,'Hold your rear foot, lower the knee to the floor. Reps per side.'],
+ ['goblet','Goblet squats','lower',2,'reps',12,1,'Hold the weight at your chest.'],
+ ['dbrdl','Dumbbell Romanian deadlifts','lower',2,'reps',12,1,'Hinge at the hips, flat back, soft knees.'],
+ ['crunch','Crunches','core',1,'reps',15,0,"Lift your shoulders; don't pull on your neck."],
+ ['plank','Plank','core',1,'sec',30,0,'Straight line from head to heels.'],
+ ['deadbug','Dead bugs','core',1,'reps',12,0,'Lower back stays pressed into the floor.'],
+ ['bike','Bicycle crunches','core',2,'reps',20,0,'Elbow to opposite knee, slow and controlled.'],
+ ['legr','Leg raises','core',2,'reps',12,0,'Legs straight; lower without arching your back.'],
+ ['splank','Side plank','core',2,'sec',30,0,'Hips up. Time per side.'],
+ ['twist','Russian twists','core',2,'reps',20,0,'Lean back slightly, rotate from the torso.'],
+ ['vup','V-ups','core',3,'reps',12,0,'Reach your hands to your feet at the top.'],
+ ['hollow','Hollow hold','core',3,'sec',30,0,'Lower back down, arms and legs extended.'],
+ ['tuckl','Tuck L-sit hold','core',4,'sec',15,0,'Hands on the floor or two chairs, lift hips and knees.'],
+ ['dflag','Dragon flag negatives','core',5,'reps',5,0,'Hold a bench behind your head, lower your body slowly.'],
+ ['jj','Jumping jacks','cardio',1,'sec',40,0,'Steady rhythm.'],
+ ['butt','Butt kicks','cardio',1,'sec',30,0,'Heels to glutes, quick feet.'],
+ ['hk','High knees','cardio',2,'sec',30,0,'Knees to hip height, pump your arms.'],
+ ['mc','Mountain climbers','cardio',2,'sec',30,0,'Hips level, drive knees to chest.'],
+ ['skate','Skaters','cardio',2,'sec',30,0,'Leap side to side, land softly.'],
+ ['burpee','Burpees','cardio',3,'reps',10,0,'Chest to the floor, jump at the top.'],
+ ['sprint','Sprint in place','cardio',3,'sec',30,0,'All-out effort.'],
+ ['tuck','Tuck jumps','cardio',4,'reps',10,0,'Knees to chest, land softly.'],
+ ['bbj','Burpee broad jumps','cardio',5,'reps',8,0,'Burpee, then jump forward as far as you can.']
+];
+const EXM = {};
+EX.forEach(e => EXM[e[0]] = {id:e[0],name:e[1],group:e[2],diff:e[3],unit:e[4],base:e[5],db:!!e[6],cue:e[7]});
+
+/* ================= HELPERS ================= */
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+const pad = n => String(n).padStart(2,'0');
+function todayStr(d = new Date()){ return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; }
+function parseDay(s){ const [y,m,d] = s.split('-').map(Number); return new Date(y, m-1, d); }
+function daysBetween(a,b){ return Math.round((parseDay(b) - parseDay(a)) / 864e5); }
+function xpNeeded(l){ return Math.round(100 * Math.pow(l, 1.5)); }
+function rankIdx(level){ let r = 0; RANK_MIN_LEVEL.forEach((m,i) => { if (level >= m) r = i; }); return r; }
+function fmtTime(sec){ sec = Math.max(0, Math.ceil(sec)); const m = Math.floor(sec/60), s = sec%60; return m ? `${m}:${pad(s)}` : `${s}`; }
+function fmtHMS(ms){ const t = Math.max(0, Math.floor(ms/1000)); return `${Math.floor(t/3600)}:${pad(Math.floor(t/60)%60)}:${pad(t%60)}`; }
+function amountText(unit, n){ return unit === 'sec' ? `${n} s` : unit === 'km' ? `${n} km` : `${n} reps`; }
+function shuffle(a){ for (let i = a.length-1; i > 0; i--){ const j = Math.floor(Math.random()*(i+1)); [a[i],a[j]] = [a[j],a[i]]; } return a; }
+
+/* ================= STATE ================= */
+let S = load();
+let tab = 'status';
+let T = null;            // active timer {kind:'rest'|'work', endAt, total}
+let introStep = 0;
+
+function blank(){
+  return {v:1, p:null, quest:null, workout:null, draft:null, logs:[],
+    settings:{rest:60, sound:true, focus:'full', db:false},
+    counts:{workouts:0, quests:0, missed:0}};
+}
+function load(){
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v) return Object.assign(blank(), s); } catch(e){}
+  return blank();
+}
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){ console.log('save failed', e); } }
+function log(kind, text, xp){ S.logs.unshift({t:Date.now(), kind, text, xp:xp||0}); if (S.logs.length > 400) S.logs.length = 400; }
+
+/* ================= PROGRESSION ================= */
+function addXP(n){
+  const p = S.p; n = Math.round(n); if (n <= 0) return;
+  p.xp += n; p.totalXP += n;
+  const oldRank = rankIdx(p.level);
+  let gained = 0;
+  while (p.xp >= xpNeeded(p.level)){ p.xp -= xpNeeded(p.level); p.level++; p.points += 3; gained++; }
+  if (gained){
+    const nr = rankIdx(p.level);
+    let body = `<div class="center"><div class="lv">Lv. ${p.level}</div><p>You have leveled up${gained>1?` ${gained} times`:''}!</p><p class="muted">+${gained*3} stat points to assign on the Status screen.</p></div>`;
+    if (nr > oldRank) body += `<p class="center">Rank up: <b style="color:${RANK_COLORS[nr]}">${RANKS[nr]}-Rank</b><br>New title: <b>${TITLES[nr]}</b><br><span class="muted">${RANKS[Math.min(5,nr+1)]}-Rank Gates are now open.</span></p>`;
+    modal({title:'System Notice', cls:'gold', body});
+    log('level', `Reached level ${p.level}`, 0);
+  }
+}
+function loseXP(n){ const p = S.p; const lost = Math.min(p.xp, Math.round(n)); p.xp -= lost; return lost; }
+
+/* ================= DAILY QUEST ================= */
+function newQuest(date){
+  const p = S.p, l = p.level;
+  const baseReps = [10,25,50][p.fit], baseKm = [1,2,4][p.fit];
+  const reps = clamp(Math.round(baseReps + (l-1)*2), 5, 100);
+  const km = clamp(Math.round((baseKm + (l-1)*0.15)*2)/2, 0.5, 10);
+  return {date, claimed:false, tasks:[
+    {k:'push', name:'Push-ups', unit:'reps', target:reps, done:0},
+    {k:'sit',  name:'Sit-ups',  unit:'reps', target:reps, done:0},
+    {k:'squat',name:'Squats',   unit:'reps', target:reps, done:0},
+    {k:'run',  name:'Run / walk', unit:'km', target:km, done:0}
+  ]};
+}
+const questComplete = q => q.tasks.every(t => t.done >= t.target);
+function questReward(){ const p = S.p; const bonus = Math.min(0.5, p.streak*0.05); return {xp:Math.round(xpNeeded(p.level)*QUEST_XP_FRAC*(1+bonus)), bonus}; }
+function claimQuest(silent){
+  const q = S.quest; if (!q || q.claimed || !questComplete(q)) return;
+  const p = S.p, r = questReward();
+  q.claimed = true; p.streak++; p.best = Math.max(p.best, p.streak); S.counts.quests++;
+  ['STR','AGI','VIT'].forEach(k => p.stats[k] += 1);
+  log('quest', `Daily Quest complete (streak ${p.streak})`, r.xp);
+  if (!silent) modal({title:'Quest Complete', cls:'gold', body:`<div class="center"><div class="big" style="color:var(--gold)">+${r.xp} XP</div><p>+1 STR · +1 AGI · +1 VIT</p><p class="muted">Streak: ${p.streak} day${p.streak===1?'':'s'}${r.bonus?` (+${Math.round(r.bonus*100)}% streak bonus)`:''}</p></div>`});
+  addXP(r.xp);
+}
+function rollover(){
+  if (!S.p) return;
+  const today = todayStr();
+  if (!S.quest){ S.quest = newQuest(today); save(); return; }
+  if (S.quest.date === today) return;
+  const gap = daysBetween(S.quest.date, today);
+  if (gap < 0){ S.quest = newQuest(today); save(); return; } // clock moved back
+  let missed = 0;
+  if (!S.quest.claimed){ if (questComplete(S.quest)) claimQuest(true); else missed++; }
+  missed += gap - 1;                       // days the app wasn't opened at all
+  missed = Math.min(missed, 7);
+  if (missed > 0){
+    const lost = loseXP(xpNeeded(S.p.level) * PENALTY_FRAC * missed);
+    const hadStreak = S.p.streak;
+    S.p.streak = 0; S.counts.missed += missed;
+    log('penalty', `Missed ${missed} Daily Quest${missed>1?'s':''}`, -lost);
+    modal({title:'Penalty', cls:'bad', body:`<p>You failed to complete <b>${missed}</b> Daily Quest${missed>1?'s':''}.</p><p><b style="color:var(--bad)">−${lost} XP</b>${hadStreak?` · ${hadStreak}-day streak lost`:''}</p><p class="muted">Levels are never lost, only progress toward the next one.</p>`});
+  }
+  S.quest = newQuest(today);
+  save();
+}
+
+/* ================= GATES (WORKOUTS) ================= */
+function pickEx(group, diff, db, used){
+  const ok = e => e.group === group && (!e.db || db) && !used.has(e.id);
+  const all = Object.values(EXM).filter(ok);
+  let pool = all.filter(e => e.diff >= diff[0] && e.diff <= diff[1]);
+  if (!pool.length) pool = all.filter(e => e.diff >= diff[0]-1 && e.diff <= diff[1]+1);
+  if (!pool.length) pool = all;
+  return pool.length ? pool[Math.floor(Math.random()*pool.length)] : null;
+}
+function makeItem(ex, rank){
+  const g = GATE[rank], m = g.vol * FIT_MULT[S.p.fit];
+  const target = ex.unit === 'sec' ? Math.max(10, Math.round(ex.base*m/5)*5) : Math.max(3, Math.round(ex.base*m));
+  return {id:ex.id, sets:g.sets, target, done:0};
+}
+function generate(rank){
+  const g = GATE[rank], plan = FOCUS[S.settings.focus].plan, used = new Set(), items = [];
+  for (let i = 0; i < g.n; i++){
+    const ex = pickEx(plan[i % plan.length], g.diff, S.settings.db, used);
+    if (!ex) continue; used.add(ex.id); items.push(makeItem(ex, rank));
+  }
+  S.draft = {rank, focus:S.settings.focus, items};
+  save(); render();
+}
+function gateXP(w, completion){
+  const pr = rankIdx(S.p.level), gr = RANKS.indexOf(w.rank);
+  const below = Math.max(0, pr - gr);
+  const mult = Math.max(0.25, 1 - 0.35*below);
+  return Math.round(xpNeeded(S.p.level) * GATE[w.rank].xp * mult * completion);
+}
+function startGate(){
+  if (!S.draft) return;
+  S.workout = {rank:S.draft.rank, focus:S.draft.focus, items:S.draft.items, idx:0, started:Date.now()};
+  S.draft = null; T = null; save(); keepAwake(true); render();
+}
+function nextIncomplete(w, from){
+  for (let k = 1; k <= w.items.length; k++){ const i = (from + k) % w.items.length; if (w.items[i].done < w.items[i].sets) return i; }
+  return -1;
+}
+function completeSet(){
+  const w = S.workout; if (!w) return;
+  const it = w.items[w.idx];
+  it.done = Math.min(it.sets, it.done + 1);
+  T = null;
+  if (it.done >= it.sets){
+    const n = nextIncomplete(w, w.idx);
+    if (n === -1){ save(); finishGate(); return; }
+    w.idx = n;
+  }
+  T = {kind:'rest', endAt:Date.now() + S.settings.rest*1000, total:S.settings.rest};
+  save(); render();
+}
+function finishGate(){
+  const w = S.workout; if (!w) return;
+  const total = w.items.reduce((a,i) => a + i.sets, 0), done = w.items.reduce((a,i) => a + i.done, 0);
+  const completion = total ? done/total : 0;
+  S.workout = null; T = null; keepAwake(false);
+  if (done === 0){ save(); render(); return; }
+  const xp = gateXP(w, completion), p = S.p;
+  w.items.forEach(i => { p.stats[STAT_OF[EXM[i.id].group]] += 0.4 * (i.done/i.sets); });
+  S.counts.workouts++;
+  const mins = Math.max(1, Math.round((Date.now() - w.started)/60000));
+  const cleared = completion >= 1;
+  log('gate', `${w.rank}-Rank ${FOCUS[w.focus].label} Gate ${cleared?'cleared':`exited (${Math.round(completion*100)}%)`} · ${mins} min`, xp);
+  modal({title:cleared?'Gate Cleared':'Gate Exited', cls:cleared?'gold':'', body:`<div class="center"><div class="big" style="color:var(--gold)">+${xp} XP</div><p>${w.rank}-Rank · ${FOCUS[w.focus].label} · ${mins} min</p><p class="muted">${done}/${total} sets completed</p></div>`});
+  addXP(xp);
+  save(); tab = 'status'; render();
+}
+
+/* ================= TIMERS / AUDIO / WAKE LOCK ================= */
+let AC = null, WL = null;
+function unlockAudio(){
+  if (!AC){ try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch(e){} }
+  if (AC && AC.state === 'suspended') AC.resume();
+}
+function beep(times){
+  if (!AC || !S.settings.sound) return;
+  for (let i = 0; i < times; i++){
+    const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime + i*0.28;
+    o.type = 'sine'; o.frequency.value = 880; o.connect(g); g.connect(AC.destination);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.35, t+0.02); g.gain.exponentialRampToValueAtTime(0.0001, t+0.22);
+    o.start(t); o.stop(t+0.25);
+  }
+}
+async function keepAwake(on){
+  try {
+    if (on && 'wakeLock' in navigator && !WL){ WL = await navigator.wakeLock.request('screen'); WL.addEventListener('release', () => WL = null); }
+    if (!on && WL){ await WL.release(); WL = null; }
+  } catch(e){}
+}
+function tick(){
+  if (T){
+    const left = (T.endAt - Date.now())/1000;
+    const el = $('#tval'); if (el) el.textContent = fmtTime(left);
+    const bar = $('#tbar'); if (bar) bar.style.width = (100 * (1 - Math.max(0,left)/T.total)) + '%';
+    if (left <= 0){
+      const kind = T.kind; T = null; beep(kind === 'rest' ? 2 : 3);
+      if (kind === 'work') completeSet(); else render();
+    }
+  }
+  const qt = $('#qtime');
+  if (qt){ const mid = new Date(); mid.setHours(24,0,0,0); qt.textContent = fmtHMS(mid - Date.now()); }
+}
+
+/* ================= MODAL ================= */
+const MQ = [];
+function modal(o){ MQ.push(o); if (MQ.length === 1) drawModal(); }
+function drawModal(){
+  const m = $('#modal'), o = MQ[0];
+  if (!o){ m.hidden = true; m.innerHTML = ''; return; }
+  const btns = o.btns || [{label:'OK', primary:true}];
+  m.hidden = false;
+  m.innerHTML = `<div class="mbox ${o.cls||''}" role="dialog"><div class="h">${o.title}</div><div class="mbody">${o.body}</div><div class="mbtns">${btns.map((b,i) => `<button class="${b.primary?'primary':''} ${b.danger?'danger':''}" data-mi="${i}">${b.label}</button>`).join('')}</div></div>`;
+  const inp = m.querySelector('input,textarea'); if (inp) setTimeout(() => inp.focus(), 50);
+}
+function confirmBox(title, body, okLabel, fn, danger){
+  modal({title, body, btns:[{label:'Cancel'}, {label:okLabel, primary:!danger, danger:!!danger, fn}]});
+}
+
+/* ================= ICONS ================= */
+const ICON = {
+  status:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="7" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>',
+  quest:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3 6 6 .9-4.5 4.3 1 6.3L12 16.8 6.5 19.5l1-6.3L3 8.9 9 8z"/></svg>',
+  gates:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 21V9a7 7 0 0114 0v12"/><path d="M3 21h18M9 21v-6h6v6"/></svg>',
+  log:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>',
+  settings:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg>'
+};
+
+/* ================= RENDER ================= */
+function render(){
+  const v = $('#view'), nav = $('#tabs'), top = $('#top');
+  if (!S.p){
+    document.body.classList.add('noNav'); nav.innerHTML = ''; top.innerHTML = `<div class="logo">ASCEND</div>`;
+    v.innerHTML = renderIntro(); return;
+  }
+  document.body.classList.remove('noNav');
+  const p = S.p, r = rankIdx(p.level);
+  top.innerHTML = `<div class="logo">ASCEND</div><div class="pill">Lv ${p.level} · <b style="color:${RANK_COLORS[r]}">${RANKS[r]}</b>-Rank</div>`;
+  const questDot = S.quest && !S.quest.claimed;
+  nav.innerHTML = [['status','Status'],['quest','Quest'],['gates',S.workout?'In Gate':'Gates'],['log','Log'],['settings','Settings']]
+    .map(([k,l]) => `<button data-a="tab" data-t="${k}" class="${tab===k?'on':''}">${ICON[k]}${k==='quest'&&questDot?'<span class="dot"></span>':''}${l}</button>`).join('');
+  const fn = {status:renderStatus, quest:renderQuest, gates:S.workout?renderWorkout:renderGates, log:renderLog, settings:renderSettings}[tab];
+  v.innerHTML = fn();
+  tick();
+}
+
+function renderIntro(){
+  if (introStep === 0) return `
+    <div class="panel sys mt" style="margin-top:18vh">
+      <div class="h">System Notice</div>
+      <p style="font-size:18px;line-height:1.5">You have met the conditions to become a <b>Player</b>.</p>
+      <p class="muted">Complete Daily Quests and clear Gates to level up. Failing a Daily Quest carries a penalty.</p>
+      <p style="font-size:17px">Will you accept?</p>
+      <div class="row mt"><button class="full primary" data-a="intro1">Accept</button></div>
+    </div>`;
+  return `
+    <div class="panel sys mt" style="margin-top:8vh">
+      <div class="h">Player Registration</div>
+      <label for="nm">Player name</label>
+      <input id="nm" maxlength="24" placeholder="Your name" autocomplete="off">
+      <label>Current fitness</label>
+      <div class="chips" id="fitchips">${FIT_LABELS.map((l,i) => `<button class="chip ${i===0?'on':''}" data-a="pickfit" data-i="${i}">${l}</button>`).join('')}</div>
+      <p class="muted mt">This sets your starting Daily Quest size and workout volume. Quests grow as you level up.</p>
+      <button class="full primary mt" data-a="register">Begin</button>
+      <p class="muted mt" style="font-size:12px">This app gives general fitness activities, not medical advice. Check with a doctor before starting a new exercise routine.</p>
+    </div>`;
+}
+
+function renderStatus(){
+  const p = S.p, r = rankIdx(p.level), need = xpNeeded(p.level);
+  const next = r < 5 ? `Next rank (${RANKS[r+1]}) at Lv ${RANK_MIN_LEVEL[r+1]}` : 'Highest rank reached';
+  const q = S.quest, qDone = q ? q.tasks.filter(t => t.done >= t.target).length : 0;
+  return `
+  <div class="panel sys">
+    <div class="h">Status</div>
+    <div class="row between">
+      <div><div class="muted">Player</div><div style="font-size:22px;font-weight:700">${esc(p.name)}</div><div class="muted">Title: <b style="color:var(--text)">${TITLES[r]}</b></div></div>
+      <div class="rank" style="color:${RANK_COLORS[r]}">${RANKS[r]}</div>
+    </div>
+    <div class="row mt" style="align-items:flex-end;gap:14px">
+      <div><div class="muted">Level</div><div class="lv">${p.level}</div></div>
+      <div class="grow"><div class="row between muted num"><span>XP</span><span>${p.xp} / ${need}</span></div><div class="bar"><i style="width:${100*p.xp/need}%"></i></div><div class="muted" style="margin-top:6px;font-size:12px">${next}</div></div>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="row between"><div class="h" style="margin:0">Stats</div>${p.points?`<span class="pill" style="color:var(--gold);border-color:var(--gold)">${p.points} points to assign</span>`:''}</div>
+    ${['STR','AGI','VIT'].map(k => `<div class="stat"><div><b>${k}</b> <span class="muted" style="font-size:12px">${STAT_INFO[k]}</span></div><div class="row"><b class="num">${Math.floor(p.stats[k])}</b>${p.points?`<button class="sm" data-a="alloc" data-s="${k}">+</button>`:''}</div></div>`).join('')}
+  </div>
+  <div class="panel">
+    <div class="h">Today</div>
+    <div class="row between"><span>Daily Quest</span><b class="${q&&q.claimed?'done':''}">${q&&q.claimed?'Complete ✓':`${qDone}/4 tasks`}</b></div>
+    <div class="row between mt"><span>Streak</span><b>${p.streak} day${p.streak===1?'':'s'} <span class="muted">(best ${p.best})</span></b></div>
+    <div class="row mt" style="gap:8px">
+      ${q&&!q.claimed?`<button class="grow primary" data-a="tab" data-t="quest">Open Daily Quest</button>`:''}
+      <button class="grow ${q&&!q.claimed?'':'primary'}" data-a="tab" data-t="gates">${S.workout?'Return to Gate':'Enter a Gate'}</button>
+    </div>
+  </div>`;
+}
+
+function renderQuest(){
+  const q = S.quest, r = questReward();
+  const d = parseDay(q.date).toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'});
+  const complete = questComplete(q);
+  return `
+  <div class="panel sys">
+    <div class="h">Daily Quest · ${d}</div>
+    <p style="margin:0 0 6px;font-weight:700">Preparations to become powerful.</p>
+    ${q.claimed ? `<p class="done">Quest complete. A new quest arrives at midnight.</p>` :
+      `<p class="muted" style="margin:0">Time remaining: <b class="num" id="qtime" style="color:var(--text)"></b></p>`}
+    <div class="mt">
+    ${q.tasks.map(t => {
+      const pct = Math.min(100, 100*t.done/t.target), ok = t.done >= t.target;
+      const steps = t.unit === 'km' ? [[0.5,'+0.5'],[1,'+1']] : [[1,'+1'],[5,'+5'],[10,'+10']];
+      return `<div class="task">
+        <div class="row between"><b>${t.name}</b><button class="sm num ${ok?'done':''}" data-a="qset" data-k="${t.k}" ${q.claimed?'disabled':''}>${t.done} / ${t.target}${t.unit==='km'?' km':''} ${ok?'✓':''}</button></div>
+        <div class="bar ${ok?'good':''}" style="margin:8px 0"><i style="width:${pct}%"></i></div>
+        ${q.claimed?'':`<div class="row" style="gap:6px">${steps.map(([n,l]) => `<button class="sm grow" data-a="qadd" data-k="${t.k}" data-n="${n}">${l}</button>`).join('')}<button class="sm" data-a="qadd" data-k="${t.k}" data-n="${t.unit==='km'?-0.5:-1}" aria-label="Undo">−</button></div>`}
+      </div>`;}).join('')}
+    </div>
+  </div>
+  ${q.claimed ? '' : `
+  <div class="panel">
+    <div class="row between"><span class="muted">Reward</span><b style="color:var(--gold)">+${r.xp} XP · +1 all stats</b></div>
+    ${r.bonus?`<p class="muted" style="margin:6px 0 0">Includes +${Math.round(r.bonus*100)}% streak bonus.</p>`:''}
+    <p class="muted" style="margin:6px 0 0">Warning: an unfinished quest at midnight costs ${Math.round(PENALTY_FRAC*100)}% of this level's XP and resets your streak.</p>
+    <button class="full primary mt" data-a="claim" ${complete?'':'disabled'}>${complete?'Claim reward':'Complete all tasks to claim'}</button>
+  </div>`}`;
+}
+
+function renderGates(){
+  const pr = rankIdx(S.p.level), maxR = Math.min(5, pr+1);
+  const d = S.draft;
+  let html = `
+  <div class="panel sys">
+    <div class="h">Gate Selection</div>
+    <label style="margin-top:0">Focus</label>
+    <div class="chips">${Object.entries(FOCUS).map(([k,f]) => `<button class="chip ${S.settings.focus===k?'on':''}" data-a="focus" data-f="${k}">${f.label}</button>`).join('')}</div>
+    <label>Equipment</label>
+    <div class="chips"><button class="chip ${!S.settings.db?'on':''}" data-a="db" data-v="0">Bodyweight</button><button class="chip ${S.settings.db?'on':''}" data-a="db" data-v="1">+ Dumbbells</button></div>
+    <label>Gate rank <span class="muted">(you can enter up to one rank above your own)</span></label>
+    <div class="grid6">${RANKS.map((R,i) => `<button class="rbtn ${d&&d.rank===R?'on':''}" style="color:${RANK_COLORS[i]}" data-a="gen" data-r="${R}" ${i>maxR?'disabled':''}>${i>maxR?'🔒':R}</button>`).join('')}</div>
+    <p class="muted" style="margin:10px 0 0;font-size:12px">Higher ranks: more exercises, more sets, harder moves, more XP. Gates below your rank give reduced XP.</p>
+  </div>`;
+  if (d){
+    const g = GATE[d.rank], est = gateXP(d, 1);
+    html += `
+    <div class="panel">
+      <div class="row between"><div class="h" style="margin:0"><span style="color:${RANK_COLORS[RANKS.indexOf(d.rank)]}">${d.rank}-Rank</span> ${FOCUS[d.focus].label} Gate</div><b style="color:var(--gold)">+${est} XP</b></div>
+      <p class="muted" style="margin:6px 0 4px">${d.items.length} exercises · ${g.sets} sets each · ${S.settings.rest}s rest</p>
+      ${d.items.map((it,i) => { const e = EXM[it.id]; return `<div class="exi"><div class="grow"><b>${e.name}</b><div class="muted">${g.sets} × ${amountText(e.unit,it.target)}</div></div><span class="tag">${e.group}</span><button class="sm" data-a="swap" data-i="${i}" aria-label="Swap exercise">⇄</button></div>`; }).join('')}
+      <div class="row mt" style="gap:8px"><button class="grow" data-a="gen" data-r="${d.rank}">Reroll</button><button class="grow primary" data-a="start">Enter Gate</button></div>
+    </div>`;
+  } else {
+    html += `<div class="panel"><p class="muted" style="margin:0">Pick a focus and a rank to generate a Gate. You can swap any exercise for another that works the same area before you start.</p></div>`;
+  }
+  return html;
+}
+
+function renderWorkout(){
+  const w = S.workout, it = w.items[w.idx], e = EXM[it.id];
+  const total = w.items.reduce((a,i) => a + i.sets, 0), done = w.items.reduce((a,i) => a + i.done, 0);
+  let main;
+  if (T && T.kind === 'rest'){
+    const nx = w.items[w.idx], ne = EXM[nx.id];
+    main = `<div class="center"><div class="h">Rest</div><div class="timer" id="tval"></div><div class="bar"><i id="tbar"></i></div>
+      <p class="muted">Next: <b style="color:var(--text)">${ne.name}</b> — set ${nx.done+1} of ${nx.sets}, ${amountText(ne.unit,nx.target)}</p>
+      <div class="row" style="gap:8px"><button class="grow" data-a="rest15">+15 s</button><button class="grow primary" data-a="skiprest">Skip rest</button></div></div>`;
+  } else if (e.unit === 'sec'){
+    main = `<div class="center"><div class="h">Set ${it.done+1} of ${it.sets}</div><div style="font-size:24px;font-weight:800">${e.name}</div><p class="muted">${e.cue}</p>
+      ${T && T.kind === 'work' ? `<div class="timer" id="tval"></div><div class="bar"><i id="tbar"></i></div><button class="full mt" data-a="setdone">Done early</button>`
+      : `<div class="timer">${it.target} s</div><button class="full primary" data-a="worktimer">Start timer</button>`}</div>`;
+  } else {
+    main = `<div class="center"><div class="h">Set ${it.done+1} of ${it.sets}</div><div style="font-size:24px;font-weight:800">${e.name}</div><p class="muted">${e.cue}</p>
+      <div class="timer">${it.target}<span style="font-size:22px"> reps</span></div><button class="full primary" data-a="setdone">Set complete</button></div>`;
+  }
+  return `
+  <div class="panel sys">
+    <div class="row between"><div class="h" style="margin:0"><span style="color:${RANK_COLORS[RANKS.indexOf(w.rank)]}">${w.rank}-Rank</span> ${FOCUS[w.focus].label} Gate</div><span class="muted num">${done}/${total} sets</span></div>
+    <div class="bar" style="margin:10px 0 14px"><i style="width:${100*done/total}%"></i></div>
+    ${main}
+  </div>
+  <div class="panel">
+    ${w.items.map((x,i) => { const xe = EXM[x.id], ok = x.done >= x.sets; return `<div class="exi" data-a="jump" data-i="${i}" style="${i===w.idx?'color:var(--glow)':''}"><div class="grow"><b>${xe.name}</b><div class="muted">${x.sets} × ${amountText(xe.unit,x.target)}</div></div><span class="num ${ok?'done':'muted'}">${ok?'✓':`${x.done}/${x.sets}`}</span></div>`; }).join('')}
+  </div>
+  <div class="row" style="gap:8px"><button class="grow" data-a="skipex">Skip exercise</button><button class="grow ${done===total?'primary':''}" data-a="finish">Finish Gate</button></div>`;
+}
+
+function renderLog(){
+  const p = S.p, c = S.counts;
+  const day = t => new Date(t).toLocaleDateString(undefined, {month:'short', day:'numeric'}) + ' · ' + new Date(t).toLocaleTimeString(undefined, {hour:'numeric', minute:'2-digit'});
+  return `
+  <div class="panel sys">
+    <div class="h">Records</div>
+    <div class="kpi">
+      <div><span class="muted">Gates</span><b>${c.workouts}</b></div>
+      <div><span class="muted">Quests done</span><b>${c.quests}</b></div>
+      <div><span class="muted">Best streak</span><b>${p.best}</b></div>
+      <div><span class="muted">Total XP</span><b>${p.totalXP.toLocaleString()}</b></div>
+    </div>
+  </div>
+  <div class="panel listlog">
+    <div class="h">History</div>
+    ${S.logs.length ? S.logs.slice(0,150).map(l => `<div class="exi"><div class="grow"><div>${esc(l.text)}</div><div class="muted" style="font-size:12px">${day(l.t)}</div></div>${l.xp?`<span class="xp ${l.xp>0?'pos':'neg'}">${l.xp>0?'+':''}${l.xp} XP</span>`:''}</div>`).join('') : '<p class="muted">Nothing yet. Finish a Daily Quest or clear a Gate.</p>'}
+  </div>`;
+}
+
+function renderSettings(){
+  const st = S.settings, p = S.p;
+  return `
+  <div class="panel">
+    <div class="h">Player</div>
+    <label style="margin-top:0" for="setname">Name</label>
+    <input id="setname" data-c="name" maxlength="24" value="${esc(p.name)}">
+    <label>Fitness level <span class="muted">(applies from the next quest / Gate)</span></label>
+    <div class="chips">${FIT_LABELS.map((l,i) => `<button class="chip ${p.fit===i?'on':''}" data-a="setfit" data-i="${i}">${l}</button>`).join('')}</div>
+  </div>
+  <div class="panel">
+    <div class="h">Workout</div>
+    <label style="margin-top:0">Rest between sets</label>
+    <div class="chips">${[30,45,60,90,120].map(s => `<button class="chip ${st.rest===s?'on':''}" data-a="rest" data-s="${s}">${s}s</button>`).join('')}</div>
+    <label>Timer sound</label>
+    <div class="chips"><button class="chip ${st.sound?'on':''}" data-a="sound" data-v="1">On</button><button class="chip ${!st.sound?'on':''}" data-a="sound" data-v="0">Off</button></div>
+    <p class="muted" style="margin:8px 0 0;font-size:12px">The sound plays while the app is open. Turn off silent mode to hear it.</p>
+  </div>
+  <div class="panel">
+    <div class="h">Save data</div>
+    <p class="muted" style="margin-top:0">Everything is stored only on this iPhone. Back up your save now and then, especially before deleting the app icon.</p>
+    <div class="row wrap" style="gap:8px">
+      <button class="grow" data-a="export">Export save file</button>
+      <button class="grow" data-a="copysave">Copy save code</button>
+    </div>
+    <div class="row wrap mt" style="gap:8px">
+      <button class="grow" data-a="importfile">Import save file</button>
+      <button class="grow" data-a="pastesave">Paste save code</button>
+    </div>
+    <input type="file" id="fileIn" accept="application/json,.json,text/plain" hidden>
+    <button class="full danger mt" data-a="reset">Reset all progress</button>
+  </div>
+  <p class="muted center" style="font-size:12px">Ascend v1 · works offline</p>`;
+}
+
+/* ================= ACTIONS ================= */
+let introFit = 0;
+const A = {
+  tab: d => { tab = d.t; render(); window.scrollTo(0,0); },
+  intro1: () => { introStep = 1; render(); setTimeout(() => $('#nm') && $('#nm').focus(), 50); },
+  pickfit: d => { introFit = +d.i; document.querySelectorAll('#fitchips .chip').forEach((c,i) => c.classList.toggle('on', i === introFit)); },
+  register: () => {
+    const name = ($('#nm').value || '').trim() || 'Player';
+    S.p = {name, fit:introFit, level:1, xp:0, stats:{STR:10,AGI:10,VIT:10}, points:0, streak:0, best:0, totalXP:0, created:Date.now()};
+    S.quest = newQuest(todayStr());
+    log('level', 'Became a Player', 0);
+    save(); tab = 'status'; render();
+    modal({title:'System Notice', body:`<p>Welcome, <b>${esc(name)}</b>.</p><p>Your first <b>Daily Quest</b> has arrived. Complete it before midnight.</p>`, btns:[{label:'View quest', primary:true, fn:() => { tab='quest'; render(); }}]});
+  },
+  alloc: d => { if (S.p.points > 0){ S.p.points--; S.p.stats[d.s]++; save(); render(); } },
+  qadd: d => {
+    const t = S.quest.tasks.find(x => x.k === d.k); if (!t || S.quest.claimed) return;
+    t.done = Math.max(0, Math.round((t.done + Number(d.n))*10)/10);
+    save(); render();
+  },
+  qset: d => {
+    const t = S.quest.tasks.find(x => x.k === d.k); if (!t) return;
+    modal({title:t.name, body:`<label style="margin-top:0">Amount done${t.unit==='km'?' (km)':''}</label><input id="mIn" type="number" inputmode="decimal" min="0" step="${t.unit==='km'?'0.1':'1'}" value="${t.done}">`,
+      btns:[{label:'Cancel'}, {label:'Save', primary:true, fn:v => { const n = parseFloat(v); if (!isNaN(n) && n >= 0){ t.done = Math.round(n*10)/10; save(); render(); } }}]});
+  },
+  claim: () => { claimQuest(false); save(); render(); },
+  focus: d => { S.settings.focus = d.f; if (S.draft) generate(S.draft.rank); else { save(); render(); } },
+  db: d => { S.settings.db = d.v === '1'; if (S.draft) generate(S.draft.rank); else { save(); render(); } },
+  gen: d => generate(d.r),
+  swap: d => {
+    const dr = S.draft, i = +d.i, cur = EXM[dr.items[i].id];
+    const ex = pickEx(cur.group, GATE[dr.rank].diff, S.settings.db, new Set(dr.items.map(x => x.id)));
+    if (ex){ dr.items[i] = makeItem(ex, dr.rank); save(); render(); }
+  },
+  start: () => startGate(),
+  setdone: () => completeSet(),
+  worktimer: () => { const it = S.workout.items[S.workout.idx]; T = {kind:'work', endAt:Date.now() + it.target*1000, total:it.target}; render(); },
+  rest15: () => { if (T){ T.endAt += 15000; T.total += 15; tick(); } },
+  skiprest: () => { T = null; render(); },
+  jump: d => { if (!S.workout) return; S.workout.idx = +d.i; T = null; save(); render(); },
+  skipex: () => {
+    const w = S.workout, n = nextIncomplete(w, w.idx);
+    if (n === -1 || n === w.idx){ A.finish(); return; }
+    w.idx = n; T = null; save(); render();
+  },
+  finish: () => {
+    const w = S.workout; const total = w.items.reduce((a,i) => a + i.sets, 0), done = w.items.reduce((a,i) => a + i.done, 0);
+    if (done >= total){ finishGate(); return; }
+    const pct = Math.round(100*done/total);
+    confirmBox('Leave Gate?', done ? `<p>You've completed ${done} of ${total} sets (${pct}%).</p><p>You'll earn <b style="color:var(--gold)">${gateXP(w, done/total)} XP</b> instead of ${gateXP(w,1)}.</p>` : '<p>No sets completed yet. Leaving now earns nothing.</p>', 'Leave', finishGate, true);
+  },
+  rest: d => { S.settings.rest = +d.s; save(); render(); },
+  sound: d => { S.settings.sound = d.v === '1'; save(); render(); if (S.settings.sound) beep(1); },
+  setfit: d => { S.p.fit = +d.i; save(); render(); },
+  export: () => exportSave(),
+  copysave: async () => {
+    try { await navigator.clipboard.writeText(JSON.stringify(S)); modal({title:'Copied', body:'<p>Save code copied. Paste it into Notes or anywhere safe.</p>'}); }
+    catch(e){ modal({title:'Save code', body:`<p class="muted">Select all and copy:</p><textarea rows="6" readonly>${esc(JSON.stringify(S))}</textarea>`}); }
+  },
+  importfile: () => $('#fileIn').click(),
+  pastesave: () => modal({title:'Paste save code', body:'<textarea id="mIn" rows="6" placeholder="Paste your save code here"></textarea>', btns:[{label:'Cancel'}, {label:'Import', primary:true, fn:v => importSave(v)}]}),
+  reset: () => confirmBox('Reset everything?', '<p>This deletes your level, stats, streak and history on this phone. Export a backup first if you might want it back.</p>', 'Reset', () => {
+    confirmBox('Are you sure?', '<p>This cannot be undone.</p>', 'Delete all', () => { localStorage.removeItem(KEY); S = blank(); introStep = 0; T = null; tab = 'status'; render(); }, true);
+  }, true)
+};
+
+async function exportSave(){
+  const data = JSON.stringify(S), name = `ascend-save-${todayStr()}.json`;
+  try {
+    const f = new File([data], name, {type:'application/json'});
+    if (navigator.canShare && navigator.canShare({files:[f]})){ await navigator.share({files:[f], title:'Ascend save'}); return; }
+  } catch(e){ if (e && e.name === 'AbortError') return; }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([data], {type:'application/json'})); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+}
+function importSave(text){
+  try {
+    const s = JSON.parse(text);
+    if (!s || !s.v || !s.p || typeof s.p.level !== 'number') throw new Error('bad');
+    confirmBox('Import save?', `<p>Replace current progress with <b>${esc(s.p.name)}</b> — Lv ${s.p.level}?</p>`, 'Import', () => {
+      S = Object.assign(blank(), s); T = null; save(); rollover(); tab = 'status'; render();
+      modal({title:'Imported', body:'<p>Save loaded.</p>'});
+    });
+  } catch(e){ modal({title:'Import failed', cls:'bad', body:"<p>That doesn't look like an Ascend save.</p>"}); }
+}
+
+/* ================= EVENTS ================= */
+document.addEventListener('click', e => {
+  unlockAudio();
+  const mb = e.target.closest('[data-mi]');
+  if (mb){
+    const o = MQ[0], b = (o.btns || [{label:'OK'}])[+mb.dataset.mi];
+    const inp = $('#mIn'), val = inp ? inp.value : undefined;
+    MQ.shift(); drawModal();
+    if (b && b.fn) b.fn(val);
+    return;
+  }
+  const el = e.target.closest('[data-a]');
+  if (el && !el.disabled && A[el.dataset.a]) A[el.dataset.a](el.dataset, el);
+});
+document.addEventListener('change', e => {
+  if (e.target.id === 'fileIn' && e.target.files[0]){ e.target.files[0].text().then(importSave); e.target.value = ''; }
+  if (e.target.dataset.c === 'name'){ S.p.name = e.target.value.trim() || 'Player'; save(); render(); }
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.id === 'nm') A.register();
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible'){ rollover(); render(); if (S.workout) keepAwake(true); }
+});
+
+/* ================= BOOT ================= */
+rollover();
+if (S.workout) keepAwake(true);
+render();
+setInterval(tick, 250);
+setInterval(() => { const before = S.quest && S.quest.date; rollover(); if (S.quest && S.quest.date !== before) render(); }, 30000);
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+</script>
+</body>
+</html>
