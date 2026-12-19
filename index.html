@@ -124,56 +124,168 @@ const FIT_MULT = [0.8, 1, 1.2];
 const QUEST_XP_FRAC = 0.35;   // share of the current level's requirement
 const PENALTY_FRAC = 0.25;    // XP lost per missed Daily Quest
 
-// id, name, group, difficulty 1-5, unit, base amount, needs dumbbells, cue
+// id, name, group, difficulty 1-5, unit, base amount, equipment (bw = none, db = dumbbells, gym = gym gear), cue
 const EX = [
- ['kpush','Knee push-ups','upper',1,'reps',10,0,'Knees down, straight line from knees to head.'],
- ['push','Push-ups','upper',2,'reps',12,0,'Hands under shoulders, chest close to the floor.'],
- ['wpush','Wide push-ups','upper',2,'reps',12,0,'Hands wider than shoulders.'],
- ['dips','Chair dips','upper',2,'reps',12,0,'Hands on a sturdy chair edge, lower to 90° at the elbows.'],
- ['dpush','Diamond push-ups','upper',3,'reps',10,0,'Hands together under your chest, elbows tucked.'],
- ['pike','Pike push-ups','upper',3,'reps',10,0,'Hips high, lower the top of your head toward the floor.'],
- ['decl','Decline push-ups','upper',3,'reps',12,0,'Feet on a chair, hands on the floor.'],
- ['archer','Archer push-ups','upper',4,'reps',8,0,'Shift onto one arm, the other stays straight. Reps per side.'],
- ['ppush','Pseudo-planche push-ups','upper',5,'reps',8,0,'Hands by your hips, fingers turned out, lean forward.'],
- ['dbrow','Dumbbell rows','upper',2,'reps',12,1,'Hinge forward, pull the weight to your hip. Reps per side.'],
- ['dbpress','Dumbbell shoulder press','upper',2,'reps',10,1,'Press overhead without arching your lower back.'],
- ['dbcurl','Dumbbell curls','upper',1,'reps',12,1,'Elbows pinned to your sides.'],
- ['sq','Bodyweight squats','lower',1,'reps',15,0,'Sit back, chest up, knees over toes.'],
- ['bridge','Glute bridges','lower',1,'reps',15,0,'Drive through your heels, squeeze at the top.'],
- ['calf','Calf raises','lower',1,'reps',20,0,'Rise slowly, pause at the top.'],
- ['rlunge','Reverse lunges','lower',2,'reps',12,0,'Step back, back knee just above the floor. Reps per side.'],
- ['sumo','Sumo squats','lower',2,'reps',15,0,'Wide stance, toes turned out.'],
- ['wallsit','Wall sit','lower',2,'sec',40,0,'Thighs parallel to the floor, back flat on the wall.'],
- ['bss','Bulgarian split squats','lower',3,'reps',10,0,'Rear foot on a chair. Reps per side.'],
- ['jsq','Jump squats','lower',3,'reps',12,0,'Land softly, go straight into the next rep.'],
- ['slbridge','Single-leg glute bridges','lower',3,'reps',10,0,'One foot planted, other leg up. Reps per side.'],
- ['pistol','Pistol squat negatives','lower',4,'reps',6,0,'Lower slowly on one leg to a chair. Reps per side.'],
- ['shrimp','Shrimp squats','lower',5,'reps',6,0,'Hold your rear foot, lower the knee to the floor. Reps per side.'],
- ['goblet','Goblet squats','lower',2,'reps',12,1,'Hold the weight at your chest.'],
- ['dbrdl','Dumbbell Romanian deadlifts','lower',2,'reps',12,1,'Hinge at the hips, flat back, soft knees.'],
- ['crunch','Crunches','core',1,'reps',15,0,"Lift your shoulders; don't pull on your neck."],
- ['plank','Plank','core',1,'sec',30,0,'Straight line from head to heels.'],
- ['deadbug','Dead bugs','core',1,'reps',12,0,'Lower back stays pressed into the floor.'],
- ['bike','Bicycle crunches','core',2,'reps',20,0,'Elbow to opposite knee, slow and controlled.'],
- ['legr','Leg raises','core',2,'reps',12,0,'Legs straight; lower without arching your back.'],
- ['splank','Side plank','core',2,'sec',30,0,'Hips up. Time per side.'],
- ['twist','Russian twists','core',2,'reps',20,0,'Lean back slightly, rotate from the torso.'],
- ['vup','V-ups','core',3,'reps',12,0,'Reach your hands to your feet at the top.'],
- ['hollow','Hollow hold','core',3,'sec',30,0,'Lower back down, arms and legs extended.'],
- ['tuckl','Tuck L-sit hold','core',4,'sec',15,0,'Hands on the floor or two chairs, lift hips and knees.'],
- ['dflag','Dragon flag negatives','core',5,'reps',5,0,'Hold a bench behind your head, lower your body slowly.'],
- ['jj','Jumping jacks','cardio',1,'sec',40,0,'Steady rhythm.'],
- ['butt','Butt kicks','cardio',1,'sec',30,0,'Heels to glutes, quick feet.'],
- ['hk','High knees','cardio',2,'sec',30,0,'Knees to hip height, pump your arms.'],
- ['mc','Mountain climbers','cardio',2,'sec',30,0,'Hips level, drive knees to chest.'],
- ['skate','Skaters','cardio',2,'sec',30,0,'Leap side to side, land softly.'],
- ['burpee','Burpees','cardio',3,'reps',10,0,'Chest to the floor, jump at the top.'],
- ['sprint','Sprint in place','cardio',3,'sec',30,0,'All-out effort.'],
- ['tuck','Tuck jumps','cardio',4,'reps',10,0,'Knees to chest, land softly.'],
- ['bbj','Burpee broad jumps','cardio',5,'reps',8,0,'Burpee, then jump forward as far as you can.']
+ // ---------- UPPER · bodyweight ----------
+ ['ipush','Incline push-ups','upper',1,'reps',12,'bw','Hands on a counter or chair, body straight.'],
+ ['kpush','Knee push-ups','upper',1,'reps',10,'bw','Knees down, straight line from knees to head.'],
+ ['taps','Plank shoulder taps','upper',1,'reps',20,'bw','High plank, tap opposite shoulder, keep hips still.'],
+ ['snow','Reverse snow angels','upper',1,'reps',12,'bw','Face down, lift arms and sweep them from hips to overhead.'],
+ ['push','Push-ups','upper',2,'reps',12,'bw','Hands under shoulders, chest close to the floor.'],
+ ['wpush','Wide push-ups','upper',2,'reps',12,'bw','Hands wider than shoulders.'],
+ ['dips','Chair dips','upper',2,'reps',12,'bw','Hands on a sturdy chair edge, lower to 90° at the elbows.'],
+ ['hindu','Hindu push-ups','upper',2,'reps',10,'bw','Start in downward dog, swoop chest low and forward, push back.'],
+ ['dpush','Diamond push-ups','upper',3,'reps',10,'bw','Hands together under your chest, elbows tucked.'],
+ ['pike','Pike push-ups','upper',3,'reps',10,'bw','Hips high, lower the top of your head toward the floor.'],
+ ['decl','Decline push-ups','upper',3,'reps',12,'bw','Feet on a chair, hands on the floor.'],
+ ['spider','Spider-man push-ups','upper',3,'reps',10,'bw','Bring one knee toward the same elbow as you lower.'],
+ ['archer','Archer push-ups','upper',4,'reps',8,'bw','Shift onto one arm, the other stays straight. Reps per side.'],
+ ['clap','Clap push-ups','upper',4,'reps',8,'bw','Push hard enough to clap, land with soft elbows.'],
+ ['epike','Elevated pike push-ups','upper',4,'reps',8,'bw','Feet on a chair, hips over hands, head lowers between hands.'],
+ ['hshold','Wall handstand hold','upper',4,'sec',25,'bw','Walk feet up a wall, arms locked, core tight. Come down if your arms shake.'],
+ ['ppush','Pseudo-planche push-ups','upper',5,'reps',8,'bw','Hands by your hips, fingers turned out, lean forward.'],
+ ['typew','Typewriter push-ups','upper',5,'reps',6,'bw','Wide hands, lower, slide to one side and the other at the bottom. Reps per side.'],
+ ['wallwalk','Wall walks','upper',5,'reps',5,'bw','From a plank with feet at the wall, walk feet up and hands in, then back down.'],
+ // ---------- UPPER · dumbbells ----------
+ ['dbcurl','Dumbbell curls','upper',1,'reps',12,'db','Elbows pinned to your sides.'],
+ ['dblat','Dumbbell lateral raises','upper',1,'reps',12,'db','Light weight, raise to shoulder height, slow down.'],
+ ['dbrow','Dumbbell rows','upper',2,'reps',12,'db','Hinge forward, pull the weight to your hip. Reps per side.'],
+ ['dbpress','Dumbbell shoulder press','upper',2,'reps',10,'db','Press overhead without arching your lower back.'],
+ ['dbfloor','Dumbbell floor press','upper',2,'reps',10,'db','Lie on the floor, lower until elbows touch, press up.'],
+ ['renegade','Renegade rows','upper',3,'reps',8,'db','Plank on dumbbells, row one side at a time, hips square. Reps per side.'],
+ // ---------- UPPER · gym ----------
+ ['mchest','Machine chest press','upper',1,'reps',12,'gym','Seat so handles line up with mid-chest.'],
+ ['latpd','Lat pulldown','upper',1,'reps',12,'gym','Pull the bar to your upper chest, elbows down and back.'],
+ ['crow','Seated cable row','upper',1,'reps',12,'gym','Chest tall, pull handles to your stomach, squeeze shoulder blades.'],
+ ['mshoulder','Machine shoulder press','upper',1,'reps',12,'gym','Press up without shrugging.'],
+ ['facepull','Cable face pulls','upper',1,'reps',15,'gym','Rope at face height, pull toward your forehead, elbows high.'],
+ ['pushdown','Triceps rope pushdown','upper',1,'reps',12,'gym','Elbows pinned, spread the rope at the bottom.'],
+ ['cfly','Cable fly','upper',2,'reps',12,'gym','Slight bend in elbows, hug a big tree.'],
+ ['inclinedb','Incline dumbbell press','upper',2,'reps',10,'gym','Bench at 30°, lower to upper chest.'],
+ ['dbbench','Dumbbell bench press','upper',2,'reps',10,'gym','Feet planted, lower to chest level, press up.'],
+ ['assistpu','Assisted pull-ups','upper',2,'reps',8,'gym','Use the assist machine or a band. Chin over the bar.'],
+ ['bbcurl','Barbell curls','upper',2,'reps',10,'gym',"Elbows still, don't swing."],
+ ['bench','Barbell bench press','upper',3,'reps',8,'gym','Use a spotter or safety bars. Touch mid-chest, press up.'],
+ ['ohp','Barbell overhead press','upper',3,'reps',8,'gym','Squeeze glutes, press straight up, head through at the top.'],
+ ['bbrow','Barbell bent-over row','upper',3,'reps',8,'gym','Hinge to ~45°, flat back, pull to your lower ribs.'],
+ ['pullup','Pull-ups','upper',3,'reps',6,'gym','Overhand grip, full hang to chin over the bar.'],
+ ['chinup','Chin-ups','upper',3,'reps',6,'gym','Palms facing you, full hang to chin over the bar.'],
+ ['pdips','Parallel bar dips','upper',3,'reps',8,'gym','Lean slightly forward, lower to 90° at the elbows.'],
+ ['cgbench','Close-grip bench press','upper',3,'reps',8,'gym','Hands shoulder-width, elbows tucked.'],
+ ['wdips','Weighted dips','upper',4,'reps',8,'gym','Add weight with a belt or dumbbell between the feet.'],
+ ['pushpress','Push press','upper',4,'reps',6,'gym','Small dip with the legs, drive the bar overhead.'],
+ ['wpullup','Weighted pull-ups','upper',5,'reps',5,'gym','Add weight with a belt. Full range, no kipping.'],
+ // ---------- LOWER · bodyweight ----------
+ ['sq','Bodyweight squats','lower',1,'reps',15,'bw','Sit back, chest up, knees over toes.'],
+ ['bridge','Glute bridges','lower',1,'reps',15,'bw','Drive through your heels, squeeze at the top.'],
+ ['calf','Calf raises','lower',1,'reps',20,'bw','Rise slowly, pause at the top.'],
+ ['rlunge','Reverse lunges','lower',2,'reps',12,'bw','Step back, back knee just above the floor. Reps per side.'],
+ ['sumo','Sumo squats','lower',2,'reps',15,'bw','Wide stance, toes turned out.'],
+ ['wallsit','Wall sit','lower',2,'sec',40,'bw','Thighs parallel to the floor, back flat on the wall.'],
+ ['latlunge','Lateral lunges','lower',2,'reps',10,'bw','Step wide, sit into one hip, other leg straight. Reps per side.'],
+ ['stepup','Step-ups','lower',2,'reps',12,'bw','Sturdy chair or step, drive through the top foot. Reps per side.'],
+ ['curtsy','Curtsy lunges','lower',2,'reps',12,'bw','Step back and across behind you. Reps per side.'],
+ ['slrdl','Single-leg Romanian deadlifts','lower',2,'reps',10,'bw','Hinge on one leg, back leg lifts behind you. Reps per side.'],
+ ['bss','Bulgarian split squats','lower',3,'reps',10,'bw','Rear foot on a chair. Reps per side.'],
+ ['jsq','Jump squats','lower',3,'reps',12,'bw','Land softly, go straight into the next rep.'],
+ ['slbridge','Single-leg glute bridges','lower',3,'reps',10,'bw','One foot planted, other leg up. Reps per side.'],
+ ['cossack','Cossack squats','lower',3,'reps',8,'bw','Wide stance, sit deep into one side, other leg straight. Reps per side.'],
+ ['pistol','Pistol squat negatives','lower',4,'reps',6,'bw','Lower slowly on one leg to a chair. Reps per side.'],
+ ['skater','Skater squats','lower',4,'reps',8,'bw','On one leg, lower the back knee toward the floor. Reps per side.'],
+ ['jlunge','Jumping lunges','lower',4,'reps',12,'bw','Switch legs in the air, land softly. Total reps.'],
+ ['sissy','Sissy squats','lower',4,'reps',8,'bw','Hold a support, knees forward, lean back in a straight line.'],
+ ['shrimp','Shrimp squats','lower',5,'reps',6,'bw','Hold your rear foot, lower the knee to the floor. Reps per side.'],
+ ['nordic','Nordic curl negatives','lower',5,'reps',5,'bw','Anchor heels under a couch, lower your body as slowly as you can.'],
+ ['pistolf','Pistol squats','lower',5,'reps',5,'bw','Full single-leg squat, other leg out front. Reps per side.'],
+ // ---------- LOWER · dumbbells ----------
+ ['goblet','Goblet squats','lower',2,'reps',12,'db','Hold the weight at your chest.'],
+ ['dbrdl','Dumbbell Romanian deadlifts','lower',2,'reps',12,'db','Hinge at the hips, flat back, soft knees.'],
+ ['dbwlunge','Dumbbell walking lunges','lower',2,'reps',12,'db','Dumbbells at your sides, long steps. Reps per side.'],
+ ['dbstep','Dumbbell step-ups','lower',3,'reps',10,'db','Sturdy box or step. Reps per side.'],
+ // ---------- LOWER · gym ----------
+ ['legpress','Leg press','lower',1,'reps',12,'gym',"Feet shoulder-width, don't lock your knees at the top."],
+ ['legext','Leg extension','lower',1,'reps',12,'gym','Pause at the top, lower slowly.'],
+ ['legcurl','Leg curl','lower',1,'reps',12,'gym','Curl fully, lower slowly.'],
+ ['mcalf','Machine calf raises','lower',1,'reps',15,'gym','Full stretch at the bottom, pause at the top.'],
+ ['smithsq','Smith machine squats','lower',2,'reps',10,'gym','Feet slightly forward, squat to parallel.'],
+ ['hack','Hack squats','lower',2,'reps',10,'gym','Back flat on the pad, go as deep as is comfortable.'],
+ ['hipthrust','Barbell hip thrusts','lower',3,'reps',10,'gym','Upper back on a bench, pad the bar, lock out with glutes.'],
+ ['bbrdl','Barbell Romanian deadlifts','lower',3,'reps',8,'gym','Bar slides down your thighs, flat back, feel the hamstrings.'],
+ ['trapdl','Trap bar deadlifts','lower',3,'reps',8,'gym','Stand in the middle, chest up, push the floor away.'],
+ ['squat','Barbell back squats','lower',4,'reps',6,'gym','Use safety bars. Brace, squat to at least parallel.'],
+ ['deadlift','Deadlifts','lower',4,'reps',5,'gym','Bar over mid-foot, flat back, push the floor away.'],
+ ['bblunge','Barbell walking lunges','lower',4,'reps',10,'gym','Bar on your back, controlled steps. Reps per side.'],
+ ['fsquat','Front squats','lower',5,'reps',6,'gym','Elbows high, upright torso. Use safety bars.'],
+ ['pausesq','Pause back squats','lower',5,'reps',5,'gym','Hold 2 seconds at the bottom, then drive up. Use safety bars.'],
+ // ---------- CORE · bodyweight ----------
+ ['crunch','Crunches','core',1,'reps',15,'bw',"Lift your shoulders; don't pull on your neck."],
+ ['plank','Plank','core',1,'sec',30,'bw','Straight line from head to heels.'],
+ ['deadbug','Dead bugs','core',1,'reps',12,'bw','Lower back stays pressed into the floor.'],
+ ['birddog','Bird dogs','core',1,'reps',12,'bw','On all fours, reach opposite arm and leg, keep hips level.'],
+ ['superman','Superman hold','core',1,'sec',30,'bw','Face down, lift arms, chest and legs.'],
+ ['bike','Bicycle crunches','core',2,'reps',20,'bw','Elbow to opposite knee, slow and controlled.'],
+ ['legr','Leg raises','core',2,'reps',12,'bw','Legs straight; lower without arching your back.'],
+ ['splank','Side plank','core',2,'sec',30,'bw','Hips up. Time per side.'],
+ ['twist','Russian twists','core',2,'reps',20,'bw','Lean back slightly, rotate from the torso.'],
+ ['revcr','Reverse crunches','core',2,'reps',15,'bw','Curl your hips off the floor toward your chest.'],
+ ['flutter','Flutter kicks','core',2,'sec',30,'bw','Lower back down, small fast kicks.'],
+ ['vup','V-ups','core',3,'reps',12,'bw','Reach your hands to your feet at the top.'],
+ ['hollow','Hollow hold','core',3,'sec',30,'bw','Lower back down, arms and legs extended.'],
+ ['updown','Plank up-downs','core',3,'reps',12,'bw','Forearm plank to high plank and back, hips still.'],
+ ['hipdip','Side plank hip dips','core',3,'reps',12,'bw','Dip your hip toward the floor and lift. Reps per side.'],
+ ['llplank','Long-lever plank','core',3,'sec',30,'bw','Forearm plank with elbows further forward than your shoulders.'],
+ ['tuckl','Tuck L-sit hold','core',4,'sec',15,'bw','Hands on the floor or two chairs, lift hips and knees.'],
+ ['hrock','Hollow rocks','core',4,'reps',15,'bw','Hold the hollow position and rock back and forth.'],
+ ['wiper','Lying windshield wipers','core',4,'reps',10,'bw','Legs up, lower them side to side, shoulders flat. Total reps.'],
+ ['dflag','Dragon flag negatives','core',5,'reps',5,'bw','Hold a bench behind your head, lower your body slowly.'],
+ ['lsit','L-sit hold','core',5,'sec',15,'bw','Hands on the floor or two chairs, legs straight out in front.'],
+ // ---------- CORE · gym ----------
+ ['pallof','Pallof press','core',1,'reps',10,'gym','Cable at chest height, press out and resist the twist. Reps per side.'],
+ ['ccrunch','Cable crunches','core',2,'reps',12,'gym','Kneel, rope by your head, curl your ribs to your hips.'],
+ ['hknee','Hanging knee raises','core',2,'reps',12,'gym','Hang from a bar, knees to chest, no swinging.'],
+ ['chop','Cable woodchops','core',2,'reps',10,'gym','Rotate through your torso, high to low. Reps per side.'],
+ ['declsit','Decline sit-ups','core',3,'reps',12,'gym','Decline bench, controlled on the way down.'],
+ ['landmine','Landmine rotations','core',3,'reps',10,'gym','Arms long, rotate the bar side to side from your torso.'],
+ ['hleg','Hanging leg raises','core',4,'reps',10,'gym','Straight legs to hip height or higher, no swinging.'],
+ ['abwheel','Ab wheel rollouts','core',4,'reps',10,'gym','From knees, roll out with a flat back and pull back in.'],
+ ['t2b','Toes-to-bar','core',5,'reps',8,'gym','Hang from a bar, raise your toes to touch it.'],
+ // ---------- CARDIO · bodyweight ----------
+ ['jj','Jumping jacks','cardio',1,'sec',40,'bw','Steady rhythm.'],
+ ['butt','Butt kicks','cardio',1,'sec',30,'bw','Heels to glutes, quick feet.'],
+ ['shuffle','Lateral shuffles','cardio',1,'sec',30,'bw','Stay low, shuffle side to side.'],
+ ['hk','High knees','cardio',2,'sec',30,'bw','Knees to hip height, pump your arms.'],
+ ['mc','Mountain climbers','cardio',2,'sec',30,'bw','Hips level, drive knees to chest.'],
+ ['skate','Skaters','cardio',2,'sec',30,'bw','Leap side to side, land softly.'],
+ ['pjack','Plank jacks','cardio',2,'sec',30,'bw','High plank, jump feet wide and back together.'],
+ ['sthrust','Squat thrusts','cardio',2,'reps',12,'bw','Hands down, jump feet back to plank and back in. No push-up.'],
+ ['burpee','Burpees','cardio',3,'reps',10,'bw','Chest to the floor, jump at the top.'],
+ ['sprint','Sprint in place','cardio',3,'sec',30,'bw','All-out effort.'],
+ ['star','Star jumps','cardio',3,'reps',12,'bw','Explode up into a star shape, land softly.'],
+ ['bear','Bear crawl','cardio',3,'sec',30,'bw','Knees just off the floor, crawl forward and back.'],
+ ['tuck','Tuck jumps','cardio',4,'reps',10,'bw','Knees to chest, land softly.'],
+ ['sprawl','Sprawls','cardio',4,'reps',12,'bw','Drop hips to the floor fast, pop back up.'],
+ ['jsq180','180° jump squats','cardio',4,'reps',10,'bw','Squat, jump and turn halfway, land softly.'],
+ ['bbj','Burpee broad jumps','cardio',5,'reps',8,'bw','Burpee, then jump forward as far as you can.'],
+ ['btj','Burpee tuck jumps','cardio',5,'reps',8,'bw','Burpee with a tuck jump at the top.'],
+ // ---------- CARDIO · dumbbells ----------
+ ['thruster','Dumbbell thrusters','cardio',3,'reps',12,'db','Squat, then drive up and press overhead in one motion.'],
+ // ---------- CARDIO · gym ----------
+ ['incwalk','Treadmill incline walk','cardio',1,'sec',120,'gym','Steep incline, brisk pace, no holding the rails.'],
+ ['row','Rowing machine','cardio',1,'sec',90,'gym','Legs, then body, then arms. Steady pace.'],
+ ['stair','Stair climber','cardio',2,'sec',90,'gym','Steady pace, light hands on the rails.'],
+ ['kbswing','Kettlebell swings','cardio',2,'reps',15,'gym','Hinge, snap hips forward, bell floats to chest height.'],
+ ['ropes','Battle ropes','cardio',3,'sec',30,'gym','Alternating waves, stay low.'],
+ ['boxjump','Box jumps','cardio',3,'reps',10,'gym','Land softly on the box, step down.'],
+ ['skierg','Ski erg sprints','cardio',3,'sec',45,'gym','Pull down hard with your arms, hinge at the hips.'],
+ ['bikesp','Air bike sprints','cardio',4,'sec',30,'gym','All-out effort, arms and legs.'],
+ ['tsprint','Treadmill sprints','cardio',4,'sec',30,'gym','Fast pace you can just hold. Step to the sides to finish.'],
+ ['sled','Sled push','cardio',4,'sec',30,'gym','Low body angle, drive with your legs.'],
+ ['rowsp','Rowing sprints','cardio',5,'sec',30,'gym','All-out effort, full strokes.']
 ];
 const EXM = {};
-EX.forEach(e => EXM[e[0]] = {id:e[0],name:e[1],group:e[2],diff:e[3],unit:e[4],base:e[5],db:!!e[6],cue:e[7]});
+EX.forEach(e => EXM[e[0]] = {id:e[0],name:e[1],group:e[2],diff:e[3],unit:e[4],base:e[5],eq:e[6],cue:e[7]});
+const EQUIP = {bw:{label:'Bodyweight', allows:['bw']}, db:{label:'Home + dumbbells', allows:['bw','db']}, gym:{label:'Gym', allows:['bw','db','gym']}};
+const EQ_TAG = {db:'DB', gym:'GYM'};
 
 /* ================= HELPERS ================= */
 const $ = s => document.querySelector(s);
@@ -200,14 +312,17 @@ let introStep = 0;
 
 function blank(){
   return {v:1, p:null, quest:null, workout:null, draft:null, logs:[],
-    settings:{rest:60, sound:true, focus:'full', db:false, dist:'km'},
+    settings:{rest:60, sound:true, focus:'full', equip:'bw', dist:'km'},
     counts:{workouts:0, quests:0, missed:0}};
 }
 function load(){
   try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v) return mergeSave(s); } catch(e){}
   return blank();
 }
-function mergeSave(s){ const b = blank(); const out = Object.assign(b, s); out.settings = Object.assign(blank().settings, s.settings || {}); out.counts = Object.assign(blank().counts, s.counts || {}); return out; }
+function mergeSave(s){ const b = blank(); const out = Object.assign(b, s); out.settings = Object.assign(blank().settings, s.settings || {});
+  if (s.settings && s.settings.equip === undefined && s.settings.db) out.settings.equip = 'db';
+  delete out.settings.db;
+  if (out.draft && out.draft.items.some(i => !EXM[i.id])) out.draft = null; out.counts = Object.assign(blank().counts, s.counts || {}); return out; }
 function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){ console.log('save failed', e); } }
 function log(kind, text, xp){ S.logs.unshift({t:Date.now(), kind, text, xp:xp||0}); if (S.logs.length > 400) S.logs.length = 400; }
 
@@ -277,23 +392,32 @@ function rollover(){
 }
 
 /* ================= GATES (WORKOUTS) ================= */
-function pickEx(group, diff, db, used){
-  const ok = e => e.group === group && (!e.db || db) && !used.has(e.id);
-  const all = Object.values(EXM).filter(ok);
+function pickEx(group, diff, equip, used){
+  const allow = EQUIP[equip] ? EQUIP[equip].allows : ['bw'];
+  const all = Object.values(EXM).filter(e => e.group === group && allow.includes(e.eq) && !used.has(e.id));
   let pool = all.filter(e => e.diff >= diff[0] && e.diff <= diff[1]);
   if (!pool.length) pool = all.filter(e => e.diff >= diff[0]-1 && e.diff <= diff[1]+1);
   if (!pool.length) pool = all;
+  // In the gym, favor equipment moves: always for strength work, about half the time for core and cardio.
+  if (equip === 'gym'){
+    const geared = pool.filter(e => e.eq !== 'bw');
+    const prefer = (group === 'upper' || group === 'lower') ? 1 : 0.5;
+    if (geared.length && Math.random() < prefer) pool = geared;
+  }
   return pool.length ? pool[Math.floor(Math.random()*pool.length)] : null;
 }
+function equip(){ const e = S.settings.equip; return EQUIP[e] ? e : 'bw'; }
 function makeItem(ex, rank){
-  const g = GATE[rank], m = g.vol * FIT_MULT[S.p.fit];
+  const g = GATE[rank];
+  // Weighted moves keep strength-style reps; you progress by adding weight instead.
+  const m = ex.eq !== 'bw' && ex.unit === 'reps' ? clamp(g.vol, 0.85, 1.1) : g.vol * FIT_MULT[S.p.fit];
   const target = ex.unit === 'sec' ? Math.max(10, Math.round(ex.base*m/5)*5) : Math.max(3, Math.round(ex.base*m));
   return {id:ex.id, sets:g.sets, target, done:0};
 }
 function generate(rank){
   const g = GATE[rank], plan = FOCUS[S.settings.focus].plan, used = new Set(), items = [];
   for (let i = 0; i < g.n; i++){
-    const ex = pickEx(plan[i % plan.length], g.diff, S.settings.db, used);
+    const ex = pickEx(plan[i % plan.length], g.diff, equip(), used);
     if (!ex) continue; used.add(ex.id); items.push(makeItem(ex, rank));
   }
   S.draft = {rank, focus:S.settings.focus, items};
@@ -514,7 +638,7 @@ function renderGates(){
     <label style="margin-top:0">Focus</label>
     <div class="chips">${Object.entries(FOCUS).map(([k,f]) => `<button class="chip ${S.settings.focus===k?'on':''}" data-a="focus" data-f="${k}">${f.label}</button>`).join('')}</div>
     <label>Equipment</label>
-    <div class="chips"><button class="chip ${!S.settings.db?'on':''}" data-a="db" data-v="0">Bodyweight</button><button class="chip ${S.settings.db?'on':''}" data-a="db" data-v="1">+ Dumbbells</button></div>
+    <div class="chips">${Object.entries(EQUIP).map(([k,o]) => `<button class="chip ${equip()===k?'on':''}" data-a="equip" data-v="${k}">${o.label}</button>`).join('')}</div>
     <label>Gate rank <span class="muted">(you can enter up to one rank above your own)</span></label>
     <div class="grid6">${RANKS.map((R,i) => `<button class="rbtn ${d&&d.rank===R?'on':''}" style="color:${RANK_COLORS[i]}" data-a="gen" data-r="${R}" ${i>maxR?'disabled':''}>${i>maxR?'🔒':R}</button>`).join('')}</div>
     <p class="muted" style="margin:10px 0 0;font-size:12px">Higher ranks: more exercises, more sets, harder moves, more XP. Gates below your rank give reduced XP.</p>
@@ -525,7 +649,8 @@ function renderGates(){
     <div class="panel">
       <div class="row between"><div class="h" style="margin:0"><span style="color:${RANK_COLORS[RANKS.indexOf(d.rank)]}">${d.rank}-Rank</span> ${FOCUS[d.focus].label} Gate</div><b style="color:var(--gold)">+${est} XP</b></div>
       <p class="muted" style="margin:6px 0 4px">${d.items.length} exercises · ${g.sets} sets each · ${S.settings.rest}s rest</p>
-      ${d.items.map((it,i) => { const e = EXM[it.id]; return `<div class="exi"><div class="grow"><b>${e.name}</b><div class="muted">${g.sets} × ${amountText(e.unit,it.target)}</div></div><span class="tag">${e.group}</span><button class="sm" data-a="swap" data-i="${i}" aria-label="Swap exercise">⇄</button></div>`; }).join('')}
+      ${d.items.map((it,i) => { const e = EXM[it.id]; return `<div class="exi"><div class="grow"><b>${e.name}</b><div class="muted">${g.sets} × ${amountText(e.unit,it.target)}</div></div>${EQ_TAG[e.eq]?`<span class="tag" style="color:var(--gold);border-color:#5a4a1f">${EQ_TAG[e.eq]}</span>`:''}<span class="tag">${e.group}</span><button class="sm" data-a="swap" data-i="${i}" aria-label="Swap exercise">⇄</button></div>`; }).join('')}
+      ${d.items.some(it => EXM[it.id].eq !== 'bw' && EXM[it.id].unit === 'reps') ? `<p class="muted" style="font-size:12px;margin:10px 0 0">Weighted moves: pick a load you can lift for the target reps with 1–2 reps left in the tank. When that gets easy, add weight.</p>` : ''}
       <div class="row mt" style="gap:8px"><button class="grow" data-a="gen" data-r="${d.rank}">Reroll</button><button class="grow primary" data-a="start">Enter Gate</button></div>
     </div>`;
   } else {
@@ -549,7 +674,7 @@ function renderWorkout(){
       : `<div class="timer">${it.target} s</div><button class="full primary" data-a="worktimer">Start timer</button>`}</div>`;
   } else {
     main = `<div class="center"><div class="h">Set ${it.done+1} of ${it.sets}</div><div style="font-size:24px;font-weight:800">${e.name}</div><p class="muted">${e.cue}</p>
-      <div class="timer">${it.target}<span style="font-size:22px"> reps</span></div><button class="full primary" data-a="setdone">Set complete</button></div>`;
+      <div class="timer">${it.target}<span style="font-size:22px"> reps</span></div>${e.eq!=='bw'?'<p class="muted" style="margin-top:0;font-size:12px">Use a weight that leaves 1–2 reps in the tank.</p>':''}<button class="full primary" data-a="setdone">Set complete</button></div>`;
   }
   return `
   <div class="panel sys">
@@ -616,7 +741,7 @@ function renderSettings(){
     <input type="file" id="fileIn" accept="application/json,.json,text/plain" hidden>
     <button class="full danger mt" data-a="reset">Reset all progress</button>
   </div>
-  <p class="muted center" style="font-size:12px">Ascend v1.1 · works offline</p>`;
+  <p class="muted center" style="font-size:12px">Ascend v1.2 · works offline</p>`;
 }
 
 /* ================= ACTIONS ================= */
@@ -646,11 +771,11 @@ const A = {
   },
   claim: () => { claimQuest(false); save(); render(); },
   focus: d => { S.settings.focus = d.f; if (S.draft) generate(S.draft.rank); else { save(); render(); } },
-  db: d => { S.settings.db = d.v === '1'; if (S.draft) generate(S.draft.rank); else { save(); render(); } },
+  equip: d => { S.settings.equip = d.v; if (S.draft) generate(S.draft.rank); else { save(); render(); } },
   gen: d => generate(d.r),
   swap: d => {
     const dr = S.draft, i = +d.i, cur = EXM[dr.items[i].id];
-    const ex = pickEx(cur.group, GATE[dr.rank].diff, S.settings.db, new Set(dr.items.map(x => x.id)));
+    const ex = pickEx(cur.group, GATE[dr.rank].diff, equip(), new Set(dr.items.map(x => x.id)));
     if (ex){ dr.items[i] = makeItem(ex, dr.rank); save(); render(); }
   },
   start: () => startGate(),
