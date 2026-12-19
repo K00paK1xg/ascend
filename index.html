@@ -187,7 +187,9 @@ function xpNeeded(l){ return Math.round(100 * Math.pow(l, 1.5)); }
 function rankIdx(level){ let r = 0; RANK_MIN_LEVEL.forEach((m,i) => { if (level >= m) r = i; }); return r; }
 function fmtTime(sec){ sec = Math.max(0, Math.ceil(sec)); const m = Math.floor(sec/60), s = sec%60; return m ? `${m}:${pad(s)}` : `${s}`; }
 function fmtHMS(ms){ const t = Math.max(0, Math.floor(ms/1000)); return `${Math.floor(t/3600)}:${pad(Math.floor(t/60)%60)}:${pad(t%60)}`; }
-function amountText(unit, n){ return unit === 'sec' ? `${n} s` : unit === 'km' ? `${n} km` : `${n} reps`; }
+function amountText(unit, n){ return unit === 'sec' ? `${n} s` : isDist(unit) ? `${n} ${unit}` : `${n} reps`; }
+const isDist = u => u === 'km' || u === 'mi';
+const KM_PER_MI = 1.609344;
 function shuffle(a){ for (let i = a.length-1; i > 0; i--){ const j = Math.floor(Math.random()*(i+1)); [a[i],a[j]] = [a[j],a[i]]; } return a; }
 
 /* ================= STATE ================= */
@@ -198,13 +200,14 @@ let introStep = 0;
 
 function blank(){
   return {v:1, p:null, quest:null, workout:null, draft:null, logs:[],
-    settings:{rest:60, sound:true, focus:'full', db:false},
+    settings:{rest:60, sound:true, focus:'full', db:false, dist:'km'},
     counts:{workouts:0, quests:0, missed:0}};
 }
 function load(){
-  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v) return Object.assign(blank(), s); } catch(e){}
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v) return mergeSave(s); } catch(e){}
   return blank();
 }
+function mergeSave(s){ const b = blank(); const out = Object.assign(b, s); out.settings = Object.assign(blank().settings, s.settings || {}); out.counts = Object.assign(blank().counts, s.counts || {}); return out; }
 function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){ console.log('save failed', e); } }
 function log(kind, text, xp){ S.logs.unshift({t:Date.now(), kind, text, xp:xp||0}); if (S.logs.length > 400) S.logs.length = 400; }
 
@@ -231,11 +234,13 @@ function newQuest(date){
   const baseReps = [10,25,50][p.fit], baseKm = [1,2,4][p.fit];
   const reps = clamp(Math.round(baseReps + (l-1)*2), 5, 100);
   const km = clamp(Math.round((baseKm + (l-1)*0.15)*2)/2, 0.5, 10);
+  const mi = S.settings.dist === 'mi';
+  const dist = mi ? clamp(Math.round(km/KM_PER_MI*2)/2, 0.5, 6) : km;
   return {date, claimed:false, tasks:[
     {k:'push', name:'Push-ups', unit:'reps', target:reps, done:0},
     {k:'sit',  name:'Sit-ups',  unit:'reps', target:reps, done:0},
     {k:'squat',name:'Squats',   unit:'reps', target:reps, done:0},
-    {k:'run',  name:'Run / walk', unit:'km', target:km, done:0}
+    {k:'run',  name:'Run / walk', unit:mi ? 'mi' : 'km', target:dist, done:0}
   ]};
 }
 const questComplete = q => q.tasks.every(t => t.done >= t.target);
@@ -482,11 +487,12 @@ function renderQuest(){
     <div class="mt">
     ${q.tasks.map(t => {
       const pct = Math.min(100, 100*t.done/t.target), ok = t.done >= t.target;
-      const steps = t.unit === 'km' ? [[0.5,'+0.5'],[1,'+1']] : [[1,'+1'],[5,'+5'],[10,'+10']];
+      const steps = isDist(t.unit) ? [[0.5,'+0.5'],[1,'+1']] : [[1,'+1'],[5,'+5'],[10,'+10']];
       return `<div class="task">
-        <div class="row between"><b>${t.name}</b><button class="sm num ${ok?'done':''}" data-a="qset" data-k="${t.k}" ${q.claimed?'disabled':''}>${t.done} / ${t.target}${t.unit==='km'?' km':''} ${ok?'✓':''}</button></div>
+        <div class="row between"><b>${t.name}</b><button class="sm num ${ok?'done':''}" data-a="qset" data-k="${t.k}" ${q.claimed?'disabled':''}>${t.done} / ${t.target}${isDist(t.unit)?' '+t.unit:''} ${ok?'✓':''}</button></div>
+        ${isDist(t.unit)&&!q.claimed?`<div class="chips" style="margin-top:8px"><button class="chip sm ${t.unit==='km'?'on':''}" data-a="setdist" data-u="km">Kilometers</button><button class="chip sm ${t.unit==='mi'?'on':''}" data-a="setdist" data-u="mi">Miles</button></div>`:''}
         <div class="bar ${ok?'good':''}" style="margin:8px 0"><i style="width:${pct}%"></i></div>
-        ${q.claimed?'':`<div class="row" style="gap:6px">${steps.map(([n,l]) => `<button class="sm grow" data-a="qadd" data-k="${t.k}" data-n="${n}">${l}</button>`).join('')}<button class="sm" data-a="qadd" data-k="${t.k}" data-n="${t.unit==='km'?-0.5:-1}" aria-label="Undo">−</button></div>`}
+        ${q.claimed?'':`<div class="row" style="gap:6px">${steps.map(([n,l]) => `<button class="sm grow" data-a="qadd" data-k="${t.k}" data-n="${n}">${l}</button>`).join('')}<button class="sm" data-a="qadd" data-k="${t.k}" data-n="${isDist(t.unit)?-0.5:-1}" aria-label="Undo">−</button></div>`}
       </div>`;}).join('')}
     </div>
   </div>
@@ -590,6 +596,8 @@ function renderSettings(){
     <div class="h">Workout</div>
     <label style="margin-top:0">Rest between sets</label>
     <div class="chips">${[30,45,60,90,120].map(s => `<button class="chip ${st.rest===s?'on':''}" data-a="rest" data-s="${s}">${s}s</button>`).join('')}</div>
+    <label>Run / walk distance</label>
+    <div class="chips"><button class="chip ${st.dist!=='mi'?'on':''}" data-a="setdist" data-u="km">Kilometers</button><button class="chip ${st.dist==='mi'?'on':''}" data-a="setdist" data-u="mi">Miles</button></div>
     <label>Timer sound</label>
     <div class="chips"><button class="chip ${st.sound?'on':''}" data-a="sound" data-v="1">On</button><button class="chip ${!st.sound?'on':''}" data-a="sound" data-v="0">Off</button></div>
     <p class="muted" style="margin:8px 0 0;font-size:12px">The sound plays while the app is open. Turn off silent mode to hear it.</p>
@@ -608,7 +616,7 @@ function renderSettings(){
     <input type="file" id="fileIn" accept="application/json,.json,text/plain" hidden>
     <button class="full danger mt" data-a="reset">Reset all progress</button>
   </div>
-  <p class="muted center" style="font-size:12px">Ascend v1 · works offline</p>`;
+  <p class="muted center" style="font-size:12px">Ascend v1.1 · works offline</p>`;
 }
 
 /* ================= ACTIONS ================= */
@@ -633,7 +641,7 @@ const A = {
   },
   qset: d => {
     const t = S.quest.tasks.find(x => x.k === d.k); if (!t) return;
-    modal({title:t.name, body:`<label style="margin-top:0">Amount done${t.unit==='km'?' (km)':''}</label><input id="mIn" type="number" inputmode="decimal" min="0" step="${t.unit==='km'?'0.1':'1'}" value="${t.done}">`,
+    modal({title:t.name, body:`<label style="margin-top:0">Amount done${isDist(t.unit)?` (${t.unit==='mi'?'miles':'km'})`:''}</label><input id="mIn" type="number" inputmode="decimal" min="0" step="${isDist(t.unit)?'0.1':'1'}" value="${t.done}">`,
       btns:[{label:'Cancel'}, {label:'Save', primary:true, fn:v => { const n = parseFloat(v); if (!isNaN(n) && n >= 0){ t.done = Math.round(n*10)/10; save(); render(); } }}]});
   },
   claim: () => { claimQuest(false); save(); render(); },
@@ -663,6 +671,17 @@ const A = {
     confirmBox('Leave Gate?', done ? `<p>You've completed ${done} of ${total} sets (${pct}%).</p><p>You'll earn <b style="color:var(--gold)">${gateXP(w, done/total)} XP</b> instead of ${gateXP(w,1)}.</p>` : '<p>No sets completed yet. Leaving now earns nothing.</p>', 'Leave', finishGate, true);
   },
   rest: d => { S.settings.rest = +d.s; save(); render(); },
+  setdist: d => {
+    const u = d.u; S.settings.dist = u;
+    const t = S.quest && !S.quest.claimed && S.quest.tasks.find(x => x.k === 'run');
+    if (t && t.unit !== u){
+      const f = u === 'mi' ? 1/KM_PER_MI : KM_PER_MI;
+      t.target = Math.max(0.5, Math.round(t.target*f*2)/2);
+      t.done = Math.round(t.done*f*10)/10;
+      t.unit = u;
+    }
+    save(); render();
+  },
   sound: d => { S.settings.sound = d.v === '1'; save(); render(); if (S.settings.sound) beep(1); },
   setfit: d => { S.p.fit = +d.i; save(); render(); },
   export: () => exportSave(),
@@ -692,7 +711,7 @@ function importSave(text){
     const s = JSON.parse(text);
     if (!s || !s.v || !s.p || typeof s.p.level !== 'number') throw new Error('bad');
     confirmBox('Import save?', `<p>Replace current progress with <b>${esc(s.p.name)}</b> — Lv ${s.p.level}?</p>`, 'Import', () => {
-      S = Object.assign(blank(), s); T = null; save(); rollover(); tab = 'status'; render();
+      S = mergeSave(s); T = null; save(); rollover(); tab = 'status'; render();
       modal({title:'Imported', body:'<p>Save loaded.</p>'});
     });
   } catch(e){ modal({title:'Import failed', cls:'bad', body:"<p>That doesn't look like an Ascend save.</p>"}); }
