@@ -101,6 +101,15 @@ nav#tabs .dot{position:absolute;margin-left:18px;width:8px;height:8px;border-rad
 .steps{padding-left:22px;margin:8px 0 0}
 .steps li{margin-bottom:7px;line-height:1.4}
 .howbtn{border-color:#2b6f95;color:var(--glow)}
+.bar.hp>i{background:linear-gradient(90deg,#ff5c7a,#ff9f43);box-shadow:0 0 10px #ff5c7a}
+.bossport{flex:none;position:relative}
+.bossport.hit{animation:shake .45s}
+.dmg{position:absolute;top:-6px;right:-6px;color:#ff5c7a;font-weight:900;font-size:18px;animation:rise .7s forwards;text-shadow:0 0 8px #ff5c7a}
+@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-6px) rotate(-3deg)}40%{transform:translateX(6px) rotate(3deg)}60%{transform:translateX(-4px)}80%{transform:translateX(4px)}}
+@keyframes rise{from{opacity:1;transform:translateY(0)}to{opacity:0;transform:translateY(-22px)}}
+.finale{color:#ff5c7a !important;text-shadow:0 0 10px #ff5c7a}
+.trophy{flex:1;text-align:center;background:#071020;border:1px solid var(--line);border-radius:10px;padding:6px 4px}
+.trophy.none svg{filter:grayscale(1) brightness(.5);opacity:.6}
 </style>
 </head>
 <body>
@@ -347,7 +356,12 @@ function mergeSave(s){ const b = blank(); const out = Object.assign(b, s); out.s
   if (out.draft && out.draft.items.some(i => !EXM[i.id])) out.draft = null; out.counts = Object.assign(blank().counts, s.counts || {});
   if (out.p){ if (typeof out.p.gold !== 'number') out.p.gold = 0; if (typeof out.p.goldEarned !== 'number') out.p.goldEarned = 0; out.p.items = Object.assign({red:0}, out.p.items || {});
     out.p.avatar = Object.assign(defaultAvatar((out.p.avatar && out.p.avatar.g) || 'm'), out.p.avatar || {});
-    out.p.owned = out.p.owned || {}; }
+    out.p.owned = out.p.owned || {};
+    if (typeof out.p.bossKeys !== 'number'){ out.p.bossKeys = 0; out.p.keysGranted = 0; }
+    let granted = 0; while (out.p.keysGranted + 5 <= out.p.level){ out.p.keysGranted += 5; out.p.bossKeys++; granted++; }
+    if (granted) out._keyNotice = (out._keyNotice || 0) + granted;
+    out.p.trained = out.p.trained || {STR:Math.max(0,out.p.stats.STR-10), AGI:Math.max(0,out.p.stats.AGI-10), VIT:Math.max(0,out.p.stats.VIT-10)};
+    out.p.bossWins = out.p.bossWins || {}; }
   return out; }
 function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){ console.log('save failed', e); } }
 function addGold(n){ n = Math.round(n); if (n > 0){ S.p.gold += n; S.p.goldEarned += n; } return n; }
@@ -365,6 +379,8 @@ function addXP(n){
     const lvGold = addGold(gained * LEVEL_GOLD);
     let body = `<div class="center"><div class="lv">Lv. ${p.level}</div><p>You have leveled up${gained>1?` ${gained} times`:''}!</p><p style="color:var(--gold);font-weight:700">+${lvGold} gold</p><p class="muted">+${gained*3} stat points to assign on the Status screen.</p></div>`;
     log('level', `Reached level ${p.level}`, 0, lvGold);
+    let newKeys = 0; while (p.keysGranted + 5 <= p.level){ p.keysGranted += 5; p.bossKeys++; newKeys++; }
+    if (newKeys){ body += `<p class="center" style="color:#ff9f43;font-weight:700">🗝 +${newKeys} Boss Key${newKeys>1?'s':''}! A boss awaits in the Gates tab.</p>`; log('key', `Earned ${newKeys} Boss Key${newKeys>1?'s':''}`, 0); }
     if (nr > oldRank){
       const rkGold = addGold((nr - oldRank) * RANK_GOLD);
       body += `<p class="center">Rank up: <b style="color:${RANK_COLORS[nr]}">${RANKS[nr]}-Rank</b><br>New title: <b>${TITLES[nr]}</b><br><b style="color:var(--gold)">+${rkGold} rank bonus gold</b><br><span class="muted">${RANKS[Math.min(5,nr+1)]}-Rank Gates are now open.</span></p>`;
@@ -396,7 +412,7 @@ function claimQuest(silent){
   const q = S.quest; if (!q || q.claimed || !questComplete(q)) return;
   const p = S.p, r = questReward();
   q.claimed = true; p.streak++; p.best = Math.max(p.best, p.streak); S.counts.quests++;
-  ['STR','AGI','VIT'].forEach(k => p.stats[k] += 1);
+  ['STR','AGI','VIT'].forEach(k => { p.stats[k] += 1; p.trained[k] += 1; });
   log('quest', `Daily Quest complete (streak ${p.streak})`, r.xp);
   if (!silent) modal({title:'Quest Complete', cls:'gold', body:`<div class="center"><div class="big" style="color:var(--gold)">+${r.xp} XP</div><p>+1 STR · +1 AGI · +1 VIT</p><p class="muted">Streak: ${p.streak} day${p.streak===1?'':'s'}${r.bonus?` (+${Math.round(r.bonus*100)}% streak bonus)`:''}</p></div>`});
   addXP(r.xp);
@@ -461,10 +477,14 @@ function gateXP(w, completion){
   const mult = Math.max(0.25, 1 - 0.35*below);
   return Math.round(xpNeeded(S.p.level) * GATE[w.rank].xp * mult * completion);
 }
-function startGate(){
-  if (!S.draft) return;
-  S.workout = {rank:S.draft.rank, focus:S.draft.focus, items:S.draft.items, idx:0, started:Date.now()};
-  S.draft = null; T = null; save(); keepAwake(true); render();
+function startGate(warm){
+  const d = S.draft; if (!d) return;
+  if (d.boss && !(S.p.bossKeys > 0)) return;
+  S.workout = {rank:d.rank, focus:d.focus, items:d.items, idx:0, started:Date.now(), boss:d.boss || null,
+    rest: d.boss ? bossRest() : S.settings.rest, warm: warm ? {i:0} : null};
+  S.draft = null; T = null;
+  if (warm) startWarmStep();
+  save(); keepAwake(true); render(); window.scrollTo(0,0);
 }
 function nextIncomplete(w, from){
   for (let k = 1; k <= w.items.length; k++){ const i = (from + k) % w.items.length; if (w.items[i].done < w.items[i].sets) return i; }
@@ -474,13 +494,15 @@ function completeSet(){
   const w = S.workout; if (!w) return;
   const it = w.items[w.idx];
   it.done = Math.min(it.sets, it.done + 1);
+  w.lastHit = Date.now();
   T = null;
   if (it.done >= it.sets){
     const n = nextIncomplete(w, w.idx);
     if (n === -1){ save(); finishGate(); return; }
     w.idx = n;
   }
-  T = {kind:'rest', endAt:Date.now() + S.settings.rest*1000, total:S.settings.rest};
+  const rest = w.rest || S.settings.rest;
+  T = {kind:'rest', endAt:Date.now() + rest*1000, total:rest};
   save(); render();
 }
 function finishGate(){
@@ -488,9 +510,10 @@ function finishGate(){
   const total = w.items.reduce((a,i) => a + i.sets, 0), done = w.items.reduce((a,i) => a + i.done, 0);
   const completion = total ? done/total : 0;
   S.workout = null; T = null; keepAwake(false);
+  if (w.boss){ finishBoss(w, done, total); return; }
   if (done === 0){ save(); render(); return; }
   const xp = gateXP(w, completion), p = S.p;
-  w.items.forEach(i => { p.stats[STAT_OF[EXM[i.id].group]] += 0.4 * (i.done/i.sets); });
+  w.items.forEach(i => { const k = STAT_OF[EXM[i.id].group], g = 0.4 * (i.done/i.sets); p.stats[k] += g; p.trained[k] += g; });
   S.counts.workouts++;
   const mins = Math.max(1, Math.round((Date.now() - w.started)/60000));
   const cleared = completion >= 1;
@@ -499,6 +522,139 @@ function finishGate(){
   modal({title:cleared?'Gate Cleared':'Gate Exited', cls:cleared?'gold':'', body:`<div class="center"><div class="big" style="color:var(--gold)">+${xp} XP</div>${cleared?`<p style="color:var(--gold);font-weight:700;font-size:18px">+${gold} gold</p>`:'<p class="muted">No gold: Gates only pay gold when fully cleared.</p>'}<p>${w.rank}-Rank · ${FOCUS[w.focus].label} · ${mins} min</p><p class="muted">${done}/${total} sets completed</p></div>`});
   addXP(xp);
   save(); tab = 'status'; render();
+}
+
+/* ================= BOSSES ================= */
+function finishBoss(w, done, total){
+  const p = S.p, B = BOSSES[w.boss.stat], name = bossLabel(w.boss);
+  const mins = Math.max(1, Math.round((Date.now() - w.started)/60000));
+  if (done < total){
+    if (done > 0) log('boss', `Retreated from the ${name} (${Math.round(100*done/total)}%)`, 0);
+    modal({title:'Retreat', body:`<div class="center">${bossSVG(B.id,100)}<p>The <b style="color:${B.color}">${name}</b> still stands.</p><p class="muted">You kept your Boss Key. Rest up and challenge it again when you're ready.</p></div>`});
+    save(); tab = 'gates'; render(); return;
+  }
+  p.bossKeys = Math.max(0, p.bossKeys - 1);
+  S.counts.bosses = (S.counts.bosses || 0) + 1;
+  p.bossWins[B.id] = (p.bossWins[B.id] || 0) + 1;
+  w.items.forEach(i => { const k = STAT_OF[EXM[i.id].group]; p.stats[k] += 0.4; p.trained[k] += 0.4; });
+  p.stats[B.stat] += 3; p.trained[B.stat] += 3;
+  const r = bossRewards(), gold = addGold(r.gold);
+  let drop = '';
+  const g = GEARM[B.drop];
+  if (g && !p.owned[g.id]){
+    p.owned[g.id] = true;
+    drop = `<div class="panel" style="margin:12px 0 0;border-color:${B.color}"><div class="h" style="color:${B.color};margin-bottom:6px">Rare drop!</div><div class="row" style="gap:10px"><div class="gearthumb" style="width:70px;height:88px">${avatarSVG(Object.assign({}, p.avatar, {[g.slot]:g.id}), 94)}</div><div style="text-align:left"><b>${g.name}</b><div class="muted" style="font-size:12px">Boss-only ${g.slot}. Equip it from Customize → Gear.</div></div></div></div>`;
+    log('drop', `${B.name} dropped the ${g.name}`, 0);
+  }
+  log('boss', `Defeated the ${name} · ${mins} min`, r.xp, gold);
+  modal({title:'Victory!', cls:'gold', body:`<div class="center">${bossSVG(B.id,90)}<p style="font-size:18px;margin:6px 0">The <b style="color:${B.color}">${name}</b> has fallen.</p>
+    <div class="big" style="color:var(--gold)">+${r.xp} XP</div><p style="color:var(--gold);font-weight:700;font-size:18px;margin:6px 0">+${gold} gold</p>
+    <p style="margin:4px 0"><b>+3 ${B.stat}</b> <span class="muted">· weakness strengthened</span></p><p class="muted" style="margin:4px 0">Title earned: <b style="color:var(--text)">${B.title}</b> · ${mins} min</p>${drop}</div>`});
+  addXP(r.xp);
+  save(); tab = 'status'; render();
+}
+const BOSSES = {
+  STR:{id:'golem',   name:'Iron Golem',    stat:'STR', color:'#ff9f43', groups:['upper','lower'], drop:'hammer',   title:'Golem Breaker',
+       blurb:'A walking fortress of stone and iron. Only raw strength can crack it.'},
+  AGI:{id:'wolf',    name:'Storm Wolf',    stat:'AGI', color:'#7dd3fc', groups:['cardio'],        drop:'wolfpelt', title:'Wolfslayer',
+       blurb:'Fast as lightning and it never tires. Outlast it.'},
+  VIT:{id:'serpent', name:'Stone Serpent', stat:'VIT', color:'#3ee08f', groups:['core'],          drop:'serpent',  title:'Serpent Bane',
+       blurb:'Its coils crush anything weak at the center. Hold firm.'}
+};
+const BOSS_BY_ID = {golem:BOSSES.STR, wolf:BOSSES.AGI, serpent:BOSSES.VIT};
+function weakestStat(){
+  const t = S.p.trained, w = S.p.bossWins || {};
+  return ['STR','AGI','VIT'].sort((a,b) => (t[a]-t[b]) || ((w[BOSSES[a].id]||0) - (w[BOSSES[b].id]||0)))[0];
+}
+function bossConfig(){
+  const pr = rankIdx(S.p.level);
+  if (pr >= 5) return {rank:'S', splus:true, n:7, sets:5, diff:[4,5], vol:1.6};
+  const R = RANKS[pr+1], g = GATE[R];
+  return {rank:R, splus:false, n:g.n, sets:g.sets+1, diff:g.diff, vol:g.vol};
+}
+function bossRest(){ return Math.max(15, Math.round(S.settings.rest*0.75/5)*5); }
+function bossRewards(){ const pr = rankIdx(S.p.level); return {xp:Math.round(xpNeeded(S.p.level)*0.9), gold: pr >= 5 ? 500 : 150 + 50*pr}; }
+const bossLabel = b => `${b.splus?'S+ ':''}${BOSSES[b.stat].name}`;
+function bossItem(ex, cfg){
+  const m = ex.eq !== 'bw' && ex.unit === 'reps' ? clamp(cfg.vol, 0.85, 1.15) : cfg.vol * FIT_MULT[S.p.fit];
+  const target = ex.unit === 'sec' ? Math.max(10, Math.round(ex.base*m/5)*5) : Math.max(3, Math.round(ex.base*m));
+  return {id:ex.id, sets:cfg.sets, target, done:0};
+}
+function generateBoss(stat){
+  const B = BOSSES[stat || weakestStat()], cfg = bossConfig(), used = new Set(), items = [];
+  const others = ['upper','lower','core','cardio'].filter(g => !B.groups.includes(g));
+  const nMain = Math.round(cfg.n * 2/3);
+  for (let i = 0; i < cfg.n; i++){
+    const grp = i < nMain ? B.groups[i % B.groups.length] : others[(i - nMain) % others.length];
+    const ex = pickEx(grp, cfg.diff, equip(), used); if (!ex) continue;
+    used.add(ex.id); items.push(bossItem(ex, cfg));
+  }
+  shuffle(items);
+  const fin = pickEx(B.groups[0], cfg.diff, equip(), used);
+  if (fin) items.push({id:fin.id, sets:1, target:60, done:0, fin:true});
+  S.draft = {boss:{stat:B.stat, splus:cfg.splus}, rank:cfg.rank, focus:'full', items};
+  save(); render(); window.scrollTo(0,0);
+}
+
+function bossSVG(id, size){
+  const u = 'bs' + (++AVU);
+  const glow = `<filter id="${u}g" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`;
+  let art = '';
+  if (id === 'golem') art = `
+    <rect x="36" y="96" width="18" height="18" rx="4" fill="#4b525e" stroke="#20242c" stroke-width="3"/><rect x="66" y="96" width="18" height="18" rx="4" fill="#4b525e" stroke="#20242c" stroke-width="3"/>
+    <rect x="8" y="44" width="22" height="42" rx="8" fill="#525a66" stroke="#20242c" stroke-width="3"/><rect x="90" y="44" width="22" height="42" rx="8" fill="#525a66" stroke="#20242c" stroke-width="3"/>
+    <rect x="4" y="82" width="30" height="24" rx="7" fill="#626a77" stroke="#20242c" stroke-width="3"/><rect x="86" y="82" width="30" height="24" rx="7" fill="#626a77" stroke="#20242c" stroke-width="3"/>
+    <rect x="26" y="38" width="68" height="62" rx="12" fill="#5b6370" stroke="#20242c" stroke-width="3"/>
+    <rect x="26" y="50" width="68" height="7" fill="#3b4250"/><circle cx="34" cy="53.5" r="2" fill="#9aa5b1"/><circle cx="86" cy="53.5" r="2" fill="#9aa5b1"/>
+    <path d="M48,64 L60,76 L72,64 L60,92 Z" fill="#ff9f43" filter="url(#${u}g)"/>
+    <path d="M34,72 L42,80 L38,90 M84,66 L78,78" stroke="#2a2f38" stroke-width="2" fill="none"/>
+    <rect x="38" y="10" width="44" height="34" rx="8" fill="#6b7280" stroke="#20242c" stroke-width="3"/>
+    <rect x="45" y="23" width="11" height="6" rx="2" fill="#ff9f43" filter="url(#${u}g)"/><rect x="64" y="23" width="11" height="6" rx="2" fill="#ff9f43" filter="url(#${u}g)"/>
+    <path d="M48,36 L72,36" stroke="#20242c" stroke-width="3"/>`;
+  if (id === 'wolf') art = `
+    <path d="M22,48 L30,6 L54,32 Z" fill="#475569" stroke="#1e293b" stroke-width="3" stroke-linejoin="round"/><path d="M98,48 L90,6 L66,32 Z" fill="#475569" stroke="#1e293b" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M30,14 L46,32 L36,36 Z M90,14 L74,32 L84,36 Z" fill="#7dd3fc" opacity=".35"/>
+    <path d="M16,54 Q60,8 104,54 L92,88 Q60,118 28,88 Z" fill="#64748b" stroke="#1e293b" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M16,54 L6,70 L24,72 M104,54 L114,70 L96,72" fill="#64748b" stroke="#1e293b" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M42,70 Q60,56 78,70 L72,98 Q60,108 48,98 Z" fill="#a3b1c2" stroke="#1e293b" stroke-width="2"/>
+    <ellipse cx="60" cy="96" rx="8" ry="5.5" fill="#0b0f1a"/>
+    <path d="M52,104 L54,112 L56,104 M64,104 L66,112 L68,104" fill="#f8fafc"/>
+    <path d="M34,58 L52,62 L38,70 Z M86,58 L68,62 L82,70 Z" fill="#7dd3fc" filter="url(#${u}g)"/>
+    <path d="M60,22 L54,36 L62,36 L56,50" stroke="#7dd3fc" stroke-width="3" fill="none" stroke-linejoin="round" filter="url(#${u}g)"/>`;
+  if (id === 'serpent') art = `
+    <ellipse cx="60" cy="104" rx="46" ry="13" fill="#14532d" stroke="#052e16" stroke-width="3"/>
+    <ellipse cx="60" cy="92" rx="38" ry="12" fill="#166534" stroke="#052e16" stroke-width="3"/>
+    <path d="M60,90 Q38,70 52,50 L68,50 Q80,70 70,90 Z" fill="#15803d" stroke="#052e16" stroke-width="3"/>
+    <path d="M30,32 Q60,-4 90,32 Q92,58 60,64 Q28,58 30,32 Z" fill="#15803d" stroke="#052e16" stroke-width="3"/>
+    <path d="M50,40 Q60,30 70,40 L66,60 Q60,64 54,60 Z" fill="#86efac" opacity=".55"/>
+    <path d="M36,30 Q42,22 48,30 M72,30 Q78,22 84,30 M38,44 Q44,38 50,46 M70,46 Q76,38 82,44" stroke="#0f5132" stroke-width="2" fill="none"/>
+    <ellipse cx="48" cy="36" rx="6" ry="4.5" fill="#ffd166" filter="url(#${u}g)"/><ellipse cx="72" cy="36" rx="6" ry="4.5" fill="#ffd166" filter="url(#${u}g)"/>
+    <rect x="47" y="32" width="2" height="8" rx="1" fill="#1a1a1a"/><rect x="71" y="32" width="2" height="8" rx="1" fill="#1a1a1a"/>
+    <path d="M60,62 L60,72 M60,72 L55,78 M60,72 L65,78" stroke="#ef4444" stroke-width="2.2" fill="none" stroke-linecap="round"/>`;
+  return `<svg viewBox="0 0 120 120" width="${size}" height="${size}" role="img" aria-label="${(BOSS_BY_ID[id]||{}).name||'Boss'}"><defs>${glow}</defs>${art}</svg>`;
+}
+
+/* ================= WARM-UP ================= */
+const WARMUP = [['March or jog in place',45],['Arm circles, forward then back',30],['Hip circles',30],['Leg swings, front to back',30],['Slow bodyweight squats',30]];
+function warmList(w){
+  const l = WARMUP.map(x => x.slice());
+  if (w && w.focus === 'upper') l[3] = ['Push-up to downward dog, slowly',30];
+  if (w && w.focus === 'core') l[3] = ['Cat-cow stretch',30];
+  if (w && w.focus === 'cardio') l[4] = ['Easy high knees',30];
+  return l;
+}
+function warmBody(items){
+  const L = warmList({focus:S.draft ? S.draft.focus : 'full'});
+  const heavy = (items || []).some(it => EXM[it.id] && EXM[it.id].eq !== 'bw' && EXM[it.id].unit === 'reps');
+  return `<p style="margin-top:0">A 3-minute warm-up raises your heart rate and loosens your joints, so you lift better and lower your injury risk.</p>
+    <ol class="steps">${L.map(([n,s]) => `<li>${n} <span class="muted">· ${s}s</span></li>`).join('')}</ol>
+    ${heavy ? '<p class="muted" style="font-size:13px">Lifting weights today? After this, do 1–2 light sets of your first lift before your working sets.</p>' : ''}`;
+}
+function startWarmStep(){
+  const w = S.workout; if (!w || !w.warm) return;
+  const L = warmList(w), step = L[w.warm.i];
+  if (!step){ w.warm = null; T = null; return; }
+  T = {kind:'warm', endAt:Date.now() + step[1]*1000, total:step[1]};
 }
 
 /* ================= TIMERS / AUDIO / WAKE LOCK ================= */
@@ -528,8 +684,10 @@ function tick(){
     const el = $('#tval'); if (el) el.textContent = fmtTime(left);
     const bar = $('#tbar'); if (bar) bar.style.width = (100 * (1 - Math.max(0,left)/T.total)) + '%';
     if (left <= 0){
-      const kind = T.kind; T = null; beep(kind === 'rest' ? 2 : 3);
-      if (kind === 'work') completeSet(); else render();
+      const kind = T.kind; T = null; beep(kind === 'work' ? 3 : 2);
+      if (kind === 'work') completeSet();
+      else if (kind === 'warm' && S.workout && S.workout.warm){ S.workout.warm.i++; startWarmStep(); save(); render(); }
+      else render();
     }
   }
   const qt = $('#qtime');
@@ -560,6 +718,7 @@ const GEAR = [
   ['weapon','spear','War Spear','C',650], ['weapon','katana','Katana','B',1000], ['weapon','great','Greatsword','A',1500], ['weapon','vblade','Abyssal Blade','S',2400],
   ['cape','crimson','Crimson Cape','D',350], ['cape','royal','Royal Cape','B',900], ['cape','vcloak','Abyssal Cloak','S',2200],
   ['aura','azure','Azure Aura','C',700], ['aura','violet','Violet Aura','A',1500], ['aura','golden','Golden Aura','S',2500],
+  ['weapon','hammer','Golem Hammer','BOSS',0], ['cape','wolfpelt','Stormwolf Pelt','BOSS',0], ['aura','serpent','Serpent Aura','BOSS',0],
   ['head','headband','Headband','E',100], ['head','circlet','Gold Circlet','C',600], ['head','crown','Sovereign Crown','S',2000]
 ].map(([slot,id,name,rank,price]) => ({slot,id,name,rank,price}));
 const GEARM = {}; GEAR.forEach(g => GEARM[g.id] = g);
@@ -605,7 +764,7 @@ function avatarSVG(av, h){
 
   // ---- aura ----
   if (av.aura){
-    const col = {azure:'#4fd1ff', violet:'#b26bff', golden:'#ffd166'}[av.aura];
+    const col = {azure:'#4fd1ff', violet:'#b26bff', golden:'#ffd166', serpent:'#3ee08f'}[av.aura];
     defs.push(`<radialGradient id="${u}au" cx="50%" cy="55%" r="50%"><stop offset="0" stop-color="${col}" stop-opacity=".75"/><stop offset=".55" stop-color="${col}" stop-opacity=".28"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></radialGradient>`);
     aura = `<ellipse cx="100" cy="165" rx="118" ry="150" fill="url(#${u}au)"><animate attributeName="opacity" values=".65;1;.65" dur="2.6s" repeatCount="indefinite"/></ellipse>`;
     for (let i = 0; i < 6; i++){
@@ -615,9 +774,10 @@ function avatarSVG(av, h){
   }
   // ---- cape ----
   if (av.cape){
-    const C = {crimson:['#b91c1c','#7f1010','#7f1010'], royal:['#1e3a8a','#122458','#e0b040'], vcloak:['#170d2b','#07040f','#b26bff']}[av.cape];
+    const C = {crimson:['#b91c1c','#7f1010','#7f1010'], royal:['#1e3a8a','#122458','#e0b040'], vcloak:['#170d2b','#07040f','#b26bff'], wolfpelt:['#64748b','#334155','#7dd3fc']}[av.cape];
     const cp = `M${100-sw+2},138 Q100,130 ${100+sw-2},138 L${100+sw+24},270 Q100,284 ${100-sw-24},270 Z`;
     capeB = `<path d="${cp}" fill="${C[0]}" stroke="${C[2]}" stroke-width="3"/><path d="M100,150 L100,276 M${100-18},150 L${100-34},272 M${100+18},150 L${100+34},272" stroke="${C[1]}" stroke-width="3" opacity=".6"/>`;
+    if (av.cape === 'wolfpelt') capeB += `<path d="M${100-sw-6},150 L${100-sw-14},160 L${100-sw-4},166 L${100-sw-16},180 M${100+sw+6},150 L${100+sw+14},160 L${100+sw+4},166 L${100+sw+16},180" stroke="#7dd3fc" stroke-width="2.5" fill="none" filter="url(#${u}gl)"/><path d="M${100-sw-22},266 l6,-10 l6,10 l6,-10 l6,10 M${100+sw-8},266 l6,-10 l6,10 l6,-10 l6,10" stroke="#94a3b8" stroke-width="2" fill="none"/>`;
     if (av.cape === 'vcloak') capeB += `<path d="${cp}" fill="none" stroke="#b26bff" stroke-width="2" opacity=".8" filter="url(#${u}gl)"/>`;
   }
   // ---- hair (back) ----
@@ -715,6 +875,7 @@ function avatarSVG(av, h){
       spear:  `<rect x="-2.5" y="-152" width="5" height="186" rx="2.5" fill="${W}" stroke="${OL}"/><path d="M-7,-150 L0,-188 L7,-150 L0,-144 Z" fill="${ST}" stroke="${OL}"/><path d="M-4,-142 Q-10,-130 -6,-120 M0,-142 L0,-118 M4,-142 Q10,-130 6,-120" stroke="#c0392b" stroke-width="2.5" fill="none"/>`,
       katana: `<rect x="-3" y="-10" width="6" height="34" rx="2" fill="#1f1f27"/><path d="M-3,-6 L3,0 M-3,2 L3,8 M-3,10 L3,16" stroke="#7a1f2b" stroke-width="1.5"/><ellipse cy="-12" rx="10" ry="3.5" fill="${G}" stroke="${OL}"/><path d="M-3,-14 Q-8,-72 8,-124 Q2,-72 3.5,-14 Z" fill="${ST}" stroke="${OL}"/>`,
       great:  `<rect x="-3.5" y="-10" width="7" height="36" rx="2" fill="${W}"/><circle cy="28" r="5.5" fill="${G}"/><path d="M-22,-16 L22,-16 L18,-9 L-18,-9 Z" fill="${G}" stroke="${OL}"/><path d="M-9,-16 L-9,-124 L0,-142 L9,-124 L9,-16 Z" fill="${ST}" stroke="${OL}" stroke-width="1.5"/><path d="M0,-20 L0,-124" stroke="#8b96a3" stroke-width="2"/>`,
+      hammer: `<rect x="-3.5" y="-112" width="7" height="140" rx="3" fill="#3f2a1a" stroke="${OL}"/><rect x="-26" y="-138" width="52" height="30" rx="5" fill="#5b6370" stroke="#20242c" stroke-width="2"/><rect x="-26" y="-128" width="52" height="6" fill="#3b4250"/><path d="M-6,-132 L0,-124 L6,-132 L0,-114 Z" fill="#ff9f43" filter="url(#${u}gl)"/>`,
       vblade: `<rect x="-3.5" y="-10" width="7" height="32" rx="2" fill="#1a1030"/><circle cy="24" r="5" fill="#b26bff" filter="url(#${u}gl)"/><path d="M-18,-12 Q0,-22 18,-12 L12,-8 Q0,-14 -12,-8 Z" fill="#2a1a4a" stroke="#b26bff" stroke-width="1.2"/><path d="M-7,-14 L-9,-118 L0,-146 L9,-118 L7,-14 Z" fill="#1d1236" stroke="#b26bff" stroke-width="2" filter="url(#${u}gl)"/><path d="M0,-20 L0,-128" stroke="#e9d5ff" stroke-width="1.5" opacity=".9"/>`
     }[av.weapon] || '';
     weapon = `<g transform="translate(${wr[0]},${wr[1]+5}) rotate(-16)">${draw}</g>`;
@@ -1706,9 +1867,14 @@ function renderStatus(){
     ${['STR','AGI','VIT'].map(k => `<div class="stat"><div><b>${k}</b> <span class="muted" style="font-size:12px">${STAT_INFO[k]}</span></div><div class="row"><b class="num">${Math.floor(p.stats[k])}</b>${p.points?`<button class="sm" data-a="alloc" data-s="${k}">+</button>`:''}</div></div>`).join('')}
   </div>
   <div class="panel">
+    <div class="h">Boss Trophies</div>
+    <div class="row" style="gap:8px">${Object.values(BOSSES).map(B => { const n = (p.bossWins||{})[B.id] || 0; return `<div class="trophy ${n?'':'none'}">${bossSVG(B.id,54)}<div style="font-size:12px;font-weight:700;color:${n?B.color:'var(--dim)'}">${B.name}</div><div class="muted" style="font-size:11px">${n ? `${B.title} · ×${n}` : 'Not defeated'}</div></div>`; }).join('')}</div>
+  </div>
+  <div class="panel">
     <div class="h">Today</div>
     <div class="row between"><span>Daily Quest</span><b class="${q&&(q.claimed||q.skipped)?'done':''}">${q&&q.claimed?'Complete ✓':q&&q.skipped?'Skipped (Red Potion)':`${qDone}/4 tasks`}</b></div>
     <div class="row between mt"><span>Streak</span><b>${p.streak} day${p.streak===1?'':'s'} <span class="muted">(best ${p.best})</span></b></div>
+    <div class="row between mt"><span>Boss Keys</span><b style="color:${p.bossKeys?'#ff9f43':'var(--dim)'}">🗝 ${p.bossKeys||0}</b></div>
     <div class="row mt" style="gap:8px">
       ${q&&!q.claimed&&!q.skipped?`<button class="grow primary" data-a="tab" data-t="quest">Open Daily Quest</button>`:''}
       <button class="grow ${q&&!q.claimed&&!q.skipped?'':'primary'}" data-a="tab" data-t="gates">${S.workout?'Return to Gate':'Enter a Gate'}</button>
@@ -1720,7 +1886,9 @@ function renderQuest(){
   const q = S.quest, r = questReward();
   const d = parseDay(q.date).toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'});
   const complete = questComplete(q), locked = q.claimed || q.skipped, pots = S.p.items.red || 0;
+  const fresh = !locked && q.tasks.every(t => t.done === 0);
   return `
+  ${fresh ? `<div class="panel" style="border-color:#5a4a1f"><div class="h" style="color:var(--gold);margin-bottom:6px">Warm up first</div><p class="muted" style="margin:0;font-size:13px">Take 2–3 minutes before you start: march in place, arm circles, hip circles, leg swings and a few slow squats.</p></div>` : ''}
   <div class="panel sys">
     <div class="h">Daily Quest · ${d}</div>
     <p style="margin:0 0 6px;font-weight:700">Preparations to become powerful.</p>
@@ -1752,7 +1920,7 @@ function renderQuest(){
 function renderGates(){
   const pr = rankIdx(S.p.level), maxR = Math.min(5, pr+1);
   const d = S.draft;
-  let html = `
+  let html = bossPanel() + `
   <div class="panel sys">
     <div class="h">Gate Selection</div>
     <label style="margin-top:0">Focus</label>
@@ -1763,6 +1931,22 @@ function renderGates(){
     <div class="grid6">${RANKS.map((R,i) => `<button class="rbtn ${d&&d.rank===R?'on':''}" style="color:${RANK_COLORS[i]}" data-a="gen" data-r="${R}" ${i>maxR?'disabled':''}>${i>maxR?'🔒':R}</button>`).join('')}</div>
     <p class="muted" style="margin:10px 0 0;font-size:12px">Higher ranks: more exercises, more sets, harder moves, more XP. Gates below your rank give reduced XP.</p>
   </div>`;
+  if (d && d.boss){
+    const B = BOSSES[d.boss.stat], r = bossRewards(), g0 = d.items.find(x => !x.fin) || {sets:0}, dropG = GEARM[B.drop];
+    html = bossPanel() + `
+    <div class="panel sys" style="border-color:${B.color}88">
+      <div class="row" style="gap:12px">${bossSVG(B.id,84)}<div class="grow"><div class="h" style="margin:0;color:${B.color}">Boss Gate</div><b style="font-size:19px">${bossLabel(d.boss)}</b>
+        <div class="muted" style="font-size:12px">Targets your weakest stat: <b style="color:var(--text)">${B.stat}</b> · ${d.boss.splus?'S+':d.rank+'-Rank'}</div></div></div>
+      <p class="muted" style="font-size:13px;margin:10px 0">${B.blurb}</p>
+      <div class="kpi" style="margin-bottom:10px"><div><span class="muted">Rules</span><b style="font-size:14px;font-weight:600">${g0.sets} sets each · ${bossRest()}s rest · final phase</b></div>
+        <div><span class="muted">Rewards</span><b style="font-size:14px;font-weight:600;color:var(--gold)">+${r.xp} XP · +${r.gold}g · +3 ${B.stat}</b></div></div>
+      ${dropG && !S.p.owned[dropG.id] ? `<p style="font-size:13px;margin:0 0 8px">First win drops: <b style="color:${B.color}">${dropG.name}</b></p>` : ''}
+      ${d.items.map((it,i) => { const e = EXM[it.id]; return `<div class="exi"><div class="grow"><b>${e.name}</b><div class="muted">${it.fin ? '<span class="finale">Final phase</span> · 60 s all-out' : `${it.sets} × ${amountText(e.unit,it.target)}`}</div></div>${EQ_TAG[e.eq]?`<span class="tag" style="color:var(--gold);border-color:#5a4a1f">${EQ_TAG[e.eq]}</span>`:''}<button class="sm howbtn" data-a="howto" data-id="${e.id}" aria-label="How to do ${e.name}">?</button><button class="sm" data-a="swap" data-i="${i}" aria-label="Swap exercise">⇄</button></div>`; }).join('')}
+      <p class="muted" style="font-size:12px;margin:10px 0 0">Your key is only used if you win. Retreat any time and keep it.</p>
+      <div class="row mt" style="gap:8px"><button class="grow" data-a="bosscancel">Back</button><button class="grow primary" data-a="start" style="border-color:${B.color}">Fight!</button></div>
+    </div>`;
+    return html;
+  }
   if (d){
     const g = GATE[d.rank], est = gateXP(d, 1);
     html += `
@@ -1779,33 +1963,68 @@ function renderGates(){
   return html;
 }
 
+function bossPanel(){
+  const p = S.p, keys = p.bossKeys || 0;
+  if (S.draft && S.draft.boss) return '';
+  if (!keys){
+    const next = (p.keysGranted || 0) + 5, prev = next - 5, pct = Math.min(100, 100*(p.level - prev)/5);
+    return `<div class="panel"><div class="row between"><div class="h" style="margin:0">Boss Gate</div><span class="pill">🗝 0 keys</span></div>
+      <p class="muted" style="font-size:13px;margin:8px 0 6px">Earn a Boss Key every 5 levels. Next key at <b style="color:var(--text)">level ${next}</b>.</p><div class="bar"><i style="width:${pct}%"></i></div></div>`;
+  }
+  const B = BOSSES[weakestStat()], cfg = bossConfig();
+  return `<div class="panel" style="border-color:${B.color}88;box-shadow:0 0 22px ${B.color}22">
+    <div class="row" style="gap:12px">${bossSVG(B.id,76)}<div class="grow"><div class="row between"><div class="h" style="margin:0;color:${B.color}">Boss Gate</div><span class="pill" style="color:#ff9f43;border-color:#5a3a1a">🗝 ${keys}</span></div>
+      <b style="font-size:18px">${cfg.splus?'S+ ':''}${B.name}</b><div class="muted" style="font-size:12px">Targets your weakest stat: <b style="color:var(--text)">${B.stat}</b></div></div></div>
+    <button class="full primary mt" data-a="bossgen">Challenge the boss</button></div>`;
+}
+
 function renderWorkout(){
   const w = S.workout, it = w.items[w.idx], e = EXM[it.id];
   const total = w.items.reduce((a,i) => a + i.sets, 0), done = w.items.reduce((a,i) => a + i.done, 0);
+  if (w.warm && !(T && T.kind === 'warm')) startWarmStep();
+  const timed = e.unit === 'sec' || it.fin;
+  const finTitle = it.fin ? `<div class="h finale">⚠ Final phase</div>` : `<div class="h">Set ${it.done+1} of ${it.sets}</div>`;
+  const finText = it.fin ? `<p style="font-weight:700;margin:4px 0 8px">${e.unit === 'sec' ? 'Give it everything for the full 60 seconds!' : 'As many reps as you can in 60 seconds!'}</p>` : '';
   let main;
-  if (T && T.kind === 'rest'){
+  if (w.warm){
+    const L = warmList(w), step = L[w.warm.i] || L[L.length-1];
+    main = `<div class="center"><div class="h">Warm-up ${w.warm.i+1} of ${L.length}</div><div style="font-size:22px;font-weight:800;margin:6px 0">${step[0]}</div>
+      <div class="timer" id="tval"></div><div class="bar"><i id="tbar"></i></div>
+      <div class="row mt" style="gap:8px"><button class="grow" data-a="warmnext">Next move</button><button class="grow primary" data-a="warmskip">Start workout</button></div></div>`;
+  } else if (T && T.kind === 'rest'){
     const nx = w.items[w.idx], ne = EXM[nx.id];
     main = `<div class="center"><div class="h">Rest</div><div class="timer" id="tval"></div><div class="bar"><i id="tbar"></i></div>
       <p class="muted">Next: <b style="color:var(--text)">${ne.name}</b> — set ${nx.done+1} of ${nx.sets}, ${amountText(ne.unit,nx.target)}</p><button class="sm howbtn" data-a="howto" data-id="${ne.id}" style="margin-bottom:10px">▶ Preview next exercise</button>
       <div class="row" style="gap:8px"><button class="grow" data-a="rest15">+15 s</button><button class="grow primary" data-a="skiprest">Skip rest</button></div></div>`;
-  } else if (e.unit === 'sec'){
-    main = `<div class="center"><div class="h">Set ${it.done+1} of ${it.sets}</div><div style="font-size:24px;font-weight:800">${e.name}</div><p class="muted" style="margin-bottom:8px">${e.cue}</p><button class="sm howbtn" data-a="howto" data-id="${e.id}" style="margin-bottom:10px">▶ How to do it</button>
+  } else if (timed){
+    main = `<div class="center">${finTitle}<div style="font-size:24px;font-weight:800">${e.name}</div>${finText}<p class="muted" style="margin-bottom:8px">${e.cue}</p><button class="sm howbtn" data-a="howto" data-id="${e.id}" style="margin-bottom:10px">▶ How to do it</button>
       ${T && T.kind === 'work' ? `<div class="timer" id="tval"></div><div class="bar"><i id="tbar"></i></div><button class="full mt" data-a="setdone">Done early</button>`
       : `<div class="timer">${it.target} s</div><button class="full primary" data-a="worktimer">Start timer</button>`}</div>`;
   } else {
-    main = `<div class="center"><div class="h">Set ${it.done+1} of ${it.sets}</div><div style="font-size:24px;font-weight:800">${e.name}</div><p class="muted" style="margin-bottom:8px">${e.cue}</p><button class="sm howbtn" data-a="howto" data-id="${e.id}" style="margin-bottom:10px">▶ How to do it</button>
+    main = `<div class="center">${finTitle}<div style="font-size:24px;font-weight:800">${e.name}</div><p class="muted" style="margin-bottom:8px">${e.cue}</p><button class="sm howbtn" data-a="howto" data-id="${e.id}" style="margin-bottom:10px">▶ How to do it</button>
       <div class="timer">${it.target}<span style="font-size:22px"> reps</span></div>${e.eq!=='bw'?'<p class="muted" style="margin-top:0;font-size:12px">Use a weight that leaves 1–2 reps in the tank.</p>':''}<button class="full primary" data-a="setdone">Set complete</button></div>`;
   }
+  let head;
+  if (w.boss){
+    const B = BOSSES[w.boss.stat], hp = Math.round(100*(1 - done/total)), hit = Date.now() - (w.lastHit || 0) < 700;
+    const dmg = Math.round(100/total);
+    head = `<div class="row" style="gap:12px;margin-bottom:12px"><div class="bossport ${hit?'hit':''}">${bossSVG(B.id,72)}${hit?`<div class="dmg">−${dmg}</div>`:''}</div>
+      <div class="grow"><div class="row between"><b style="color:${B.color}">${bossLabel(w.boss)}</b><span class="muted num">HP ${hp}%</span></div>
+      <div class="bar hp" style="margin-top:6px;height:12px"><i style="width:${hp}%"></i></div>
+      <div class="muted" style="font-size:12px;margin-top:5px">${w.boss.splus?'S+':w.rank+'-Rank'} boss · ${w.rest}s rest · ${done}/${total} hits</div></div></div>`;
+  } else {
+    head = `<div class="row between"><div class="h" style="margin:0"><span style="color:${RANK_COLORS[RANKS.indexOf(w.rank)]}">${w.rank}-Rank</span> ${FOCUS[w.focus].label} Gate</div><span class="muted num">${done}/${total} sets</span></div>
+    <div class="bar" style="margin:10px 0 14px"><i style="width:${100*done/total}%"></i></div>`;
+  }
   return `
-  <div class="panel sys">
-    <div class="row between"><div class="h" style="margin:0"><span style="color:${RANK_COLORS[RANKS.indexOf(w.rank)]}">${w.rank}-Rank</span> ${FOCUS[w.focus].label} Gate</div><span class="muted num">${done}/${total} sets</span></div>
-    <div class="bar" style="margin:10px 0 14px"><i style="width:${100*done/total}%"></i></div>
+  <div class="panel sys" ${w.boss?`style="border-color:${BOSSES[w.boss.stat].color}88"`:''}>
+    ${head}
     ${main}
   </div>
   <div class="panel">
-    ${w.items.map((x,i) => { const xe = EXM[x.id], ok = x.done >= x.sets; return `<div class="exi" data-a="jump" data-i="${i}" style="${i===w.idx?'color:var(--glow)':''}"><div class="grow"><b>${xe.name}</b><div class="muted">${x.sets} × ${amountText(xe.unit,x.target)}</div></div><span class="num ${ok?'done':'muted'}">${ok?'✓':`${x.done}/${x.sets}`}</span></div>`; }).join('')}
+    ${w.items.map((x,i) => { const xe = EXM[x.id], ok = x.done >= x.sets; return `<div class="exi" data-a="jump" data-i="${i}" style="${i===w.idx?'color:var(--glow)':''}"><div class="grow"><b>${xe.name}</b><div class="muted">${x.fin ? '<span class="finale">Final phase</span> · 60 s' : `${x.sets} × ${amountText(xe.unit,x.target)}`}</div></div><span class="num ${ok?'done':'muted'}">${ok?'✓':`${x.done}/${x.sets}`}</span></div>`; }).join('')}
   </div>
-  <div class="row" style="gap:8px"><button class="grow" data-a="skipex">Skip exercise</button><button class="grow ${done===total?'primary':''}" data-a="finish">Finish Gate</button></div>`;
+  <div class="row" style="gap:8px"><button class="grow" data-a="skipex">Skip exercise</button><button class="grow ${done===total?'primary':''}" data-a="finish">${w.boss?'Retreat':'Finish Gate'}</button></div>`;
 }
 
 function renderAvatar(){
@@ -1851,16 +2070,18 @@ function renderShop(){
     </div>`; }).join('');
   } else {
     list = GEAR.filter(g => g.slot === shopCat).map(g => {
-      const gi = RANKS.indexOf(g.rank), owned = !!p.owned[g.id], unlocked = pr >= gi, can = p.gold >= g.price, worn = p.avatar[g.slot] === g.id;
+      const isBoss = g.rank === 'BOSS', bossFor = isBoss ? Object.values(BOSSES).find(B => B.drop === g.id) : null;
+      const gi = isBoss ? 5 : RANKS.indexOf(g.rank), owned = !!p.owned[g.id], unlocked = !isBoss && pr >= gi, can = p.gold >= g.price, worn = p.avatar[g.slot] === g.id;
       const preview = Object.assign({}, p.avatar, {[g.slot]: g.id});
       let btn;
       if (owned) btn = worn ? `<button class="sm" data-a="equip" data-id="${g.id}">Unequip</button>` : `<button class="sm primary" data-a="equip" data-id="${g.id}">Equip</button>`;
+      else if (isBoss) btn = `<button class="sm" disabled>Defeat the ${bossFor.name}</button>`;
       else if (!unlocked) btn = `<button class="sm" disabled>🔒 ${g.rank}-Rank</button>`;
       else btn = `<button class="sm ${can?'primary':''}" data-a="buygear" data-id="${g.id}" ${can?'':'disabled'}>${COIN} ${g.price}</button>`;
       return `<div class="panel gearcard ${!owned&&!unlocked?'locked':''}">
         <div class="gearthumb">${avatarSVG(preview, 124)}</div>
         <div class="grow" style="min-width:0"><b>${g.name}</b>
-          <div class="muted" style="font-size:12px;margin:3px 0 8px"><span style="color:${RANK_COLORS[gi]};font-weight:700">${g.rank}-Rank</span> · ${owned?(worn?'<span class="done">Equipped</span>':'Owned'):`${g.price} gold`}</div>
+          <div class="muted" style="font-size:12px;margin:3px 0 8px">${isBoss ? `<span style="color:${bossFor.color};font-weight:700">Boss drop</span>` : `<span style="color:${RANK_COLORS[gi]};font-weight:700">${g.rank}-Rank</span>`} · ${owned?(worn?'<span class="done">Equipped</span>':'Owned'):isBoss?'Not for sale':`${g.price} gold`}</div>
           ${btn}
         </div></div>`;
     }).join('');
@@ -1888,6 +2109,8 @@ function renderLog(){
       <div><span class="muted">Total XP</span><b>${p.totalXP.toLocaleString()}</b></div>
       <div><span class="muted">Gold earned</span><b style="color:var(--gold)">${(p.goldEarned||0).toLocaleString()}</b></div>
       <div><span class="muted">Potions used</span><b>${c.potions||0}</b></div>
+      <div><span class="muted">Bosses defeated</span><b style="color:#ff9f43">${c.bosses||0}</b></div>
+      <div><span class="muted">Boss Keys</span><b>🗝 ${p.bossKeys||0}</b></div>
     </div>
   </div>
   <div class="panel listlog">
@@ -1930,7 +2153,7 @@ function renderSettings(){
     <input type="file" id="fileIn" accept="application/json,.json,text/plain" hidden>
     <button class="full danger mt" data-a="reset">Reset all progress</button>
   </div>
-  <p class="muted center" style="font-size:12px">Ascend v1.5.1 · works offline</p>`;
+  <p class="muted center" style="font-size:12px">Ascend v1.6 · works offline</p>`;
 }
 
 /* ================= ACTIONS ================= */
@@ -1975,7 +2198,7 @@ const A = {
   pickfit: d => { introFit = +d.i; document.querySelectorAll('#fitchips .chip').forEach((c,i) => c.classList.toggle('on', i === introFit)); },
   register: () => {
     const name = ($('#nm').value || '').trim() || 'Player';
-    S.p = {name, fit:introFit, level:1, xp:0, stats:{STR:10,AGI:10,VIT:10}, points:0, streak:0, best:0, totalXP:0, gold:0, goldEarned:0, items:{red:0}, avatar:defaultAvatar(introG), owned:{}, created:Date.now()};
+    S.p = {name, fit:introFit, level:1, xp:0, stats:{STR:10,AGI:10,VIT:10}, points:0, streak:0, best:0, totalXP:0, gold:0, goldEarned:0, items:{red:0}, avatar:defaultAvatar(introG), owned:{}, bossKeys:0, keysGranted:0, trained:{STR:0,AGI:0,VIT:0}, bossWins:{}, created:Date.now()};
     S.quest = newQuest(todayStr());
     log('level', 'Became a Player', 0);
     save(); tab = 'status'; render();
@@ -2011,15 +2234,24 @@ const A = {
       modal({title:'System Notice', body:`<div class="center">${potionSVG('#ff4d6d',48)}<p>Daily Quest skipped. Rest up, Player.</p><p class="muted">Red Potions left: ${p.items.red}</p></div>`});
     }, true);
   },
-  focus: d => { S.settings.focus = d.f; if (S.draft) generate(S.draft.rank); else { save(); render(); } },
-  equip: d => { S.settings.equip = d.v; if (S.draft) generate(S.draft.rank); else { save(); render(); } },
+  focus: d => { S.settings.focus = d.f; if (S.draft && !S.draft.boss) generate(S.draft.rank); else { save(); render(); } },
+  equip: d => { S.settings.equip = d.v; if (S.draft && S.draft.boss) generateBoss(S.draft.boss.stat); else if (S.draft) generate(S.draft.rank); else { save(); render(); } },
   gen: d => generate(d.r),
   swap: d => {
     const dr = S.draft, i = +d.i, cur = EXM[dr.items[i].id];
-    const ex = pickEx(cur.group, GATE[dr.rank].diff, equip(), new Set(dr.items.map(x => x.id)));
-    if (ex){ dr.items[i] = makeItem(ex, dr.rank); save(); render(); }
+    const cfg = dr.boss ? bossConfig() : null;
+    const ex = pickEx(cur.group, cfg ? cfg.diff : GATE[dr.rank].diff, equip(), new Set(dr.items.map(x => x.id)));
+    if (ex){ dr.items[i] = dr.items[i].fin ? {id:ex.id, sets:1, target:60, done:0, fin:true} : cfg ? bossItem(ex, cfg) : makeItem(ex, dr.rank); save(); render(); }
   },
-  start: () => startGate(),
+  start: () => {
+    const d = S.draft; if (!d) return;
+    if (d.boss && !(S.p.bossKeys > 0)) return;
+    modal({title:'Warm Up First', body:warmBody(d.items), btns:[{label:'Skip', fn:() => startGate(false)}, {label:'Guided warm-up', primary:true, fn:() => startGate(true)}]});
+  },
+  bossgen: () => generateBoss(),
+  bosscancel: () => { S.draft = null; save(); render(); },
+  warmnext: () => { const w = S.workout; if (!w || !w.warm) return; w.warm.i++; T = null; startWarmStep(); save(); render(); },
+  warmskip: () => { const w = S.workout; if (!w) return; w.warm = null; T = null; save(); render(); },
   setdone: () => completeSet(),
   worktimer: () => { const it = S.workout.items[S.workout.idx]; T = {kind:'work', endAt:Date.now() + it.target*1000, total:it.target}; render(); },
   rest15: () => { if (T){ T.endAt += 15000; T.total += 15; tick(); } },
@@ -2034,6 +2266,7 @@ const A = {
     const w = S.workout; const total = w.items.reduce((a,i) => a + i.sets, 0), done = w.items.reduce((a,i) => a + i.done, 0);
     if (done >= total){ finishGate(); return; }
     const pct = Math.round(100*done/total);
+    if (w.boss){ confirmBox('Retreat?', `<p>The boss is at ${100-pct}% HP.</p><p>If you retreat, you <b>keep your Boss Key</b> but earn no rewards for this attempt.</p>`, 'Retreat', finishGate, true); return; }
     confirmBox('Leave Gate?', done ? `<p>You've completed ${done} of ${total} sets (${pct}%).</p><p>You'll earn <b style="color:var(--gold)">${gateXP(w, done/total)} XP</b> instead of ${gateXP(w,1)}, and no gold (gold is only for a full clear).</p>` : '<p>No sets completed yet. Leaving now earns nothing.</p>', 'Leave', finishGate, true);
   },
   rest: d => { S.settings.rest = +d.s; save(); render(); },
@@ -2112,6 +2345,8 @@ document.addEventListener('visibilitychange', () => {
 rollover();
 if (S.workout) keepAwake(true);
 render();
+if (S._keyNotice){ const n = S._keyNotice; delete S._keyNotice; save();
+  modal({title:'System Notice', cls:'gold', body:`<div class="center"><div class="big" style="color:#ff9f43">🗝 ×${n}</div><p>Boss Battles have arrived! You earned <b>${n} Boss Key${n>1?'s':''}</b> for the levels you've already reached (one every 5 levels).</p><p class="muted">Find your first boss at the top of the Gates tab.</p></div>`}); }
 setInterval(tick, 250);
 setInterval(() => { const before = S.quest && S.quest.date; rollover(); if (S.quest && S.quest.date !== before) render(); }, 30000);
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
