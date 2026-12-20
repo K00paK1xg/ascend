@@ -87,6 +87,17 @@ nav#tabs .dot{position:absolute;margin-left:18px;width:8px;height:8px;border-rad
 .kpi{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .kpi div{background:#071020;border:1px solid var(--line);border-radius:10px;padding:10px}
 .kpi b{display:block;font-size:22px}
+.sw{width:34px;height:34px;border-radius:50%;padding:0;border:2px solid var(--line)}
+.sw.on{border-color:var(--glow);box-shadow:0 0 0 2px var(--glow)}
+.avstage{display:flex;justify-content:center;align-items:flex-end;background:radial-gradient(60% 70% at 50% 60%,#16305e 0%,#0a1222 75%);border-radius:12px;border:1px solid var(--line)}
+.avsticky{position:sticky;top:0;z-index:3;padding-top:6px;background:var(--bg)}
+.optgroup{margin-bottom:14px}
+.optgroup>.muted{display:block;margin-bottom:8px}
+.gearcard{display:flex;gap:12px;align-items:center}
+.gearthumb{flex:none;width:92px;height:116px;overflow:hidden;border-radius:10px;background:radial-gradient(60% 70% at 50% 60%,#16305e 0%,#0a1222 80%);border:1px solid var(--line);display:flex;justify-content:center}
+.locked{opacity:.55}
+.scrollchips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;-webkit-overflow-scrolling:touch}
+.scrollchips .chip{flex:none}
 </style>
 </head>
 <body>
@@ -331,7 +342,9 @@ function mergeSave(s){ const b = blank(); const out = Object.assign(b, s); out.s
   if (s.settings && s.settings.equip === undefined && s.settings.db) out.settings.equip = 'db';
   delete out.settings.db;
   if (out.draft && out.draft.items.some(i => !EXM[i.id])) out.draft = null; out.counts = Object.assign(blank().counts, s.counts || {});
-  if (out.p){ if (typeof out.p.gold !== 'number') out.p.gold = 0; if (typeof out.p.goldEarned !== 'number') out.p.goldEarned = 0; out.p.items = Object.assign({red:0}, out.p.items || {}); }
+  if (out.p){ if (typeof out.p.gold !== 'number') out.p.gold = 0; if (typeof out.p.goldEarned !== 'number') out.p.goldEarned = 0; out.p.items = Object.assign({red:0}, out.p.items || {});
+    out.p.avatar = Object.assign(defaultAvatar((out.p.avatar && out.p.avatar.g) || 'm'), out.p.avatar || {});
+    out.p.owned = out.p.owned || {}; }
   return out; }
 function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){ console.log('save failed', e); } }
 function addGold(n){ n = Math.round(n); if (n > 0){ S.p.gold += n; S.p.goldEarned += n; } return n; }
@@ -520,6 +533,258 @@ function tick(){
   if (qt){ const mid = new Date(); mid.setHours(24,0,0,0); qt.textContent = fmtHMS(mid - Date.now()); }
 }
 
+/* ================= AVATAR ================= */
+const SKINS = ['#ffe3cc','#f7d1b0','#ecbb93','#d9a273','#c08552','#9a6338','#74462a','#4e2f1d'];
+const HAIRC = ['#1b1b1f','#3b2418','#6b4226','#a5662f','#d9a441','#efd9a0','#b8bcc6','#f4f4f4','#c0392b','#2f6fd6','#7b4fd6','#2fb38f'];
+const EYEC  = ['#3d2a1e','#6b4a2b','#2c6fbf','#3a8f5c','#7a7f88','#8a3fd1','#d23b3b','#d6a21e'];
+const CLOTH = ['#1f2937','#f3f4f6','#b91c1c','#1d4ed8','#15803d','#7c3aed','#f59e0b','#0e7490','#be185d','#525252'];
+const PANTS = ['#1f2937','#334155','#1e3a8a','#3f3f46','#78350f','#d6d3d1'];
+const AV_OPTS = {
+  g:    [['m','Male'],['f','Female']],
+  hair: [['short','Short'],['spiky','Spiky'],['messy','Messy'],['buzz','Buzz cut'],['long','Long'],['ponytail','Ponytail'],['bob','Bob'],['bald','Bald']],
+  eyes: [['round','Round'],['sharp','Sharp'],['calm','Calm'],['wide','Wide']],
+  brows:[['normal','Normal'],['thick','Thick'],['angled','Fierce'],['thin','Thin']],
+  nose: [['small','Small'],['button','Button'],['pointed','Pointed'],['wide','Wide']],
+  mouth:[['smile','Smile'],['neutral','Neutral'],['grin','Grin'],['smirk','Smirk'],['determined','Determined']],
+  mark: [['none','None'],['blush','Blush'],['freckles','Freckles'],['scar','Scar'],['stubble','Stubble']],
+  top:  [['tee','T-shirt'],['hoodie','Hoodie'],['tank','Tank top'],['jacket','Jacket']]
+};
+const GEAR = [
+  // slot, id, name, rank needed, price
+  ['armor','leather','Leather Armor','E',200], ['armor','chain','Chainmail','D',400], ['armor','steel','Steel Plate','C',700],
+  ['armor','knight',"Knight's Plate",'B',1100], ['armor','dragon','Dragonscale Armor','A',1700], ['armor','void','Abyssal Plate','S',2600],
+  ['weapon','dagger','Iron Dagger','E',120], ['weapon','sword','Short Sword','E',250], ['weapon','axe','Battle Axe','D',400],
+  ['weapon','spear','War Spear','C',650], ['weapon','katana','Katana','B',1000], ['weapon','great','Greatsword','A',1500], ['weapon','vblade','Abyssal Blade','S',2400],
+  ['cape','crimson','Crimson Cape','D',350], ['cape','royal','Royal Cape','B',900], ['cape','vcloak','Abyssal Cloak','S',2200],
+  ['aura','azure','Azure Aura','C',700], ['aura','violet','Violet Aura','A',1500], ['aura','golden','Golden Aura','S',2500],
+  ['head','headband','Headband','E',100], ['head','circlet','Gold Circlet','C',600], ['head','crown','Sovereign Crown','S',2000]
+].map(([slot,id,name,rank,price]) => ({slot,id,name,rank,price}));
+const GEARM = {}; GEAR.forEach(g => GEARM[g.id] = g);
+const SLOTS = [['armor','Armor'],['weapon','Weapons'],['cape','Capes'],['aura','Auras'],['head','Headgear']];
+function defaultAvatar(g){
+  return {g, skin:2, hair:g==='f'?'long':'short', hairC:1, eyes:'round', eyeC:1, brows:'normal', nose:'small', mouth:'smile', mark:'none',
+    top:'tee', topC:3, pantsC:0, armor:null, weapon:null, cape:null, aura:null, head:null};
+}
+function shade(hex, amt){
+  const n = parseInt(hex.slice(1), 16), ch = [n>>16, n>>8&255, n&255];
+  const f = v => Math.round(clamp(amt < 0 ? v*(1+amt) : v + (255-v)*amt, 0, 255));
+  return '#' + ch.map(v => f(v).toString(16).padStart(2,'0')).join('');
+}
+const ARMOR_STYLE = {
+  leather:{base:'#8b5a2b', dark:'#5a3718', trim:'#d1a676', paul:'small', stitch:true},
+  chain:  {base:'#a7b0bb', dark:'#5b6470', trim:'#7b5a3a', paul:'small', pattern:'chain'},
+  steel:  {base:'#d9e0e8', dark:'#7d8996', trim:'#a8b3bf', metal:true, paul:'round', bracer:true, greave:true, faulds:true, ridge:true},
+  knight: {base:'#d9e0e8', dark:'#7d8996', trim:'#e0b040', metal:true, paul:'round', bracer:true, greave:true, faulds:true, tabard:'#1d4ed8'},
+  dragon: {base:'#a11d1d', dark:'#560d0d', trim:'#e0a526', paul:'spike', bracer:true, greave:true, faulds:true, pattern:'scale'},
+  void:   {base:'#2a1a4a', dark:'#0d0820', trim:'#b26bff', metal:true, paul:'spike', bracer:true, greave:true, faulds:true, glow:true}
+};
+let AVU = 0;
+const mirror = s => `<g transform="translate(200,0) scale(-1,1)">${s}</g>`;
+
+function avatarSVG(av, h){
+  const u = 'av' + (++AVU);
+  const fem = av.g === 'f';
+  const sw = fem ? 32 : 38, ww = fem ? 24 : 30, hw = 31, armW = fem ? 12 : 14;
+  const skin = SKINS[av.skin] || SKINS[2], skD = shade(skin,-.2);
+  const hc = HAIRC[av.hairC] || HAIRC[0], hcD = shade(hc, hc === '#1b1b1f' ? .25 : -.35);
+  const ec = EYEC[av.eyeC] || EYEC[0];
+  const tc = CLOTH[av.topC] || CLOTH[0], tcD = shade(tc, tc === '#1f2937' ? .25 : -.25);
+  const pc = PANTS[av.pantsC] || PANTS[0], pcD = shade(pc, pc === '#1f2937' ? .25 : -.25);
+  const OL = 'rgba(4,7,16,.6)';
+  const defs = [];
+  let aura='', capeB='', hairB='', legs='', armLegs='', torso='', armBody='', arms='', armArms='', weapon='', hands='', neck='', head='', face='', hairF='', headg='';
+
+  // ---- shared geometry ----
+  const sh = [100-sw+6, 146], el = [100-sw-5, 178], wr = [100-sw-8, 203];
+  const armPath = `M${sh[0]},${sh[1]} Q${el[0]},${el[1]} ${wr[0]},${wr[1]}`;
+  const torsoPath = `M${100-sw},142 Q100,130 ${100+sw},142 L${100+ww+2},182 L${100+hw},210 L${100-hw},210 L${100-ww-2},182 Z`;
+  const stroke = (d, col, w) => `<path d="${d}" fill="none" stroke="${OL}" stroke-width="${w+3}" stroke-linecap="round"/><path d="${d}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round"/>`;
+
+  // ---- aura ----
+  if (av.aura){
+    const col = {azure:'#4fd1ff', violet:'#b26bff', golden:'#ffd166'}[av.aura];
+    defs.push(`<radialGradient id="${u}au" cx="50%" cy="55%" r="50%"><stop offset="0" stop-color="${col}" stop-opacity=".75"/><stop offset=".55" stop-color="${col}" stop-opacity=".28"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></radialGradient>`);
+    aura = `<ellipse cx="100" cy="165" rx="118" ry="150" fill="url(#${u}au)"><animate attributeName="opacity" values=".65;1;.65" dur="2.6s" repeatCount="indefinite"/></ellipse>`;
+    for (let i = 0; i < 6; i++){
+      const x = 30 + i*28, d = (2 + i%3*0.7).toFixed(1);
+      aura += `<circle cx="${x}" cy="270" r="${2+i%2}" fill="${col}"><animate attributeName="cy" values="280;60" dur="${d}s" begin="${i*0.4}s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;1;0" dur="${d}s" begin="${i*0.4}s" repeatCount="indefinite"/></circle>`;
+    }
+  }
+  // ---- cape ----
+  if (av.cape){
+    const C = {crimson:['#b91c1c','#7f1010','#7f1010'], royal:['#1e3a8a','#122458','#e0b040'], vcloak:['#170d2b','#07040f','#b26bff']}[av.cape];
+    const cp = `M${100-sw+2},138 Q100,130 ${100+sw-2},138 L${100+sw+24},270 Q100,284 ${100-sw-24},270 Z`;
+    capeB = `<path d="${cp}" fill="${C[0]}" stroke="${C[2]}" stroke-width="3"/><path d="M100,150 L100,276 M${100-18},150 L${100-34},272 M${100+18},150 L${100+34},272" stroke="${C[1]}" stroke-width="3" opacity=".6"/>`;
+    if (av.cape === 'vcloak') capeB += `<path d="${cp}" fill="none" stroke="#b26bff" stroke-width="2" opacity=".8" filter="url(#${u}gl)"/>`;
+  }
+  // ---- hair (back) ----
+  const HAIR = {
+    short:  {f:'M62,88 Q58,42 100,34 Q142,42 138,88 Q134,66 122,60 Q112,68 98,62 Q84,68 74,62 Q64,70 62,88Z'},
+    spiky:  {f:'M60,90 L56,64 L66,58 L62,40 L80,46 L84,26 L98,40 L110,22 L118,42 L136,32 L134,52 L146,60 L140,90 Q136,70 124,62 L114,72 L104,60 L94,72 L84,62 Q68,70 60,90Z'},
+    messy:  {f:'M60,92 Q52,60 66,46 Q74,30 96,32 Q108,24 120,34 Q140,36 142,58 Q150,72 140,92 Q138,72 128,64 Q126,74 114,66 Q106,76 96,66 Q88,76 80,66 Q70,74 66,70 Q62,80 60,92Z'},
+    buzz:   {f:'M64,80 Q62,42 100,39 Q138,42 136,80 Q130,58 100,56 Q70,58 64,80Z', o:.9},
+    long:   {b:'M58,84 Q54,34 100,32 Q146,34 142,84 L148,172 Q124,184 100,178 Q76,184 52,172Z', f:'M60,98 Q56,40 100,34 Q144,40 140,98 L138,130 Q134,100 132,78 Q122,62 104,60 Q96,70 84,64 Q72,70 68,80 Q66,100 62,130Z'},
+    ponytail:{b:'M118,48 Q152,48 152,92 Q154,134 134,166 Q144,124 132,94 Q126,70 114,60Z', f:'M62,92 Q58,40 100,34 Q140,38 138,84 Q128,60 108,56 Q88,62 76,74 Q66,80 62,92Z', tie:true},
+    bob:    {b:'M58,84 Q54,34 100,32 Q146,34 142,84 L147,126 Q138,134 126,128 L74,128 Q62,134 53,126Z', f:'M62,92 Q58,40 100,34 Q142,40 138,92 L141,124 Q134,98 132,78 Q130,71 125,71 L75,71 Q70,71 68,78 Q66,98 59,124Z'},
+    bald:   {}
+  }[av.hair] || {};
+  const hairAttrs = `fill="${hc}" stroke="${hcD}" stroke-width="1.6" stroke-linejoin="round"`;
+  if (HAIR.b) hairB = `<path d="${HAIR.b}" ${hairAttrs}/>`;
+
+  // ---- legs ----
+  const legL = `M${100-hw+1},204 L99,204 L97,276 L${100-hw+7},276 Z`;
+  legs = `<path d="${legL}" fill="${pc}" stroke="${OL}" stroke-width="1.5"/>${mirror(`<path d="${legL}" fill="${pc}" stroke="${OL}" stroke-width="1.5"/>`)}
+    <path d="M100,206 L99,230" stroke="${pcD}" stroke-width="1.5"/>
+    <ellipse cx="${(100-hw+7+97)/2-3}" cy="280" rx="15" ry="7" fill="#15161c" stroke="${OL}"/>${mirror(`<ellipse cx="${(100-hw+7+97)/2-3}" cy="280" rx="15" ry="7" fill="#15161c" stroke="${OL}"/>`)}`;
+
+  // ---- neck ----
+  neck = `<rect x="90" y="110" width="20" height="30" rx="6" fill="${skD}"/>`;
+
+  // ---- torso / clothing ----
+  if (av.top === 'tank'){
+    torso += `<path d="${torsoPath}" fill="${skin}" stroke="${OL}" stroke-width="1.5"/>`;
+    torso += `<path d="M${100-sw+10},140 L${100-sw+17},139 Q100,160 ${100+sw-17},139 L${100+sw-10},140 L${100+ww+2},182 L${100+hw},210 L${100-hw},210 L${100-ww-2},182 Z" fill="${tc}" stroke="${OL}" stroke-width="1.5"/>`;
+  } else {
+    torso += `<path d="${torsoPath}" fill="${tc}" stroke="${OL}" stroke-width="1.5"/>`;
+    if (av.top === 'tee') torso += `<path d="M86,133 Q100,148 114,133 Q100,138 86,133Z" fill="${skD}"/>`;
+    if (av.top === 'jacket') torso += `<path d="M89,134 L100,176 L111,134 Q100,139 89,134Z" fill="#e5e7eb"/><path d="M89,134 L98,184 M111,134 L102,184 M100,184 L100,210" stroke="${tcD}" stroke-width="2.2" fill="none"/><rect x="${100-ww-1}" y="168" width="10" height="3" rx="1" fill="${tcD}"/>`;
+    if (av.top === 'hoodie') torso += `<path d="M72,141 Q100,162 128,141 Q120,126 100,128 Q80,126 72,141Z" fill="${tcD}" stroke="${OL}" stroke-width="1.2"/><path d="M83,186 L117,186 L121,205 L79,205 Z" fill="${shade(tc,-.1)}" stroke="${tcD}" stroke-width="1.5"/><path d="M94,148 L93,170 M106,148 L107,170" stroke="#e5e7eb" stroke-width="1.8" stroke-linecap="round"/>`;
+  }
+
+  // ---- arms ----
+  arms = stroke(armPath, skin, armW);
+  if (av.top === 'tee') arms += stroke(`M${sh[0]},${sh[1]} Q${sh[0]-6},${sh[1]+8} ${sh[0]-9},${sh[1]+20}`, tc, armW+4);
+  if (av.top === 'hoodie' || av.top === 'jacket') arms += stroke(`M${sh[0]},${sh[1]} Q${el[0]},${el[1]} ${wr[0]+0.6},${wr[1]-4}`, tc, armW+3);
+  arms = arms + mirror(arms);
+  hands = `<circle cx="${wr[0]}" cy="${wr[1]+5}" r="${fem?7.5:8.5}" fill="${skin}" stroke="${OL}" stroke-width="1.5"/>`;
+  hands += mirror(hands);
+
+  // ---- armor ----
+  if (av.armor && ARMOR_STYLE[av.armor]){
+    const A = ARMOR_STYLE[av.armor];
+    let fill = A.base;
+    if (A.metal){
+      defs.push(`<linearGradient id="${u}am" x1="0" x2="1"><stop offset="0" stop-color="${A.dark}"/><stop offset=".32" stop-color="${shade(A.base,.25)}"/><stop offset=".6" stop-color="${A.base}"/><stop offset="1" stop-color="${A.dark}"/></linearGradient>`);
+      fill = `url(#${u}am)`;
+    }
+    if (A.pattern === 'chain') defs.push(`<pattern id="${u}pt" width="6" height="5" patternUnits="userSpaceOnUse"><circle cx="3" cy="2.5" r="2.1" fill="none" stroke="${A.dark}" stroke-width="1"/></pattern>`);
+    if (A.pattern === 'scale') defs.push(`<pattern id="${u}pt" width="10" height="8" patternUnits="userSpaceOnUse"><path d="M0,0 Q5,9 10,0" fill="none" stroke="${A.dark}" stroke-width="1.4"/><path d="M-5,4 Q0,13 5,4 M5,4 Q10,13 15,4" fill="none" stroke="${shade(A.base,.2)}" stroke-width="1"/></pattern>`);
+    const cp = `M${100-sw-2},140 Q100,127 ${100+sw+2},140 L${100+ww+4},184 L${100+ww+3},199 L${100-ww-3},199 L${100-ww-4},184 Z`;
+    armBody += `<path d="${cp}" fill="${fill}" stroke="${OL}" stroke-width="1.8"/>`;
+    if (A.pattern) armBody += `<path d="${cp}" fill="url(#${u}pt)"/>`;
+    armBody += `<path d="M84,136 Q100,150 116,136" fill="none" stroke="${A.trim}" stroke-width="2.5"/>`;
+    if (A.ridge) armBody += `<path d="M100,146 L100,196" stroke="${A.dark}" stroke-width="2"/><path d="M${100-ww+2},160 Q100,170 ${100+ww-2},160" fill="none" stroke="${A.dark}" stroke-width="1.5"/>`;
+    if (A.stitch) armBody += `<path d="M${100-ww+3},150 L${100-ww+1},194 M${100+ww-3},150 L${100+ww-1},194 M100,148 L100,194" stroke="${A.trim}" stroke-width="1.3" stroke-dasharray="3 3"/>`;
+    if (A.tabard) armBody += `<path d="M88,146 L112,146 L112,236 L100,244 L88,236 Z" fill="${A.tabard}" stroke="${A.trim}" stroke-width="2"/><path d="M100,166 L107,178 L100,190 L93,178 Z" fill="${A.trim}"/>`;
+    if (A.glow) armBody += `<path d="M${100-ww+2},150 L100,180 L${100+ww-2},150" fill="none" stroke="${A.trim}" stroke-width="2.2" filter="url(#${u}gl)"/><circle cx="100" cy="164" r="5" fill="#e9d5ff" stroke="${A.trim}" stroke-width="2" filter="url(#${u}gl)"/>`;
+    armBody += `<rect x="${100-hw-1}" y="196" width="${2*hw+2}" height="9" rx="2" fill="${A.dark}" stroke="${OL}"/><rect x="95" y="195" width="10" height="11" rx="2" fill="${A.trim}"/>`;
+    if (A.faulds){
+      const fl = `<path d="M${100-hw+1},205 L97,205 L96,226 L${100-hw+4},223 Z" fill="${fill}" stroke="${OL}" stroke-width="1.4"/><path d="M${100-hw+2},214 L96.5,215" stroke="${A.trim}" stroke-width="1.4"/>`;
+      armBody += fl + mirror(fl);
+    }
+    // pauldrons
+    const x = 100 - sw;
+    let pl = '';
+    if (A.paul === 'small') pl = `<ellipse cx="${x+2}" cy="145" rx="13" ry="9" fill="${fill}" stroke="${OL}" stroke-width="1.5"/><path d="M${x-10},148 Q${x+2},140 ${x+14},146" fill="none" stroke="${A.trim}" stroke-width="1.6"/>`;
+    else {
+      if (A.paul === 'spike') pl += `<path d="M${x-10},140 L${x-20},116 L${x-2},134 Z" fill="${A.dark}" stroke="${A.trim}" stroke-width="1.3"/><path d="M${x+1},134 L${x-2},112 L${x+10},132 Z" fill="${A.dark}" stroke="${A.trim}" stroke-width="1.3"/>`;
+      pl += `<path d="M${x-17},155 Q${x-18},128 ${x+4},129 Q${x+16},133 ${x+14},152 Q${x-2},160 ${x-17},155Z" fill="${fill}" stroke="${OL}" stroke-width="1.8"/><path d="M${x-15},150 Q${x-2},156 ${x+12},148" fill="none" stroke="${A.trim}" stroke-width="2.2"/>`;
+      if (A.glow) pl += `<path d="M${x-12},143 Q${x},137 ${x+10},141" fill="none" stroke="${A.trim}" stroke-width="1.6" filter="url(#${u}gl)"/>`;
+    }
+    let br = '';
+    if (A.bracer) br = `<path d="M${el[0]+1},${el[1]+4} Q${el[0]-2},${el[1]+14} ${wr[0]+0.5},${wr[1]-3}" fill="none" stroke="${OL}" stroke-width="${armW+7}" stroke-linecap="round"/><path d="M${el[0]+1},${el[1]+4} Q${el[0]-2},${el[1]+14} ${wr[0]+0.5},${wr[1]-3}" fill="none" stroke="${A.metal?A.base:A.base}" stroke-width="${armW+4}" stroke-linecap="round"/><path d="M${el[0]-7},${el[1]+6} L${el[0]+8},${el[1]+4}" stroke="${A.trim}" stroke-width="2"/>`;
+    else if (av.armor === 'leather') br = `<path d="M${el[0]},${el[1]+8} Q${el[0]-2},${el[1]+16} ${wr[0]+0.5},${wr[1]-3}" fill="none" stroke="${A.dark}" stroke-width="${armW+3}" stroke-linecap="round"/>`;
+    armArms = br + mirror(br) + pl + mirror(pl);
+    if (A.greave){
+      const gv = `<path d="M${100-hw+4},236 L98,236 L97,273 L${100-hw+7},273 Z" fill="${fill}" stroke="${OL}" stroke-width="1.5"/><ellipse cx="${(100-hw+4+98)/2}" cy="237" rx="10" ry="6" fill="${A.trim}" stroke="${OL}"/>`;
+      armLegs = gv + mirror(gv);
+    }
+  }
+
+  // ---- weapon (character's right hand = viewer's left) ----
+  if (av.weapon){
+    defs.push(`<linearGradient id="${u}st" x1="0" x2="1"><stop offset="0" stop-color="#9aa5b1"/><stop offset=".5" stop-color="#f4f7fa"/><stop offset="1" stop-color="#8b96a3"/></linearGradient>`);
+    const ST = `url(#${u}st)`, W = '#6b3f1f', G = '#d4a23a';
+    const draw = {
+      dagger: `<rect x="-3" y="-8" width="6" height="20" rx="2" fill="${W}"/><circle cy="14" r="4" fill="${G}"/><rect x="-10" y="-12" width="20" height="5" rx="2" fill="${G}"/><path d="M-4.5,-12 L0,-58 L4.5,-12 Z" fill="${ST}" stroke="${OL}"/>`,
+      sword:  `<rect x="-3" y="-8" width="6" height="22" rx="2" fill="${W}"/><circle cy="16" r="4.5" fill="${G}"/><rect x="-15" y="-13" width="30" height="6" rx="3" fill="${G}" stroke="${OL}"/><path d="M-5.5,-13 L-5.5,-80 L0,-92 L5.5,-80 L5.5,-13 Z" fill="${ST}" stroke="${OL}"/><path d="M0,-16 L0,-80" stroke="#8b96a3" stroke-width="1.2"/>`,
+      axe:    `<rect x="-3" y="-112" width="6" height="134" rx="3" fill="${W}" stroke="${OL}"/><path d="M3,-104 Q38,-118 40,-80 Q30,-66 3,-76 Z" fill="${ST}" stroke="${OL}" stroke-width="1.5"/><path d="M-3,-100 L-16,-92 L-3,-84 Z" fill="${ST}" stroke="${OL}"/>`,
+      spear:  `<rect x="-2.5" y="-152" width="5" height="186" rx="2.5" fill="${W}" stroke="${OL}"/><path d="M-7,-150 L0,-188 L7,-150 L0,-144 Z" fill="${ST}" stroke="${OL}"/><path d="M-4,-142 Q-10,-130 -6,-120 M0,-142 L0,-118 M4,-142 Q10,-130 6,-120" stroke="#c0392b" stroke-width="2.5" fill="none"/>`,
+      katana: `<rect x="-3" y="-10" width="6" height="34" rx="2" fill="#1f1f27"/><path d="M-3,-6 L3,0 M-3,2 L3,8 M-3,10 L3,16" stroke="#7a1f2b" stroke-width="1.5"/><ellipse cy="-12" rx="10" ry="3.5" fill="${G}" stroke="${OL}"/><path d="M-3,-14 Q-8,-72 8,-124 Q2,-72 3.5,-14 Z" fill="${ST}" stroke="${OL}"/>`,
+      great:  `<rect x="-3.5" y="-10" width="7" height="36" rx="2" fill="${W}"/><circle cy="28" r="5.5" fill="${G}"/><path d="M-22,-16 L22,-16 L18,-9 L-18,-9 Z" fill="${G}" stroke="${OL}"/><path d="M-9,-16 L-9,-124 L0,-142 L9,-124 L9,-16 Z" fill="${ST}" stroke="${OL}" stroke-width="1.5"/><path d="M0,-20 L0,-124" stroke="#8b96a3" stroke-width="2"/>`,
+      vblade: `<rect x="-3.5" y="-10" width="7" height="32" rx="2" fill="#1a1030"/><circle cy="24" r="5" fill="#b26bff" filter="url(#${u}gl)"/><path d="M-18,-12 Q0,-22 18,-12 L12,-8 Q0,-14 -12,-8 Z" fill="#2a1a4a" stroke="#b26bff" stroke-width="1.2"/><path d="M-7,-14 L-9,-118 L0,-146 L9,-118 L7,-14 Z" fill="#1d1236" stroke="#b26bff" stroke-width="2" filter="url(#${u}gl)"/><path d="M0,-20 L0,-128" stroke="#e9d5ff" stroke-width="1.5" opacity=".9"/>`
+    }[av.weapon] || '';
+    weapon = `<g transform="translate(${wr[0]},${wr[1]+5}) rotate(-16)">${draw}</g>`;
+  }
+
+  // ---- head ----
+  const headPath = 'M63,80 Q63,37 100,37 Q137,37 137,80 Q137,108 119,119 Q100,128 81,119 Q63,108 63,80 Z';
+  head = `<ellipse cx="63" cy="86" rx="6.5" ry="9.5" fill="${skin}" stroke="${OL}" stroke-width="1.5"/><ellipse cx="137" cy="86" rx="6.5" ry="9.5" fill="${skin}" stroke="${OL}" stroke-width="1.5"/>
+    <path d="${headPath}" fill="${skin}" stroke="${OL}" stroke-width="1.8"/>`;
+
+  // ---- face ----
+  const eye = (cx, side) => {
+    const y = 89, id = `${u}e${side}`;
+    let shape, iris = 5.2, out = '';
+    if (av.eyes === 'sharp'){
+      const s = side === 'l' ? 1 : -1;
+      shape = `M${cx-8*s},${y+1} Q${cx-1*s},${y-7} ${cx+8.5*s},${y-4} Q${cx+1*s},${y+5.5} ${cx-8*s},${y+1} Z`; iris = 4.6;
+    } else if (av.eyes === 'wide'){ shape = `M${cx-8},${y} a8,9.5 0 1,0 16,0 a8,9.5 0 1,0 -16,0`; iris = 6; }
+    else { shape = `M${cx-7},${y} a7,8 0 1,0 14,0 a7,8 0 1,0 -14,0`; }
+    defs.push(`<clipPath id="${id}"><path d="${shape}"/></clipPath>`);
+    out += `<path d="${shape}" fill="#fff"/>`;
+    out += `<g clip-path="url(#${id})"><circle cx="${cx}" cy="${y+0.8}" r="${iris}" fill="${ec}"/><circle cx="${cx}" cy="${y+0.8}" r="${iris*0.45}" fill="#0b0b10"/><circle cx="${cx+1.8}" cy="${y-1.6}" r="1.7" fill="#fff"/>`;
+    if (av.eyes === 'calm') out += `<rect x="${cx-10}" y="${y-12}" width="20" height="10.5" fill="${skin}"/>`;
+    out += `</g>`;
+    if (av.eyes === 'calm') out += `<path d="M${cx-7.5},${y-1.5} Q${cx},${y-3.5} ${cx+7.5},${y-1.5}" stroke="#1a1214" stroke-width="2.3" fill="none" stroke-linecap="round"/>`;
+    else if (av.eyes === 'sharp'){ const s = side === 'l' ? 1 : -1; out += `<path d="M${cx-8*s},${y+1} Q${cx-1*s},${y-7} ${cx+8.5*s},${y-4}" stroke="#1a1214" stroke-width="2.4" fill="none" stroke-linecap="round"/>`; }
+    else { const r = av.eyes === 'wide' ? 9.5 : 8; out += `<path d="M${cx-7.5},${y-2} Q${cx},${y-r-1.5} ${cx+7.5},${y-2}" stroke="#1a1214" stroke-width="2.4" fill="none" stroke-linecap="round"/>`; }
+    return out;
+  };
+  face += eye(85,'l') + eye(115,'r');
+  const brow = (cx, side) => {
+    const y = 74, s = side === 'l' ? 1 : -1, w = {thick:4.8, thin:1.8}[av.brows] || 3.2;
+    const d = av.brows === 'angled' ? `M${cx-8*s},${y-3} L${cx+8*s},${y+3}` : `M${cx-8},${y+1} Q${cx},${y-3.5} ${cx+8},${y+0.5}`;
+    return `<path d="${d}" stroke="${av.hair==='bald'?shade(skin,-.45):hcD}" stroke-width="${w}" fill="none" stroke-linecap="round"/>`;
+  };
+  face += brow(85,'l') + brow(115,'r');
+  if (av.mark === 'blush' || fem) face += `<ellipse cx="78" cy="103" rx="6" ry="3.2" fill="#ff6b8a" opacity="${av.mark==='blush'?.4:.18}"/><ellipse cx="122" cy="103" rx="6" ry="3.2" fill="#ff6b8a" opacity="${av.mark==='blush'?.4:.18}"/>`;
+  const nC = shade(skin,-.35);
+  face += {
+    small:  `<path d="M99,96 Q103,101 98.5,103" stroke="${nC}" stroke-width="2" fill="none" stroke-linecap="round"/>`,
+    button: `<ellipse cx="100" cy="101" rx="3.4" ry="2.4" fill="${nC}" opacity=".55"/>`,
+    pointed:`<path d="M100,91 L104.5,103 L98,104" stroke="${nC}" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
+    wide:   `<path d="M93.5,102 Q100,106.5 106.5,102" stroke="${nC}" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="96.5" cy="101.5" r="1.2" fill="${nC}"/><circle cx="103.5" cy="101.5" r="1.2" fill="${nC}"/>`
+  }[av.nose] || '';
+  const mC = '#7a3340';
+  face += {
+    smile:     `<path d="M92,110 Q100,117.5 108,110" stroke="${mC}" stroke-width="2.4" fill="none" stroke-linecap="round"/>`,
+    neutral:   `<path d="M93,112 L107,112" stroke="${mC}" stroke-width="2.4" stroke-linecap="round"/>`,
+    grin:      `<path d="M90,109 Q100,122 110,109 Z" fill="#5a1f24" stroke="${mC}" stroke-width="1.5" stroke-linejoin="round"/><path d="M91.5,110 Q100,112.5 108.5,110 L107.6,112 Q100,114.5 92.4,112 Z" fill="#fff"/>`,
+    smirk:     `<path d="M93,112.5 Q102,114 108.5,108" stroke="${mC}" stroke-width="2.4" fill="none" stroke-linecap="round"/>`,
+    determined:`<path d="M93,113.5 Q100,110 107,113.5" stroke="${mC}" stroke-width="2.4" fill="none" stroke-linecap="round"/>`
+  }[av.mouth] || '';
+  if (av.mark === 'freckles') face += [[76,99],[80,102],[73,103],[124,99],[120,102],[127,103]].map(([x,y]) => `<circle cx="${x}" cy="${y}" r="1.1" fill="${shade(skin,-.4)}"/>`).join('');
+  if (av.mark === 'scar') face += `<path d="M77,76 L90,99" stroke="#b5485a" stroke-width="2.2" stroke-linecap="round"/><path d="M80,84 L85,82 M83,90 L88,88" stroke="#b5485a" stroke-width="1.5"/>`;
+  if (av.mark === 'stubble') face += `<path d="M71,102 Q75,119 100,125 Q125,119 129,102 Q122,116 100,118 Q78,116 71,102Z M92,107 Q100,104 108,107 L108,108.5 Q100,106 92,108.5Z" fill="${av.hair==='bald'?'#3b2418':hc}" opacity=".3"/>`;
+
+  // ---- hair (front) ----
+  if (HAIR.f){
+    hairF = `<path d="${HAIR.f}" ${hairAttrs} ${HAIR.o?`opacity="${HAIR.o}"`:''}/>`;
+    hairF += `<path d="M80,46 Q92,38 108,40" stroke="#fff" stroke-width="3" opacity=".18" fill="none" stroke-linecap="round"/>`;
+    if (HAIR.tie) hairF += `<circle cx="121" cy="52" r="5" fill="${hcD}"/>`;
+  } else {
+    hairF = `<ellipse cx="88" cy="50" rx="9" ry="5" fill="#fff" opacity=".22"/>`;
+  }
+  // ---- headgear ----
+  if (av.head === 'headband') headg = `<path d="M63,71 Q100,56 137,71 L137,79 Q100,64 63,79 Z" fill="#d62839" stroke="${OL}" stroke-width="1.2"/><path d="M136,74 Q148,80 150,94 M136,76 Q146,86 144,100" stroke="#d62839" stroke-width="4" fill="none" stroke-linecap="round"/>`;
+  if (av.head === 'circlet') headg = `<path d="M64,67 Q100,54 136,67 L136,72 Q100,59 64,72 Z" fill="#e0b040" stroke="${OL}"/><path d="M100,52 L105,59 L100,66 L95,59 Z" fill="#4fd1ff" stroke="#e0b040" stroke-width="1.5"/>`;
+  if (av.head === 'crown') headg = `<path d="M73,46 L77,22 L89,35 L100,15 L111,35 L123,22 L127,46 Q100,39 73,46 Z" fill="#e8b830" stroke="#8a6410" stroke-width="1.5" stroke-linejoin="round"/><circle cx="100" cy="35" r="3.5" fill="#c0392b"/><circle cx="85" cy="40" r="2.5" fill="#4fd1ff"/><circle cx="115" cy="40" r="2.5" fill="#4fd1ff"/>`;
+
+  defs.push(`<filter id="${u}gl" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`);
+  return `<svg viewBox="-30 0 260 300" height="${h}" width="${Math.round(h*260/300)}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Player avatar"><defs>${defs.join('')}</defs>${aura}${capeB}${hairB}${neck}${legs}${armLegs}${torso}${armBody}${arms}${armArms}${weapon}${hands}${head}${face}${hairF}${headg}</svg>`;
+}
+
 /* ================= MODAL ================= */
 const MQ = [];
 function modal(o){ MQ.push(o); if (MQ.length === 1) drawModal(); }
@@ -559,8 +824,8 @@ function render(){
   top.innerHTML = `<div class="logo">ASCEND</div><div class="row" style="gap:6px"><div class="pill" style="color:var(--gold);border-color:#5a4a1f">${COIN} ${p.gold.toLocaleString()}</div><div class="pill">Lv ${p.level} · <b style="color:${RANK_COLORS[r]}">${RANKS[r]}</b></div></div>`;
   const questDot = S.quest && !S.quest.claimed && !S.quest.skipped;
   nav.innerHTML = [['status','Status'],['quest','Quest'],['gates',S.workout?'In Gate':'Gates'],['shop','Shop'],['log','Log'],['settings','Settings']]
-    .map(([k,l]) => `<button data-a="tab" data-t="${k}" class="${tab===k?'on':''}">${ICON[k]}${k==='quest'&&questDot?'<span class="dot"></span>':''}${l}</button>`).join('');
-  const fn = {status:renderStatus, quest:renderQuest, shop:renderShop, gates:S.workout?renderWorkout:renderGates, log:renderLog, settings:renderSettings}[tab];
+    .map(([k,l]) => `<button data-a="tab" data-t="${k}" class="${tab===k||(tab==='avatar'&&k==='status')?'on':''}">${ICON[k]}${k==='quest'&&questDot?'<span class="dot"></span>':''}${l}</button>`).join('');
+  const fn = {status:renderStatus, avatar:renderAvatar, quest:renderQuest, shop:renderShop, gates:S.workout?renderWorkout:renderGates, log:renderLog, settings:renderSettings}[tab];
   v.innerHTML = fn();
   tick();
 }
@@ -579,6 +844,8 @@ function renderIntro(){
       <div class="h">Player Registration</div>
       <label for="nm">Player name</label>
       <input id="nm" maxlength="24" placeholder="Your name" autocomplete="off">
+      <label>Avatar</label>
+      <div class="chips" id="gchips"><button class="chip on" data-a="pickg" data-g="m">Male</button><button class="chip" data-a="pickg" data-g="f">Female</button></div>
       <label>Current fitness</label>
       <div class="chips" id="fitchips">${FIT_LABELS.map((l,i) => `<button class="chip ${i===0?'on':''}" data-a="pickfit" data-i="${i}">${l}</button>`).join('')}</div>
       <p class="muted mt">This sets your starting Daily Quest size and workout volume. Quests grow as you level up.</p>
@@ -594,14 +861,17 @@ function renderStatus(){
   return `
   <div class="panel sys">
     <div class="h">Status</div>
-    <div class="row between">
-      <div><div class="muted">Player</div><div style="font-size:22px;font-weight:700">${esc(p.name)}</div><div class="muted">Title: <b style="color:var(--text)">${TITLES[r]}</b></div></div>
-      <div class="rank" style="color:${RANK_COLORS[r]}">${RANKS[r]}</div>
+    <div class="row" style="align-items:stretch;gap:12px">
+      <div style="flex:none;display:flex;flex-direction:column;gap:6px">
+        <div class="avstage" style="width:136px;height:160px;overflow:hidden" data-a="tab" data-t="avatar">${avatarSVG(p.avatar,158)}</div>
+        <button class="sm" data-a="tab" data-t="avatar">Customize</button>
+      </div>
+      <div class="grow" style="display:flex;flex-direction:column;justify-content:space-between;min-width:0">
+        <div class="row between" style="align-items:flex-start"><div style="min-width:0"><div class="muted">Player</div><div style="font-size:20px;font-weight:700;overflow:hidden;text-overflow:ellipsis">${esc(p.name)}</div><div class="muted">Title: <b style="color:var(--text)">${TITLES[r]}</b></div></div><div class="rank" style="color:${RANK_COLORS[r]};width:40px;height:40px;font-size:21px">${RANKS[r]}</div></div>
+        <div><div class="muted">Level</div><div class="lv">${p.level}</div></div>
+      </div>
     </div>
-    <div class="row mt" style="align-items:flex-end;gap:14px">
-      <div><div class="muted">Level</div><div class="lv">${p.level}</div></div>
-      <div class="grow"><div class="row between muted num"><span>XP</span><span>${p.xp} / ${need}</span></div><div class="bar"><i style="width:${100*p.xp/need}%"></i></div><div class="muted" style="margin-top:6px;font-size:12px">${next}</div></div>
-    </div>
+    <div class="mt"><div class="row between muted num"><span>XP</span><span>${p.xp} / ${need}</span></div><div class="bar"><i style="width:${100*p.xp/need}%"></i></div><div class="muted" style="margin-top:6px;font-size:12px">${next}</div></div>
   </div>
   <div class="panel">
     <div class="row between"><div class="h" style="margin:0">Stats</div>${p.points?`<span class="pill" style="color:var(--gold);border-color:var(--gold)">${p.points} points to assign</span>`:''}</div>
@@ -710,22 +980,71 @@ function renderWorkout(){
   <div class="row" style="gap:8px"><button class="grow" data-a="skipex">Skip exercise</button><button class="grow ${done===total?'primary':''}" data-a="finish">Finish Gate</button></div>`;
 }
 
+function renderAvatar(){
+  const av = S.p.avatar;
+  const chips = (k, list) => `<div class="chips">${list.map(([v,l]) => `<button class="chip ${av[k]===v?'on':''}" data-a="avset" data-k="${k}" data-v="${v}">${l}</button>`).join('')}</div>`;
+  const swatches = (k, cols) => `<div class="chips">${cols.map((c,i) => `<button class="sw ${av[k]===i?'on':''}" style="background:${c}" data-a="avset" data-k="${k}" data-v="${i}" data-num="1" aria-label="Color ${i+1}"></button>`).join('')}</div>`;
+  const grp = (label, inner) => `<div class="optgroup"><span class="muted">${label}</span>${inner}</div>`;
+  let body = '';
+  if (avCat === 'body') body = grp('Gender', chips('g', AV_OPTS.g)) + grp('Skin tone', swatches('skin', SKINS));
+  if (avCat === 'hair') body = grp('Style', chips('hair', AV_OPTS.hair)) + grp('Color', swatches('hairC', HAIRC));
+  if (avCat === 'face') body = grp('Eyes', chips('eyes', AV_OPTS.eyes)) + grp('Eye color', swatches('eyeC', EYEC)) + grp('Brows', chips('brows', AV_OPTS.brows)) + grp('Nose', chips('nose', AV_OPTS.nose)) + grp('Mouth', chips('mouth', AV_OPTS.mouth)) + grp('Face details', chips('mark', AV_OPTS.mark));
+  if (avCat === 'outfit') body = grp('Top', chips('top', AV_OPTS.top)) + grp('Top color', swatches('topC', CLOTH)) + grp('Pants color', swatches('pantsC', PANTS));
+  if (avCat === 'gear'){
+    body = SLOTS.map(([slot, label]) => {
+      const owned = GEAR.filter(g => g.slot === slot && S.p.owned[g.id]);
+      return grp(label, owned.length
+        ? `<div class="chips"><button class="chip ${!av[slot]?'on':''}" data-a="avset" data-k="${slot}" data-v="">None</button>${owned.map(g => `<button class="chip ${av[slot]===g.id?'on':''}" data-a="avset" data-k="${slot}" data-v="${g.id}">${g.name}</button>`).join('')}</div>`
+        : `<div class="muted" style="font-size:13px">None owned yet.</div>`);
+    }).join('') + `<button class="full primary" data-a="gotoshop" data-c="armor">Get gear in the Shop</button>`;
+  }
+  return `
+  <div class="avsticky">
+    <div class="row between" style="margin-bottom:8px"><button class="sm" data-a="tab" data-t="status">‹ Done</button><b>Customize Avatar</b><button class="sm" data-a="avrandom">Shuffle</button></div>
+    <div class="avstage" style="height:250px;overflow:hidden">${avatarSVG(av,250)}</div>
+    <div class="scrollchips mt">${[['body','Body'],['hair','Hair'],['face','Face'],['outfit','Clothes'],['gear','Gear']].map(([k,l]) => `<button class="chip ${avCat===k?'on':''}" data-a="avcat" data-c="${k}">${l}</button>`).join('')}</div>
+  </div>
+  <div class="panel mt">${body}</div>
+  <p class="muted center" style="font-size:12px">Changes save automatically.</p>`;
+}
+
 function renderShop(){
-  const p = S.p;
+  const p = S.p, pr = rankIdx(p.level);
+  const cats = [['items','Items'],...SLOTS];
+  let list = '';
+  if (shopCat === 'items'){
+    list = SHOP.map(it => { const own = p.items[it.id] || 0, can = p.gold >= it.price; return `
+    <div class="panel">
+      <div class="row" style="align-items:flex-start">
+        <div style="filter:drop-shadow(0 0 10px ${it.color}88)">${potionSVG(it.color,40)}</div>
+        <div class="grow"><b style="font-size:17px">${it.name}</b><div class="muted" style="font-size:13px;margin:4px 0">${it.desc}</div><div class="muted" style="font-size:12px">Owned: <b style="color:var(--text)">${own}</b></div></div>
+      </div>
+      <button class="full mt ${can?'primary':''}" data-a="buy" data-id="${it.id}" ${can?'':'disabled'}>${COIN} ${it.price} · ${can?'Buy':`Need ${it.price - p.gold} more gold`}</button>
+    </div>`; }).join('');
+  } else {
+    list = GEAR.filter(g => g.slot === shopCat).map(g => {
+      const gi = RANKS.indexOf(g.rank), owned = !!p.owned[g.id], unlocked = pr >= gi, can = p.gold >= g.price, worn = p.avatar[g.slot] === g.id;
+      const preview = Object.assign({}, p.avatar, {[g.slot]: g.id});
+      let btn;
+      if (owned) btn = worn ? `<button class="sm" data-a="equip" data-id="${g.id}">Unequip</button>` : `<button class="sm primary" data-a="equip" data-id="${g.id}">Equip</button>`;
+      else if (!unlocked) btn = `<button class="sm" disabled>🔒 ${g.rank}-Rank</button>`;
+      else btn = `<button class="sm ${can?'primary':''}" data-a="buygear" data-id="${g.id}" ${can?'':'disabled'}>${COIN} ${g.price}</button>`;
+      return `<div class="panel gearcard ${!owned&&!unlocked?'locked':''}">
+        <div class="gearthumb">${avatarSVG(preview, 124)}</div>
+        <div class="grow" style="min-width:0"><b>${g.name}</b>
+          <div class="muted" style="font-size:12px;margin:3px 0 8px"><span style="color:${RANK_COLORS[gi]};font-weight:700">${g.rank}-Rank</span> · ${owned?(worn?'<span class="done">Equipped</span>':'Owned'):`${g.price} gold`}</div>
+          ${btn}
+        </div></div>`;
+    }).join('');
+  }
   return `
   <div class="panel sys">
     <div class="row between"><div class="h" style="margin:0">Shop</div><b style="color:var(--gold);font-size:18px">${COIN} ${p.gold.toLocaleString()}</b></div>
-    <p class="muted" style="margin:8px 0 0;font-size:12px">Earn gold by clearing Gates (E ${GATE_GOLD.E} → S ${GATE_GOLD.S}), leveling up (${LEVEL_GOLD} per level) and reaching a new rank (${RANK_GOLD}).</p>
+    <p class="muted" style="margin:8px 0 0;font-size:12px">Earn gold by clearing Gates (E ${GATE_GOLD.E} → S ${GATE_GOLD.S}), leveling up (${LEVEL_GOLD} per level) and reaching a new rank (${RANK_GOLD}). Better gear unlocks as your rank rises.</p>
   </div>
-  ${SHOP.map(it => { const own = p.items[it.id] || 0, can = p.gold >= it.price; return `
-  <div class="panel">
-    <div class="row" style="align-items:flex-start">
-      <div style="filter:drop-shadow(0 0 10px ${it.color}88)">${potionSVG(it.color,40)}</div>
-      <div class="grow"><b style="font-size:17px">${it.name}</b><div class="muted" style="font-size:13px;margin:4px 0">${it.desc}</div><div class="muted" style="font-size:12px">Owned: <b style="color:var(--text)">${own}</b></div></div>
-    </div>
-    <button class="full mt ${can?'primary':''}" data-a="buy" data-id="${it.id}" ${can?'':'disabled'}>${COIN} ${it.price} · ${can?'Buy':`Need ${it.price - p.gold} more gold`}</button>
-  </div>`; }).join('')}
-  <p class="muted center" style="font-size:12px">More items coming soon.</p>`;
+  <div class="scrollchips" style="margin-bottom:12px">${cats.map(([k,l]) => `<button class="chip ${shopCat===k?'on':''}" data-a="shopcat" data-c="${k}">${l}</button>`).join('')}</div>
+  ${list}
+  ${shopCat!=='items'?'<p class="muted center" style="font-size:12px">Previews show the item on your avatar.</p>':''}`;
 }
 
 function renderLog(){
@@ -783,18 +1102,40 @@ function renderSettings(){
     <input type="file" id="fileIn" accept="application/json,.json,text/plain" hidden>
     <button class="full danger mt" data-a="reset">Reset all progress</button>
   </div>
-  <p class="muted center" style="font-size:12px">Ascend v1.3 · works offline</p>`;
+  <p class="muted center" style="font-size:12px">Ascend v1.4 · works offline</p>`;
 }
 
 /* ================= ACTIONS ================= */
-let introFit = 0;
+let introFit = 0, introG = 'm', avCat = 'body', shopCat = 'items';
 const A = {
   tab: d => { tab = d.t; render(); window.scrollTo(0,0); },
+  pickg: d => { introG = d.g; document.querySelectorAll('#gchips .chip').forEach(c => c.classList.toggle('on', c.dataset.g === introG)); },
+  avcat: d => { avCat = d.c; render(); },
+  avset: d => { const av = S.p.avatar; av[d.k] = d.num ? +d.v : (d.v === '' ? null : d.v); save(); render(); },
+  avrandom: () => {
+    const av = S.p.avatar, pick = a => a[Math.floor(Math.random()*a.length)];
+    ['hair','eyes','brows','nose','mouth','mark','top'].forEach(k => av[k] = pick(AV_OPTS[k])[0]);
+    av.skin = Math.floor(Math.random()*SKINS.length); av.hairC = Math.floor(Math.random()*HAIRC.length);
+    av.eyeC = Math.floor(Math.random()*EYEC.length); av.topC = Math.floor(Math.random()*CLOTH.length); av.pantsC = Math.floor(Math.random()*PANTS.length);
+    save(); render();
+  },
+  shopcat: d => { shopCat = d.c; render(); },
+  gotoshop: d => { shopCat = d.c; tab = 'shop'; render(); window.scrollTo(0,0); },
+  equip: d => { const g = GEARM[d.id], av = S.p.avatar; if (!g || !S.p.owned[g.id]) return; av[g.slot] = av[g.slot] === g.id ? null : g.id; save(); render(); },
+  buygear: d => {
+    const g = GEARM[d.id], p = S.p; if (!g || p.owned[g.id]) return;
+    if (rankIdx(p.level) < RANKS.indexOf(g.rank) || p.gold < g.price) return;
+    confirmBox('Buy ' + g.name + '?', `<div class="center"><div class="avstage" style="height:170px;overflow:hidden;margin-bottom:10px">${avatarSVG(Object.assign({}, p.avatar, {[g.slot]:g.id}),170)}</div><p>Cost: <b style="color:var(--gold)">${g.price} gold</b> · You have ${p.gold}</p></div>`, 'Buy & equip', () => {
+      if (p.gold < g.price) return;
+      p.gold -= g.price; p.owned[g.id] = true; p.avatar[g.slot] = g.id;
+      log('shop', `Bought ${g.name}`, 0, -g.price); save(); render();
+    });
+  },
   intro1: () => { introStep = 1; render(); setTimeout(() => $('#nm') && $('#nm').focus(), 50); },
   pickfit: d => { introFit = +d.i; document.querySelectorAll('#fitchips .chip').forEach((c,i) => c.classList.toggle('on', i === introFit)); },
   register: () => {
     const name = ($('#nm').value || '').trim() || 'Player';
-    S.p = {name, fit:introFit, level:1, xp:0, stats:{STR:10,AGI:10,VIT:10}, points:0, streak:0, best:0, totalXP:0, gold:0, goldEarned:0, items:{red:0}, created:Date.now()};
+    S.p = {name, fit:introFit, level:1, xp:0, stats:{STR:10,AGI:10,VIT:10}, points:0, streak:0, best:0, totalXP:0, gold:0, goldEarned:0, items:{red:0}, avatar:defaultAvatar(introG), owned:{}, created:Date.now()};
     S.quest = newQuest(todayStr());
     log('level', 'Became a Player', 0);
     save(); tab = 'status'; render();
