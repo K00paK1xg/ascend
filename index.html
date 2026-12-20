@@ -71,7 +71,7 @@ nav#tabs button.on{color:var(--glow)}
 nav#tabs .dot{position:absolute;margin-left:18px;width:8px;height:8px;border-radius:50%;background:var(--bad);box-shadow:0 0 8px var(--bad)}
 #modal{position:fixed;inset:0;background:rgba(2,4,10,.78);display:flex;align-items:center;justify-content:center;padding:24px;z-index:10}
 #modal[hidden]{display:none}
-.mbox{width:100%;max-width:420px;background:linear-gradient(180deg,#0f1e3a,#0a1222);border:1px solid var(--glow);border-radius:16px;padding:18px;box-shadow:0 0 40px rgba(79,209,255,.35);animation:pop .25s ease-out}
+.mbox{width:100%;max-width:420px;max-height:88vh;overflow-y:auto;background:linear-gradient(180deg,#0f1e3a,#0a1222);border:1px solid var(--glow);border-radius:16px;padding:18px;box-shadow:0 0 40px rgba(79,209,255,.35);animation:pop .25s ease-out}
 .mbox.bad{border-color:var(--bad);box-shadow:0 0 40px rgba(255,92,122,.35)}
 .mbox.bad .h{color:var(--bad)}
 .mbox.gold{border-color:var(--gold);box-shadow:0 0 40px rgba(255,209,102,.35)}
@@ -98,6 +98,9 @@ nav#tabs .dot{position:absolute;margin-left:18px;width:8px;height:8px;border-rad
 .locked{opacity:.55}
 .scrollchips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;-webkit-overflow-scrolling:touch}
 .scrollchips .chip{flex:none}
+.steps{padding-left:22px;margin:8px 0 0}
+.steps li{margin-bottom:7px;line-height:1.4}
+.howbtn{border-color:#2b6f95;color:var(--glow)}
 </style>
 </head>
 <body>
@@ -785,6 +788,830 @@ function avatarSVG(av, h){
   return `<svg viewBox="-30 0 260 300" height="${h}" width="${Math.round(h*260/300)}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Player avatar"><defs>${defs.join('')}</defs>${aura}${capeB}${hairB}${neck}${legs}${armLegs}${torso}${armBody}${arms}${armArms}${weapon}${hands}${head}${face}${hairF}${headg}</svg>`;
 }
 
+/* ================= EXERCISE DEMOS (animated diagrams) ================= */
+const DG = 198;  // ankle height when standing on the ground (ground line is y=200)
+function fr(o){ return Object.assign({H:[100,130], S:[100,80], F:[[103,DG],[97,DG]], W:[[102,132],[98,132]], k:[[1,0],[1,0]], e:[[-1,0],[-1,0]], T:[[10,2],[10,2]]}, o || {}); }
+const add = (p, d) => [p[0]+d[0], p[1]+d[1]];
+const both = (p, dx) => [[p[0], p[1]], [p[0]-(dx==null?4:dx), p[1]]];
+function plank(feet, S, W, o){ const H = [feet[0] + (S[0]-feet[0])*0.58, feet[1] + (S[1]-feet[1])*0.58];
+  return fr(Object.assign({H, S, F:[feet, [feet[0]-4, feet[1]]], W, k:[[0,-1],[0,-1]], e:[[-1,-0.2],[-1,-0.2]], T:[[4,6],[4,6]]}, o || {})); }
+const D = (f, o) => Object.assign({f, loop:'pp', ms:900, hold:250, pr:[]}, o || {});
+
+// ---------- props ----------
+const BOX = (x, y, w, h) => ({t:'box', x, y, w, h});
+const PR = {
+  bench:  BOX(30, 168, 100, 10), lowbench: BOX(30, 170, 36, 28), chair: BOX(46, 156, 40, 42),
+  stepbox:BOX(118, 160, 54, 38), plybox: BOX(120, 150, 56, 48), counter: BOX(112, 156, 44, 42),
+  pullbar:{t:'bar', a:[66,30], b:[146,30], posts:true}, hangbar:{t:'bar', a:[66,20], b:[146,20], posts:true},
+  dipbar: {t:'bar', a:[78,110], b:[140,110], posts:true}
+};
+
+// ---------- movement patterns ----------
+function squatP(o){
+  o = o || {};
+  const top = fr(), bot = fr({H:[78,158], S:[105,117]});
+  const handsAt = (f, mode, isBot) => {
+    if (mode === 'goblet'){ f.W = both(add(f.S,[16,18]),2); f.e = [[0,1],[0,1]]; }
+    else if (mode === 'back'){ f.W = both(add(f.S,[-5,6]),2); f.e = [[-0.3,1],[-0.3,1]]; }
+    else if (mode === 'rack'){ f.W = both(add(f.S,[13,1]),2); f.e = [[1,0.3],[1,0.3]]; }
+    else if (mode === 'hips'){ f.W = both(add(f.H,[6,-4]),2); f.e = [[-1,0],[-1,0]]; }
+    else if (isBot){ f.W = [add(f.S,[52,2]), add(f.S,[50,4])]; f.e = [[0,1],[0,1]]; }
+  };
+  handsAt(top, o.hands, false); handsAt(bot, o.hands, true);
+  const pr = [];
+  if (o.hands === 'goblet') pr.push({t:'db', at:'W0', v:true});
+  if (o.hands === 'back') pr.push({t:'plate', at:'S', d:[-3,-5]});
+  if (o.hands === 'rack') pr.push({t:'plate', at:'S', d:[12,-5]});
+  if (o.pr) pr.push(...o.pr);
+  if (o.jump){
+    const air = fr({H:[100,114], S:[100,64], F:[[103,182],[97,182]], W:[[106,14],[102,14]], T:[[8,8],[8,8]]});
+    return D([bot, air], {pr, ms:600, hold:120});
+  }
+  return D([top, bot], {pr, hold:o.pause ? 900 : 250});
+}
+function lungeP(o){
+  o = o || {};
+  const top = fr(), bot = fr({H:[92,164], S:[94,114], F:[[122,DG],[60,190]], k:[[1,0],[0,1]], T:[[10,2],[6,8]]});
+  [top, bot].forEach(f => { f.W = o.hands === 'back' ? both(add(f.S,[-5,6]),2) : [add(f.H,[6,0]), add(f.H,[2,0])]; if (o.hands === 'back') f.e = [[-0.3,1],[-0.3,1]]; });
+  const pr = (o.pr || []).slice();
+  if (o.hands === 'back') pr.push({t:'plate', at:'S', d:[-3,-5]});
+  if (o.db) { [top,bot].forEach(f => f.W = [add(f.S,[3,52]), add(f.S,[-1,52])]); pr.push({t:'db', at:'W0'}, {t:'db', at:'W1'}); }
+  if (o.jump){
+    const a = fr({H:[92,164], S:[94,114], F:[[122,DG],[60,190]], k:[[1,0],[0,1]], T:[[10,2],[6,8]], W:[[112,140],[80,150]]});
+    const air = fr({H:[92,120], S:[94,70], F:[[112,182],[76,180]], k:[[1,0],[0,1]], W:[[100,120],[96,120]]});
+    const b = fr({H:[92,164], S:[94,114], F:[[60,190],[122,DG]], k:[[0,1],[1,0]], T:[[6,8],[10,2]], W:[[80,150],[112,140]]});
+    return D([a, air, b, air], {loop:'cyc', ms:550, hold:120});
+  }
+  return D([top, bot], {pr});
+}
+function splitP(){
+  const f0 = fr({H:[100,138], S:[101,88], F:[[120,DG],[48,160]], k:[[1,0],[0,1]], T:[[10,2],[-9,2]]});
+  const f1 = fr({H:[96,166], S:[99,116], F:[[120,DG],[48,160]], k:[[1,0],[0,1]], T:[[10,2],[-9,2]]});
+  [f0,f1].forEach(f => f.W = [add(f.H,[6,0]), add(f.H,[2,0])]);
+  return D([f0,f1], {pr:[BOX(26,162,36,36)]});
+}
+function sideLungeP(o){
+  o = o || {};
+  const f0 = fr({F:[[136,DG],[64,DG]], W:[[108,110],[104,110]], k:[[1,0],[-1,0]], e:[[0,1],[0,1]], T:[[8,2],[-8,2]]});
+  const f1 = fr({H:[o.deep?130:122, o.deep?172:160], S:[o.deep?122:118, o.deep?124:112], F:[[136,DG],[64,DG]], k:[[1,0],[-1,0]], e:[[0,1],[0,1]], T:[[8,2],o.deep?[0,-9]:[-8,2]]});
+  f1.W = both(add(f1.S,[8,28]),4);
+  return D([f0,f1], {view:'front'});
+}
+function stepP(o){
+  o = o || {};
+  const f0 = fr({H:[106,136], S:[110,86], F:[[140,158],[96,DG]], k:[[1,0],[1,0]]});
+  const f1 = fr({H:[134,92], S:[134,42], F:[[140,158],[124,146]], k:[[1,0],[1,0]], T:[[10,2],[8,8]]});
+  [f0,f1].forEach(f => f.W = o.db ? [add(f.S,[3,52]), add(f.S,[-1,52])] : [add(f.S,[3,52]), add(f.S,[-1,52])]);
+  return D([f0,f1], {pr:[PR.stepbox, ...(o.db?[{t:'db',at:'W0'},{t:'db',at:'W1'}]:[])]});
+}
+function bridgeP(o){
+  o = o || {};
+  const base = {S:[52,190], F:[[140,DG],[136,DG]], k:[[0,-1],[0,-1]], W:[[88,197],[86,197]], e:[[0,-1],[0,-1]], T:[[8,2],[8,2]]};
+  const f0 = fr(Object.assign({}, base, {H:[100,193]})), f1 = fr(Object.assign({}, base, {H:[102,166]}));
+  if (o.single){ f0.F = [[140,DG],[150,172]]; f1.F = [[140,DG],[158,140]]; f0.k = f1.k = [[0,-1],[0,-1]]; }
+  if (o.thrust){
+    f0.S = f1.S = [56,166]; f0.H = [88,192]; f1.H = [104,166];
+    [f0,f1].forEach(f => { f.W = both(add(f.H,[-2,-10]),2); f.e = [[0,-1],[0,-1]]; });
+    return D([f0,f1], {pr:[BOX(18,168,40,30), {t:'plate', at:'H', d:[0,-10]}]});
+  }
+  if (o.single) return D([f0,f1]);
+  return D([f0,f1]);
+}
+function hingeP(o){
+  o = o || {};
+  const top = fr(), bot = fr({H:[80,136], S:[128,118], W:[[128,168],[124,168]], k:[[1,0],[1,0]]});
+  let f = [top, bot], pr = [];
+  if (o.deadlift){
+    const b = fr({H:[80,154], S:[122,132], W:[[122,186],[118,186]]});
+    f = [b, top];
+    pr.push({t:'plate', at:'Wm', d:[0,1]});
+  } else if (o.bar) pr.push({t:'plate', at:'Wm', d:[0,1]});
+  if (o.db) pr.push({t:'db', at:'W0'}, {t:'db', at:'W1'});
+  if (o.trap) pr.push({t:'trap'});
+  if (o.single){
+    bot.F = [[103,DG],[36,140]]; bot.k = [[1,0],[0,1]]; bot.T = [[10,2],[-3,8]];
+  }
+  return D(f, {pr});
+}
+function swingP(){
+  const a = fr({H:[80,140], S:[122,114], W:[[96,172],[94,172]], e:[[1,0],[1,0]]});
+  const b = fr({W:[[152,84],[150,86]], e:[[0,1],[0,1]]});
+  return D([a,b], {pr:[{t:'kb', at:'W0'}], ms:650, hold:80});
+}
+function calfP(o){
+  o = o || {};
+  const a = fr(), b = fr({H:[100,123], S:[100,73], F:[[103,191],[97,191]], W:[[102,125],[98,125]], T:[[8,9],[8,9]]});
+  return D([a,b], {pr: o.machine ? [{t:'plate', at:'S', d:[-2,-5]}, {t:'box', x:84, y:191, w:40, h:9}] : [{t:'box', x:92, y:190, w:30, h:10}]});
+}
+function wallsitP(){
+  const a = fr({H:[72,164], S:[70,114], F:[[106,DG],[102,DG]], W:[[100,150],[96,150]], e:[[0,1],[0,1]]});
+  const b = Object.assign({}, a, {S:[70,113]});
+  return D([a,b], {pr:[{t:'wall', x:58, side:'l'}], ms:1400});
+}
+function pistolP(o){
+  o = o || {};
+  const a = fr({F:[[100,DG],[114,186]], W:[[104,132],[100,132]], k:[[1,0],[0,-1]]});
+  const b = fr({H:[84,176], S:[112,142], F:[[100,DG],[154,178]], W:[[162,136],[158,138]], k:[[1,0],[0,-1]]});
+  if (o.skater){ a.F = [[100,DG],[74,176]]; a.k = [[1,0],[0,1]]; b.F = [[100,DG],[70,194]]; b.k = [[1,0],[0,1]]; b.T = [[10,2],[-6,6]]; }
+  if (o.shrimp){ a.F = [[100,DG],[70,150]]; a.k = [[1,0],[0,1]]; b.F = [[100,DG],[62,186]]; b.k = [[1,0],[0,1]];
+    [a,b].forEach(f => { f.W = [add(f.S,[40,10]), add(f.F[1],[0,-2])]; f.e = [[0,1],[0,1]]; }); }
+  return D([a,b], {pr: o.chair ? [BOX(50,166,34,32)] : []});
+}
+function sissyP(){
+  const a = fr({W:[[134,110],[130,112]], e:[[0,1],[0,1]]});
+  const b = fr({H:[98,166], S:[80,118], F:[[100,190],[96,190]], k:[[1,0],[1,0]], T:[[9,9],[9,9]], W:[[134,118],[130,120]], e:[[0,1],[0,1]]});
+  return D([a,b], {pr:[{t:'bar', a:[138,56], b:[138,200]}]});
+}
+function nordicP(){
+  const a = fr({H:[100,164], S:[100,114], F:[[64,194],[60,194]], k:[[0,1],[0,1]], W:[[106,150],[102,150]], T:[[-8,4],[-8,4]]});
+  const b = fr({H:[126,178], S:[166,152], F:[[64,194],[60,194]], k:[[0,1],[0,1]], W:[[178,196],[174,196]], e:[[-1,0],[-1,0]], T:[[-8,4],[-8,4]]});
+  return D([a,b], {pr:[BOX(36,182,32,16)], ms:1400});
+}
+function legPressP(){
+  const a = fr({H:[72,176], S:[40,138], F:[[110,146],[106,148]], k:[[0.4,-1],[0.4,-1]], W:[[78,176],[76,176]], e:[[0,1],[0,1]], T:[[4,-9],[4,-9]]});
+  const b = fr({H:[72,176], S:[40,138], F:[[132,122],[128,124]], k:[[0.4,-1],[0.4,-1]], W:[[78,176],[76,176]], e:[[0,1],[0,1]], T:[[4,-9],[4,-9]]});
+  return D([a,b], {pr:[{t:'poly', pts:'26,124 46,120 86,178 86,186 58,186'}, {t:'plat', at:'F0'}]});
+}
+function legExtP(){
+  const a = fr({H:[80,160], S:[74,110], F:[[120,196],[116,196]], k:[[1,-1],[1,-1]], W:[[84,166],[82,166]], e:[[0,1],[0,1]], T:[[8,2],[8,2]]});
+  const b = fr({H:[80,160], S:[74,110], F:[[148,146],[144,146]], k:[[1,-1],[1,-1]], W:[[84,166],[82,166]], e:[[0,1],[0,1]], T:[[2,-8],[2,-8]]});
+  return D([a,b], {pr:[BOX(58,164,60,10), BOX(58,104,8,62), {t:'pad', at:'F0'}]});
+}
+function legCurlP(){
+  const a = fr({H:[96,146], S:[46,144], F:[[162,146],[158,146]], k:[[0,-1],[0,-1]], W:[[28,158],[26,158]], e:[[0,-1],[0,-1]], T:[[0,8],[0,8]]});
+  const b = fr({H:[96,146], S:[46,144], F:[[124,104],[120,104]], k:[[0,-1],[0,-1]], W:[[28,158],[26,158]], e:[[0,-1],[0,-1]], T:[[8,0],[8,0]]});
+  return D([a,b], {pr:[BOX(24,152,124,10), {t:'pad', at:'F0'}]});
+}
+function pushP(o){
+  o = o || {};
+  const feet = o.decline ? [24,156] : [26,194];
+  const hy = o.incline ? 156 : 198;
+  let topS = [128, hy-53], botS = [136, hy-20], hands = [[128,hy],[124,hy]];
+  if (o.planche){ hands = [[112,198],[108,198]]; topS = [130,146]; botS = [138,178]; }
+  let a = plank(feet, topS, hands), b = plank(feet, botS, hands);
+  if (o.knee){
+    [a,b].forEach(f => { f.H = [f.S[0]-46, Math.min(176, f.S[1]+24)]; f.F = [[60,186],[56,186]]; f.k = [[0,1],[0,1]]; f.T = [[-6,6],[-6,6]]; });
+  }
+  const pr = [];
+  if (o.decline) pr.push(BOX(4,158,36,40));
+  if (o.incline) pr.push(PR.counter);
+  if (o.clap){
+    const air = plank(feet, [132,132], [[136,172],[132,172]], {e:[[0,1],[0,1]]});
+    return D([b, a, air, a], {loop:'cyc', ms:450, hold:100, pr});
+  }
+  if (o.spider){ b.F = [[100,192],[22,194]]; b.k = [[1,-0.4],[0,-1]]; b.T = [[-2,6],[4,6]]; }
+  if (o.dbs){ pr.push({t:'db', at:'W0'}, {t:'db', at:'W1'}); }
+  if (o.renegade){ const r = Object.assign({}, a, {W:[[118,156],[124,198]], e:[[-1,-1],[-1,-0.2]]}); return D([a, r], {pr:[{t:'db',at:'W0'},{t:'db',at:'W1'}]}); }
+  if (o.taps){ const t = Object.assign({}, a, {W:[add(a.S,[2,10]), [124,198]], e:[[1,1],[-1,-0.2]]}); return D([a,t], {ms:600, pr}); }
+  if (o.climb){
+    const c1 = Object.assign({}, a, {F:[[104,176],[22,194]], k:[[1,0.3],[0,-1]]}), c2 = Object.assign({}, a, {F:[[26,194],[104,176]], k:[[0,-1],[1,0.3]]});
+    return D([c1, c2], {ms:330, hold:40, pr});
+  }
+  if (o.jack){
+    const j = Object.assign({}, a, {F:[[40,194],[14,194]]});
+    return D([a, j], {ms:380, hold:60, pr});
+  }
+  return D([a, b], {pr});
+}
+function pikeP(o){
+  o = o || {};
+  const feet = o.elev ? [52,154] : [50,194];
+  const a = fr({H:o.elev?[98,104]:[94,118], S:[122,150], F:[feet, [feet[0]-4,feet[1]]], W:[[134,198],[130,198]], k:[[-1,0],[-1,0]], e:[[1,0],[1,0]], T:[[4,6],[4,6]]});
+  const b = Object.assign({}, a, {S:[130,172], H:o.elev?[102,108]:[98,124]});
+  return D([a,b], {pr: o.elev ? [BOX(26,156,40,42)] : []});
+}
+function hinduP(){
+  const dog = fr({H:[88,118], S:[120,154], F:[[38,194],[34,194]], W:[[148,198],[144,198]], k:[[-1,0],[-1,0]], e:[[1,0],[1,0]], T:[[4,6],[4,6]]});
+  const low = Object.assign({}, dog, {H:[90,178], S:[128,178], e:[[-1,-0.3],[-1,-0.3]]});
+  const up  = Object.assign({}, dog, {H:[98,182], S:[146,150], e:[[-1,0],[-1,0]]});
+  return D([dog, low, up], {loop:'cyc'});
+}
+function dipsP(o){
+  o = o || {};
+  if (o.bars){
+    const a = fr({H:[104,108], S:[104,58], F:[[86,156],[82,156]], k:[[1,0],[1,0]], W:[[106,110],[102,110]], e:[[-1,0],[-1,0]], T:[[6,6],[6,6]]});
+    const b = fr({H:[98,134], S:[100,84], F:[[80,182],[76,182]], k:[[1,0],[1,0]], W:[[106,110],[102,110]], e:[[-1,0],[-1,0]], T:[[6,6],[6,6]]});
+    return D([a,b], {pr:[PR.dipbar, ...(o.weighted?[{t:'plate', at:'H', d:[4,10]}]:[])]});
+  }
+  const a = fr({H:[94,152], S:[88,102], F:[[152,DG],[148,DG]], k:[[0,-1],[0,-1]], W:[[82,156],[78,156]], e:[[-1,0],[-1,0]]});
+  const b = fr({H:[96,178], S:[90,128], F:[[152,DG],[148,DG]], k:[[0,-1],[0,-1]], W:[[82,156],[78,156]], e:[[-1,0],[-1,0]]});
+  return D([a,b], {pr:[PR.chair]});
+}
+function pullP(o){
+  o = o || {};
+  const a = fr({H:[100,134], S:[102,84], F:[[98,190],[94,190]], W:[[106,32],[102,32]], e:[[-1,0],[-1,0]], T:[[6,6],[6,6]]});
+  const b = fr({H:[100,96], S:[102,46], F:[[94,152],[90,152]], k:[[1,0],[1,0]], W:[[106,32],[102,32]], e:[[1,0.6],[1,0.6]], T:[[6,6],[6,6]]});
+  const pr = [PR.pullbar];
+  if (o.weighted) pr.push({t:'plate', at:'H', d:[4,12]});
+  if (o.assist) pr.push({t:'pad', at:'F0', big:true});
+  return D([a,b], {pr, ms:1000});
+}
+function hangP(o){
+  const a = fr({H:[100,124], S:[102,74], F:[[98,190],[94,190]], W:[[106,22],[102,22]], T:[[6,6],[6,6]]});
+  let b;
+  if (o === 'knee') b = Object.assign({}, a, {F:[[128,124],[124,124]], k:[[1,-0.6],[1,-0.6]], T:[[8,4],[8,4]]});
+  else if (o === 'toes') b = Object.assign({}, a, {H:[104,110], S:[96,62], F:[[116,26],[112,26]], T:[[4,-8],[4,-8]]});
+  else b = Object.assign({}, a, {F:[[168,120],[164,120]], T:[[4,-8],[4,-8]]});
+  return D([a,b], {pr:[PR.hangbar]});
+}
+function latPdP(){
+  const base = {H:[96,166], S:[98,116], F:[[136,DG],[132,DG]], k:[[0,-1],[0,-1]]};
+  const a = fr(Object.assign({}, base, {W:[[108,60],[104,60]], e:[[-0.5,1],[-0.5,1]]}));
+  const b = fr(Object.assign({}, base, {W:[[118,112],[114,112]], e:[[-0.4,1],[-0.4,1]]}));
+  return D([a,b], {pr:[BOX(70,170,56,8), BOX(116,150,10,10), {t:'cable', to:[106,4], bar:true}]});
+}
+function seatedRowP(){
+  const base = {H:[74,166], S:[78,116], F:[[132,182],[128,182]], k:[[0,-1],[0,-1]], T:[[2,-8],[2,-8]]};
+  const a = fr(Object.assign({}, base, {S:[88,118], W:[[132,130],[128,130]]}));
+  const b = fr(Object.assign({}, base, {W:[[96,140],[92,140]], e:[[-1,0.2],[-1,0.2]]}));
+  return D([a,b], {pr:[BOX(48,170,52,12), BOX(136,150,8,48), {t:'cable', to:[196,140]}]});
+}
+function cableStandP(o){
+  const base = fr();
+  if (o === 'face') return D([Object.assign({}, base, {W:[[152,74],[150,76]], e:[[-1,-0.2],[-1,-0.2]]}), Object.assign({}, base, {W:[[112,66],[110,68]], e:[[-1,-0.4],[-1,-0.4]]})], {pr:[{t:'cable', to:[198,72]}]});
+  if (o === 'push') return D([Object.assign({}, base, {W:[[124,112],[120,112]], e:[[-0.4,1],[-0.4,1]]}), Object.assign({}, base, {W:[[110,134],[106,134]], e:[[-0.4,1],[-0.4,1]]})], {pr:[{t:'cable', to:[132,4], rope:true}]});
+  if (o === 'pallof') return D([Object.assign({}, base, {W:[[118,108],[116,108]], e:[[0,1],[0,1]]}), Object.assign({}, base, {W:[[154,106],[152,106]], e:[[0,1],[0,1]]})], {pr:[{t:'cable', to:[6,108]}]});
+  if (o === 'chop'){
+    const a = Object.assign({}, base, {W:[[148,56],[146,58]], e:[[0,1],[0,1]]});
+    const b = fr({H:[94,142], S:[104,94], W:[[72,166],[70,166]], e:[[0,1],[0,1]]});
+    return D([a,b], {pr:[{t:'cable', to:[194,26]}]});
+  }
+}
+function flyP(){
+  const a = fr({W:[[154,96],[46,96]], e:[[0,1],[0,1]], F:[[110,DG],[90,DG]], k:[[1,0],[-1,0]], T:[[8,2],[-8,2]]});
+  const b = fr({W:[[106,104],[94,104]], e:[[0.3,1],[-0.3,1]], F:[[110,DG],[90,DG]], k:[[1,0],[-1,0]], T:[[8,2],[-8,2]]});
+  return D([a,b], {view:'front', pr:[{t:'cable', at:'W0', to:[196,30]}, {t:'cable', at:'W1', to:[4,30]}]});
+}
+function latRaiseP(){
+  const a = fr({W:[[110,130],[90,130]], e:[[0,1],[0,1]], F:[[110,DG],[90,DG]], k:[[1,0],[-1,0]], T:[[8,2],[-8,2]]});
+  const b = Object.assign({}, a, {W:[[152,84],[48,84]]});
+  return D([a,b], {view:'front', pr:[{t:'db', at:'W0'}, {t:'db', at:'W1'}]});
+}
+function pressP(o){
+  o = o || {};
+  const base = o.seated ? {H:[100,166], S:[100,116], F:[[140,DG],[136,DG]], k:[[0,-1],[0,-1]]} : {};
+  const a = fr(Object.assign({}, base, {e:[[1,0.6],[1,0.6]]})); a.W = both(add(a.S,[12,-2]),3);
+  const b = fr(Object.assign({}, base, {e:[[1,0.6],[1,0.6]]})); b.W = both(add(b.S,[4,-52]),3);
+  const pr = o.bar ? [{t:'plate', at:'Wm', d:[0,0]}] : o.machine ? [BOX(66,170,48,8), BOX(66,106,8,66)] : [{t:'db',at:'W0'},{t:'db',at:'W1'}];
+  if (o.seated && !o.machine) pr.unshift(BOX(70,170,48,8), BOX(70,110,8,62));
+  if (o.push){
+    const dip = fr({H:[96,140], S:[99,90], e:[[1,0.6],[1,0.6]]}); dip.W = both(add(dip.S,[12,-2]),3);
+    return D([a, dip, b], {loop:'cyc', pr, ms:600});
+  }
+  if (o.thruster){
+    const bot = fr({H:[78,158], S:[105,117], e:[[1,0.6],[1,0.6]]}); bot.W = both(add(bot.S,[12,-2]),3);
+    return D([bot, a, b], {loop:'cyc', pr, ms:650});
+  }
+  return D([a,b], {pr});
+}
+function benchP(o){
+  o = o || {};
+  if (o.seatedMachine){
+    const a = fr({H:[80,168], S:[80,118], F:[[124,DG],[120,DG]], k:[[0,-1],[0,-1]], W:[[106,112],[102,112]], e:[[-1,0.4],[-1,0.4]]});
+    const b = Object.assign({}, a, {W:[[132,112],[128,112]]});
+    return D([a,b], {pr:[BOX(54,170,50,8), BOX(54,104,8,68), {t:'handle', at:'W0'}]});
+  }
+  let S = [56,162], H = [106,162], bench = [BOX(30,166,100,10), BOX(40,176,8,22), BOX(112,176,8,22)];
+  if (o.incline){ S = [60,138]; H = [100,168]; bench = [{t:'poly', pts:'40,130 52,126 108,170 108,178 96,178'}, BOX(90,178,22,20)]; }
+  if (o.floor){ S = [56,190]; H = [106,190]; bench = []; }
+  const a = fr({S, H, F:[[146,DG],[142,DG]], k:[[0,-1],[0,-1]], T:[[8,2],[8,2]], e:[[0,1],[0,1]]});
+  a.W = both(o.incline ? add(S,[10,-52]) : add(S,[2,-52]), 2);
+  const b = Object.assign({}, a); b.W = both(o.incline ? add(S,[8,-8]) : add(S,[4,-6]), 2);
+  const pr = bench.concat(o.bar ? [{t:'plate', at:'Wm', d:[0,0]}] : [{t:'db',at:'W0'},{t:'db',at:'W1'}]);
+  return D([a,b], {pr});
+}
+function rowP(o){
+  o = o || {};
+  if (o.bar){
+    const a = fr({H:[82,136], S:[120,106], W:[[122,158],[118,158]], k:[[1,0],[1,0]], e:[[-1,-0.5],[-1,-0.5]]});
+    const b = Object.assign({}, a, {W:[[104,140],[100,140]]});
+    return D([a,b], {pr:[{t:'plate', at:'Wm', d:[0,0]}]});
+  }
+  const a = fr({H:[78,136], S:[124,122], F:[[100,DG],[70,DG]], W:[[126,174],[136,152]], e:[[-1,-0.5],[0,1]], k:[[1,0],[1,0]]});
+  const b = Object.assign({}, a, {W:[[104,142],[136,152]]});
+  return D([a,b], {pr:[BOX(118,152,52,46), {t:'db', at:'W0'}]});
+}
+function curlP(o){
+  const a = fr({W:[[104,132],[100,132]], e:[[-0.3,1],[-0.3,1]]});
+  const b = Object.assign({}, a, {W:[[118,92],[114,92]]});
+  return D([a,b], {pr: o === 'bar' ? [{t:'plate', at:'Wm', d:[0,0]}] : [{t:'db',at:'W0'},{t:'db',at:'W1'}]});
+}
+function proneP(o){
+  const a = fr({S:[126,192], H:[76,192], F:[[10,194],[14,194]], k:[[0,-1],[0,-1]], W:[[84,188],[80,188]], e:[[0,-1],[0,-1]], T:[[-2,6],[-2,6]]});
+  if (o === 'snow'){ const b = Object.assign({}, a, {W:[[178,184],[174,184]]}); return D([a,b]); }
+  a.W = [[180,192],[176,192]];
+  const b = Object.assign({}, a, {S:[126,184], W:[[178,174],[174,174]], F:[[12,180],[16,180]]});
+  return D([a,b], {ms:1000});
+}
+function hstandP(){
+  const a = fr({W:[[126,198],[122,198]], S:[128,146], H:[134,98], F:[[140,32],[136,32]], T:[[2,-9],[2,-9]], e:[[1,0],[1,0]], k:[[1,0],[1,0]]});
+  const b = Object.assign({}, a, {H:[135,98], F:[[141,32],[137,32]]});
+  return D([a,b], {pr:[{t:'wall', x:146, side:'r'}], ms:1500});
+}
+function wallWalkP(){
+  const a = plank([164,194], [66,145], [[66,198],[62,198]], {e:[[1,-0.2],[1,-0.2]], T:[[-4,6],[-4,6]]});
+  const b = fr({W:[[140,198],[136,198]], S:[140,146], H:[146,100], F:[[160,46],[160,52]], T:[[4,-8],[4,-8]], e:[[-1,0],[-1,0]], k:[[-1,0],[-1,0]]});
+  return D([a,b], {pr:[{t:'wall', x:170, side:'r'}], ms:1600});
+}
+function lsitP(o){
+  const a = fr({W:[[104,184],[100,184]], S:[102,132], H:[100,178], e:[[-1,0],[-1,0]]});
+  if (o === 'tuck'){ a.F = [[128,166],[124,166]]; a.k = [[0,-1],[0,-1]]; a.T = [[8,2],[8,2]]; }
+  else { a.F = [[168,176],[164,176]]; a.T = [[2,-8],[2,-8]]; }
+  const b = Object.assign({}, a, {S:[102,131]});
+  return D([a,b], {pr:[BOX(94,184,16,14)], ms:1400});
+}
+function flagP(){
+  const base = {S:[52,176], W:[[32,176],[30,176]], e:[[0,-1],[0,-1]], T:[[2,-9],[2,-9]], k:[[1,0],[1,0]]};
+  const a = fr(Object.assign({}, base, {H:[56,126], F:[[62,60],[58,60]]}));
+  const b = fr(Object.assign({}, base, {H:[100,160], F:[[164,138],[160,138]], T:[[8,-6],[8,-6]]}));
+  return D([a,b], {pr:[BOX(20,180,130,8)], ms:1500});
+}
+function fPlankP(o){
+  const feet = [24,194];
+  const S = o === 'long' ? [116,174] : [128,174];
+  const W = o === 'long' ? [[158,196],[154,196]] : [[150,196],[146,196]];
+  const a = plank(feet, S, W, {e:[o === 'long' ? [1,1] : [0,1], o === 'long' ? [1,1] : [0,1]]});
+  if (o === 'updown'){
+    const hi = plank(feet, [128,145], [[128,198],[124,198]]);
+    return D([a, hi], {ms:800});
+  }
+  const b = Object.assign({}, a, {S:[S[0], S[1]-1]});
+  return D([a,b], {ms:1400});
+}
+function sidePlankP(o){
+  const feet = [24,196], S = [128,154];
+  const H = [feet[0]+(S[0]-feet[0])*0.58, feet[1]+(S[1]-feet[1])*0.58];
+  const a = fr({F:[feet,[28,190]], S, H, W:[[150,196],[96,160]], e:[[0,1],[-1,-1]], k:[[0,-1],[0,-1]], T:[[2,-8],[2,-8]]});
+  if (o === 'dip'){ const b = Object.assign({}, a, {H:[H[0], H[1]+16]}); return D([a,b], {view:'front'}); }
+  const b = Object.assign({}, a, {S:[128,153]});
+  return D([a,b], {view:'front', ms:1400});
+}
+function supineP(o){
+  const S = [56,192], H = [106,192];
+  const knees = {F:[[140,158],[136,158]], k:[[0,-1],[0,-1]], T:[[8,0],[8,0]]};
+  const flatArms = {W:[[88,197],[86,197]], e:[[0,-1],[0,-1]]};
+  if (o === 'deadbug'){
+    const a = fr(Object.assign({S, H, W:[[58,140],[54,140]], e:[[1,0],[1,0]]}, knees));
+    const b = fr(Object.assign({S, H, W:[[58,140],[8,184]], e:[[1,0],[0,-1]], F:[[176,186],[136,158]], k:[[0,-1],[0,-1]], T:[[2,-8],[8,0]]}));
+    return D([a,b]);
+  }
+  if (o === 'crunch' || o === 'decl'){
+    const mk = s => { const f = fr(Object.assign({S:s, H, F:[[146,DG],[142,DG]], k:[[0,-1],[0,-1]], T:[[8,2],[8,2]], e:[[0,-1],[0,-1]]})); f.W = both(add(s,[-2,-12]),2); return f; };
+    if (o === 'decl'){
+      const f0 = fr({S:[56,186], H:[112,166], F:[[150,150],[146,150]], k:[[0,-1],[0,-1]], T:[[8,2],[8,2]], e:[[0,-1],[0,-1]]}); f0.W = both(add(f0.S,[-2,-12]),2);
+      const f1 = fr({S:[120,116], H:[112,166], F:[[150,150],[146,150]], k:[[0,-1],[0,-1]], T:[[8,2],[8,2]], e:[[0,-1],[0,-1]]}); f1.W = both(add(f1.S,[2,-10]),2);
+      return D([f0,f1], {pr:[{t:'poly', pts:'30,184 40,192 150,158 150,148'}, BOX(140,150,14,48)]});
+    }
+    return D([mk([56,190]), mk([72,172])], {ms:700});
+  }
+  if (o === 'revcr'){
+    const a = fr(Object.assign({S, H}, flatArms, knees));
+    const b = fr(Object.assign({S, H:[100,178]}, flatArms, {F:[[106,128],[102,128]], k:[[0,-1],[0,-1]], T:[[8,0],[8,0]]}));
+    return D([a,b]);
+  }
+  if (o === 'bike'){
+    const s = [64,180];
+    const a = fr({S:s, H, F:[[118,150],[176,174]], k:[[0,-1],[0,-1]], T:[[8,0],[2,-8]], e:[[1,0],[1,0]]}); a.W = both(add(s,[0,-12]),2);
+    const b = fr({S:s, H, F:[[176,174],[118,150]], k:[[0,-1],[0,-1]], T:[[2,-8],[8,0]], e:[[1,0],[1,0]]}); b.W = both(add(s,[0,-12]),2);
+    return D([a,b], {ms:600});
+  }
+  if (o === 'legr'){
+    const a = fr(Object.assign({S, H, F:[[174,190],[170,190]], T:[[2,-8],[2,-8]]}, flatArms));
+    const b = Object.assign({}, a, {F:[[116,124],[112,124]], T:[[8,-2],[8,-2]]});
+    return D([a,b], {ms:1100});
+  }
+  if (o === 'flutter'){
+    const a = fr(Object.assign({S, H, F:[[174,180],[174,194]], T:[[2,-8],[2,-8]]}, flatArms));
+    const b = Object.assign({}, a, {F:[[174,194],[174,180]]});
+    return D([a,b], {ms:300, hold:30});
+  }
+  if (o === 'hollow' || o === 'hrock'){
+    const a = fr({S:[70,182], H:[112,193], F:[[172,182],[168,182]], W:[[22,168],[18,168]], e:[[0,-1],[0,-1]], T:[[2,-8],[2,-8]]});
+    if (o === 'hollow') return D([a, Object.assign({}, a, {S:[70,181]})], {ms:1400});
+    const b = Object.assign({}, a, {S:[68,190], H:[112,190], F:[[172,166],[168,166]], W:[[20,184],[16,184]]});
+    const c = Object.assign({}, a, {S:[72,170], F:[[174,192],[170,192]], W:[[26,152],[22,152]]});
+    return D([b,c], {ms:550});
+  }
+  if (o === 'vup'){
+    const a = fr({S, H, F:[[176,192],[172,192]], W:[[6,188],[2,188]], e:[[0,-1],[0,-1]], T:[[2,-8],[2,-8]]});
+    const b = fr({S:[92,156], H:[112,193], F:[[150,138],[146,138]], W:[[152,130],[148,132]], e:[[0,1],[0,1]], T:[[4,-8],[4,-8]]});
+    return D([a,b], {ms:700});
+  }
+  if (o === 'wiper'){
+    const a = fr(Object.assign({S, H, F:[[112,124],[108,124]], T:[[8,-2],[8,-2]]}, {W:[[56,197],[16,197]], e:[[0,-1],[0,-1]]}));
+    const b = Object.assign({}, a, {F:[[154,146],[150,146]]}), c = Object.assign({}, a, {F:[[70,146],[66,146]]});
+    return D([b, a, c, a], {loop:'cyc', ms:800, hold:120});
+  }
+}
+function twistP(){
+  const base = {H:[100,190], S:[80,146], F:[[140,176],[136,176]], k:[[0,-1],[0,-1]], e:[[0,1],[0,1]], T:[[8,0],[8,0]]};
+  const a = fr(Object.assign({}, base, {W:[[120,158],[116,160]]})), b = fr(Object.assign({}, base, {W:[[90,176],[86,178]]}));
+  return D([a,b], {ms:600});
+}
+function quadP(o){
+  const base = {H:[92,164], S:[138,148], W:[[138,198],[134,198]], F:[[58,196],[54,196]], k:[[0,1],[0,1]], e:[[-1,0],[-1,0]], T:[[-6,4],[-6,4]]};
+  const a = fr(base);
+  if (o === 'bear'){
+    const h = fr(Object.assign({}, base, {H:[92,156], F:[[62,196],[58,196]]}));
+    const s1 = Object.assign({}, h, {W:[[150,198],[134,198]], F:[[62,196],[74,196]]});
+    const s2 = Object.assign({}, h, {W:[[138,198],[150,198]], F:[[76,196],[58,196]]});
+    return D([s1, s2], {ms:450, hold:60});
+  }
+  const b = fr(Object.assign({}, base, {W:[[192,144],[134,198]], F:[[58,196],[26,152]], k:[[0,1],[0,-1]], T:[[-6,4],[-8,2]]}));
+  return D([a,b], {ms:1000});
+}
+function kneelP(o){
+  const base = {F:[[62,194],[58,194]], k:[[0,1],[0,1]], T:[[-8,4],[-8,4]]};
+  if (o === 'ccrunch'){
+    const a = fr(Object.assign({}, base, {H:[100,164], S:[104,114], e:[[1,-1],[1,-1]]})); a.W = both(add(a.S,[6,-8]),2);
+    const b = fr(Object.assign({}, base, {H:[100,164], S:[136,150], e:[[1,-1],[1,-1]]})); b.W = both(add(b.S,[6,-8]),2);
+    return D([a,b], {pr:[{t:'cable', to:[106,4], rope:true}]});
+  }
+  const a = fr(Object.assign({}, base, {H:[92,166], S:[118,140], W:[[120,190],[116,190]], e:[[-1,0],[-1,0]]}));
+  const b = fr(Object.assign({}, base, {H:[118,180], S:[160,174], W:[[188,190],[184,190]], e:[[-1,0],[-1,0]]}));
+  return D([a,b], {pr:[{t:'wheel', at:'Wm'}], ms:1200});
+}
+function landmineP(){
+  const mk = x => fr({W:[[x+2,96],[x-2,98]], e:[[0,1],[0,1]], F:[[112,DG],[88,DG]], k:[[1,0],[-1,0]], T:[[8,2],[-8,2]]});
+  return D([mk(138), mk(100), mk(62), mk(100)], {view:'front', loop:'cyc', ms:700, hold:100, pr:[{t:'lm'}]});
+}
+function jackP(){
+  const a = fr({F:[[106,DG],[94,DG]], W:[[108,130],[92,130]], e:[[0,1],[0,1]], k:[[1,0],[-1,0]], T:[[8,2],[-8,2]]});
+  const b = fr({H:[100,124], S:[100,74], F:[[132,DG],[68,DG]], W:[[136,30],[64,30]], e:[[0,1],[0,1]], k:[[1,0],[-1,0]], T:[[8,2],[-8,2]]});
+  return D([a,b], {view:'front', ms:380, hold:60});
+}
+function starP(){
+  const a = fr({H:[100,152], S:[100,104], F:[[112,DG],[88,DG]], W:[[112,150],[88,150]], e:[[0,1],[0,1]], k:[[1,0],[-1,0]], T:[[8,2],[-8,2]]});
+  const b = fr({H:[100,108], S:[100,58], F:[[142,170],[58,170]], W:[[150,12],[50,12]], e:[[0,1],[0,1]], k:[[1,0],[-1,0]], T:[[8,6],[-8,6]]});
+  return D([a,b], {view:'front', ms:450, hold:80});
+}
+function shuffleP(){
+  const mk = x => fr({H:[x,150], S:[x,102], F:[[x+24,DG],[x-24,DG]], W:[[x+14,132],[x-14,132]], e:[[0,1],[0,1]], k:[[1,0],[-1,0]], T:[[8,2],[-8,2]]});
+  return D([mk(80), mk(120)], {view:'front', ms:420, hold:40});
+}
+function skateP(){
+  const a = fr({H:[132,148], S:[122,102], F:[[134,DG],[108,180]], W:[[96,126],[150,110]], k:[[1,0],[-1,0]], e:[[0,1],[0,1]], T:[[8,2],[-6,6]]});
+  const b = fr({H:[68,148], S:[78,102], F:[[92,180],[66,DG]], W:[[50,110],[104,126]], k:[[1,0],[-1,0]], e:[[0,1],[0,1]], T:[[6,6],[-8,2]]});
+  return D([a,b], {view:'front', ms:500, hold:80});
+}
+function runP(o){
+  o = o || {};
+  const lean = o.sprint ? 10 : 2, hy = o.walk ? 130 : 126;
+  const S = [100+lean, hy-50];
+  const up = (near) => {
+    let F, k, T;
+    if (o.kick) { F = [80,150]; k = [0,1]; T = [-2,-9]; }
+    else if (o.walk) { F = [124,DG]; k = [1,0]; T = [10,0]; }
+    else { F = [124,164]; k = [1,-1]; T = [8,4]; }
+    const plant = o.walk ? [80,192] : [98,DG];
+    const ff = near ? [F, plant] : [plant, F], kk = near ? [k,[1,0]] : [[1,0],k], tt = near ? [T,[10,2]] : [[10,2],T];
+    const armF = add(S,[o.walk?16:22, o.walk?44:30]), armB = add(S,[-16,42]);
+    return fr({H:[100,hy], S, F:ff, k:kk, T:tt, W: near ? [armB, armF] : [armF, armB], e:[[-1,0.5],[-1,0.5]]});
+  };
+  return D([up(true), up(false)], {ms: o.walk ? 520 : o.sprint ? 230 : 300, hold:30, pr: o.tread ? [{t:'tread', incline: !!o.walk}] : []});
+}
+function burpeeP(o){
+  o = o || {};
+  const stand = fr();
+  const crouch = fr({H:[94,166], S:[122,140], F:[[104,DG],[100,DG]], W:[[132,198],[128,198]], k:[[1,0],[1,0]], e:[[-1,0],[-1,0]]});
+  const pl = plank([30,194], [128,145], [[128,198],[124,198]]);
+  const down = plank([30,194], [136,180], [[128,198],[124,198]]);
+  if (o === 'thrust') return D([crouch, pl], {ms:450, hold:80});
+  if (o === 'sprawl'){
+    const flat = fr({S:[132,186], H:[82,192], F:[[16,194],[12,194]], W:[[136,198],[132,198]], k:[[0,-1],[0,-1]], T:[[-2,6],[-2,6]], e:[[-1,0],[-1,0]]});
+    return D([stand, crouch, flat, crouch], {loop:'cyc', ms:380, hold:60});
+  }
+  let air = fr({H:[100,112], S:[100,62], F:[[103,180],[97,180]], W:[[106,10],[102,10]], T:[[8,8],[8,8]]});
+  if (o === 'tuck') air = fr({H:[100,104], S:[100,54], F:[[128,126],[124,126]], k:[[1,-0.6],[1,-0.6]], W:[[124,98],[120,98]], e:[[0,1],[0,1]]});
+  const seq = [stand, crouch, pl, down, pl, crouch, air];
+  if (o === 'broad'){
+    const fwd = fr({H:[150,118], S:[160,72], F:[[146,170],[140,170]], W:[[196,62],[192,62]], k:[[1,0],[1,0]]});
+    const land = fr({H:[160,150], S:[176,106], F:[[178,DG],[174,DG]], W:[[198,120],[194,120]]});
+    return D([stand, crouch, pl, down, pl, crouch, fwd, land], {loop:'cyc', ms:380, hold:60});
+  }
+  return D(seq, {loop:'cyc', ms:380, hold:60});
+}
+function tuckJumpP(){
+  const a = fr({H:[90,152], S:[110,108], W:[[80,140],[76,140]]});
+  const b = fr({H:[100,100], S:[100,50], F:[[128,124],[124,124]], k:[[1,-0.6],[1,-0.6]], W:[[126,96],[122,96]], e:[[0,1],[0,1]]});
+  return D([a,b], {ms:450, hold:80});
+}
+function boxJumpP(){
+  const crouch = fr({H:[78,154], S:[102,114], W:[[66,140],[62,140]], e:[[1,0],[1,0]]});
+  const air = fr({H:[110,98], S:[118,50], F:[[132,132],[128,132]], k:[[1,-0.4],[1,-0.4]], W:[[150,24],[146,24]]});
+  const land = fr({H:[138,122], S:[156,84], F:[[150,148],[146,148]], W:[[188,90],[184,90]]});
+  const top = fr({H:[148,82], S:[148,32], F:[[150,148],[146,148]], W:[[150,84],[146,84]]});
+  return D([crouch, air, land, top], {loop:'cyc', ms:450, hold:200, pr:[PR.plybox]});
+}
+function rowerP(o){
+  const base = {F:[[146,178],[142,178]], k:[[0,-1],[0,-1]], T:[[4,-8],[4,-8]], e:[[-1,0],[-1,0]]};
+  const a = fr(Object.assign({}, base, {H:[106,182], S:[126,136], W:[[154,150],[150,150]]}));
+  const b = fr(Object.assign({}, base, {H:[66,182], S:[50,134], W:[[80,150],[76,150]]}));
+  return D([a,b], {ms: o === 'fast' ? 420 : 750, hold:80, pr:[{t:'rower'}, {t:'seat', at:'H'}, {t:'cable', to:[176,170]}]});
+}
+function stairP(){
+  const a = fr({H:[100,124], S:[104,74], F:[[118,170],[96,192]], k:[[1,0],[1,0]], W:[[118,112],[114,112]], e:[[-1,0.4],[-1,0.4]]});
+  const b = fr({H:[100,124], S:[104,74], F:[[96,192],[118,170]], k:[[1,0],[1,0]], W:[[118,112],[114,112]], e:[[-1,0.4],[-1,0.4]]});
+  return D([a,b], {ms:650, pr:[{t:'stairs'}]});
+}
+function airBikeP(){
+  const c = [118,174], r = 16;
+  const mk = (ang, hands) => { const p = a => [c[0]+r*Math.cos(a), c[1]+r*Math.sin(a)];
+    return fr({H:[86,134], S:[104,86], F:[p(ang), p(ang+Math.PI)], k:[[1,-0.4],[1,-0.4]], T:[[8,0],[8,0]], W:hands, e:[[-1,0.4],[-1,0.4]]}); };
+  return D([mk(0,[[140,104],[124,110]]), mk(Math.PI/2,[[132,107],[132,107]]), mk(Math.PI,[[124,110],[140,104]]), mk(Math.PI*1.5,[[132,107],[132,107]])], {loop:'cyc', ms:200, hold:0, pr:[{t:'bike'}]});
+}
+function ropesP(){
+  const base = {H:[86,150], S:[104,104], F:[[110,DG],[80,DG]], e:[[-0.5,1],[-0.5,1]]};
+  const a = fr(Object.assign({}, base, {W:[[140,116],[136,146]]})), b = fr(Object.assign({}, base, {W:[[140,146],[136,116]]}));
+  return D([a,b], {ms:260, hold:20, pr:[{t:'ropes'}]});
+}
+function skiErgP(){
+  const a = fr({W:[[112,26],[108,26]], e:[[1,0],[1,0]]});
+  const b = fr({H:[86,136], S:[124,108], W:[[104,154],[100,154]], e:[[1,0],[1,0]], k:[[1,0],[1,0]]});
+  return D([a,b], {ms:500, hold:60, pr:[BOX(150,8,22,190), {t:'cable', to:[152,16]}]});
+}
+function sledP(){
+  const a = fr({H:[78,142], S:[122,114], F:[[104,DG],[54,192]], k:[[1,0],[0,1]], W:[[150,112],[146,116]], e:[[0,1],[0,1]], T:[[10,2],[4,8]]});
+  const b = fr({H:[78,142], S:[122,114], F:[[54,192],[104,DG]], k:[[0,1],[1,0]], W:[[150,112],[146,116]], e:[[0,1],[0,1]], T:[[4,8],[10,2]]});
+  return D([a,b], {ms:420, hold:40, pr:[BOX(150,160,42,38), BOX(150,104,6,58)]});
+}
+
+// ---------- exercise -> diagram ----------
+const DEMO = {
+  // upper
+  ipush:()=>pushP({incline:true}), kpush:()=>pushP({knee:true}), taps:()=>pushP({taps:true}), snow:()=>proneP('snow'),
+  push:()=>pushP(), wpush:()=>pushP(), dips:()=>dipsP(), hindu:()=>hinduP(), dpush:()=>pushP(), pike:()=>pikeP(),
+  decl:()=>pushP({decline:true}), spider:()=>pushP({spider:true}), archer:()=>pushP(), clap:()=>pushP({clap:true}),
+  epike:()=>pikeP({elev:true}), hshold:()=>hstandP(), ppush:()=>pushP({planche:true}), typew:()=>pushP(), wallwalk:()=>wallWalkP(),
+  dbcurl:()=>curlP(), dblat:()=>latRaiseP(), dbrow:()=>rowP(), dbpress:()=>pressP(), dbfloor:()=>benchP({floor:true}), renegade:()=>pushP({renegade:true}),
+  mchest:()=>benchP({seatedMachine:true}), latpd:()=>latPdP(), crow:()=>seatedRowP(), mshoulder:()=>pressP({seated:true, machine:true}),
+  facepull:()=>cableStandP('face'), pushdown:()=>cableStandP('push'), cfly:()=>flyP(), inclinedb:()=>benchP({incline:true}),
+  dbbench:()=>benchP(), assistpu:()=>pullP({assist:true}), bbcurl:()=>curlP('bar'), bench:()=>benchP({bar:true}), ohp:()=>pressP({bar:true}),
+  bbrow:()=>rowP({bar:true}), pullup:()=>pullP(), chinup:()=>pullP(), pdips:()=>dipsP({bars:true}), cgbench:()=>benchP({bar:true}),
+  wdips:()=>dipsP({bars:true, weighted:true}), pushpress:()=>pressP({bar:true, push:true}), wpullup:()=>pullP({weighted:true}),
+  // lower
+  sq:()=>squatP(), bridge:()=>bridgeP(), calf:()=>calfP(), rlunge:()=>lungeP(), sumo:()=>squatP(), wallsit:()=>wallsitP(),
+  latlunge:()=>sideLungeP(), stepup:()=>stepP(), curtsy:()=>lungeP(), slrdl:()=>hingeP({single:true}), bss:()=>splitP(),
+  jsq:()=>squatP({jump:true}), slbridge:()=>bridgeP({single:true}), cossack:()=>sideLungeP({deep:true}), pistol:()=>pistolP({chair:true}),
+  skater:()=>pistolP({skater:true}), jlunge:()=>lungeP({jump:true}), sissy:()=>sissyP(), shrimp:()=>pistolP({shrimp:true}),
+  nordic:()=>nordicP(), pistolf:()=>pistolP(),
+  goblet:()=>squatP({hands:'goblet'}), dbrdl:()=>hingeP({db:true}), dbwlunge:()=>lungeP({db:true}), dbstep:()=>stepP({db:true}),
+  legpress:()=>legPressP(), legext:()=>legExtP(), legcurl:()=>legCurlP(), mcalf:()=>calfP({machine:true}),
+  smithsq:()=>squatP({hands:'back', pr:[{t:'bar', a:[150,10], b:[150,198]}]}), hack:()=>squatP({hands:'back', pr:[{t:'poly', pts:'40,40 52,36 96,198 84,198'}]}),
+  hipthrust:()=>bridgeP({thrust:true}), bbrdl:()=>hingeP({bar:true}), trapdl:()=>hingeP({deadlift:true}),
+  squat:()=>squatP({hands:'back'}), deadlift:()=>hingeP({deadlift:true}), bblunge:()=>lungeP({hands:'back'}),
+  fsquat:()=>squatP({hands:'rack'}), pausesq:()=>squatP({hands:'back', pause:true}),
+  // core
+  crunch:()=>supineP('crunch'), plank:()=>fPlankP(), deadbug:()=>supineP('deadbug'), birddog:()=>quadP(), superman:()=>proneP('superman'),
+  bike:()=>supineP('bike'), legr:()=>supineP('legr'), splank:()=>sidePlankP(), twist:()=>twistP(), revcr:()=>supineP('revcr'),
+  flutter:()=>supineP('flutter'), vup:()=>supineP('vup'), hollow:()=>supineP('hollow'), updown:()=>fPlankP('updown'),
+  hipdip:()=>sidePlankP('dip'), llplank:()=>fPlankP('long'), tuckl:()=>lsitP('tuck'), hrock:()=>supineP('hrock'), wiper:()=>supineP('wiper'),
+  dflag:()=>flagP(), lsit:()=>lsitP(),
+  pallof:()=>cableStandP('pallof'), ccrunch:()=>kneelP('ccrunch'), hknee:()=>hangP('knee'), chop:()=>cableStandP('chop'),
+  declsit:()=>supineP('decl'), landmine:()=>landmineP(), hleg:()=>hangP('leg'), abwheel:()=>kneelP('wheel'), t2b:()=>hangP('toes'),
+  // cardio
+  jj:()=>jackP(), butt:()=>runP({kick:true}), shuffle:()=>shuffleP(), hk:()=>runP(), mc:()=>pushP({climb:true}), skate:()=>skateP(),
+  pjack:()=>pushP({jack:true}), sthrust:()=>burpeeP('thrust'), burpee:()=>burpeeP(), sprint:()=>runP({sprint:true}), star:()=>starP(),
+  bear:()=>quadP('bear'), tuck:()=>tuckJumpP(), sprawl:()=>burpeeP('sprawl'), jsq180:()=>squatP({jump:true}), bbj:()=>burpeeP('broad'),
+  btj:()=>burpeeP('tuck'), thruster:()=>pressP({thruster:true}),
+  incwalk:()=>runP({walk:true, tread:true}), row:()=>rowerP(), stair:()=>stairP(), kbswing:()=>swingP(), ropes:()=>ropesP(),
+  boxjump:()=>boxJumpP(), skierg:()=>skiErgP(), bikesp:()=>airBikeP(), tsprint:()=>runP({sprint:true, tread:true}), sled:()=>sledP(), rowsp:()=>rowerP('fast')
+};
+
+// ---------- rendering ----------
+function ik(a, b, l1, l2, dir){
+  let dx = b[0]-a[0], dy = b[1]-a[1], d = Math.hypot(dx, dy) || 0.001;
+  const max = l1 + l2 - 0.01, min = Math.abs(l1 - l2) + 0.01;
+  let bx = b[0], by = b[1];
+  if (d > max){ bx = a[0] + dx/d*max; by = a[1] + dy/d*max; d = max; }
+  if (d < min){ bx = a[0] + dx/d*min; by = a[1] + dy/d*min; d = min; }
+  const ang = Math.atan2(by-a[1], bx-a[0]), off = Math.acos(clamp((l1*l1 + d*d - l2*l2)/(2*l1*d), -1, 1));
+  const j1 = [a[0]+l1*Math.cos(ang+off), a[1]+l1*Math.sin(ang+off)], j2 = [a[0]+l1*Math.cos(ang-off), a[1]+l1*Math.sin(ang-off)];
+  const mx = (a[0]+bx)/2, my = (a[1]+by)/2;
+  const s1 = (j1[0]-mx)*dir[0] + (j1[1]-my)*dir[1], s2 = (j2[0]-mx)*dir[0] + (j2[1]-my)*dir[1];
+  return [s1 >= s2 ? j1 : j2, [bx, by]];
+}
+function lerpDeep(a, b, t){
+  if (typeof a === 'number') return a + (b - a)*t;
+  if (Array.isArray(a)) return a.map((v,i) => lerpDeep(v, b[i], t));
+  const o = {}; for (const k in a) o[k] = (k in b) ? lerpDeep(a[k], b[k], t) : a[k]; return o;
+}
+function demoFrameAt(spec, ms){
+  const n = spec.f.length;
+  const order = spec.loop === 'cyc' || n === 2 ? [...Array(n).keys()] : [...Array(n).keys()].concat([...Array(n-2).keys()].map(i => n-2-i));
+  const seg = spec.ms + spec.hold, total = seg * order.length;
+  const t = ((Math.max(0, ms) % total) + total) % total, i = Math.min(order.length - 1, Math.floor(t / seg)), local = t - i*seg;
+  const a = spec.f[order[i]], b = spec.f[order[(i+1) % order.length]];
+  let p = local < spec.hold ? 0 : (local - spec.hold) / spec.ms;
+  p = p < .5 ? 2*p*p : 1 - Math.pow(-2*p + 2, 2)/2;
+  return {f: lerpDeep(a, b, p), phase: ms};
+}
+function demoSVG(spec, ms){
+  const {f, phase} = demoFrameAt(spec, ms);
+  const [k0, a0] = ik(f.H, f.F[0], 34, 34, f.k[0]), [k1, a1] = ik(f.H, f.F[1], 34, 34, f.k[1]);
+  const [e0, w0] = ik(f.S, f.W[0], 28, 26, f.e[0]), [e1, w1] = ik(f.S, f.W[1], 28, 26, f.e[1]);
+  const dx = f.S[0]-f.H[0], dy = f.S[1]-f.H[1], dl = Math.hypot(dx, dy) || 1;
+  const head = [f.S[0] + dx/dl*14, f.S[1] + dy/dl*14];
+  const J = {W0:w0, W1:w1, Wm:[(w0[0]+w1[0])/2, (w0[1]+w1[1])/2], S:f.S, H:f.H, F0:a0, F1:a1};
+  const P = x => x.map(v => v.toFixed(1)).join(',');
+  const limb = (p0, p1, p2, col, w) => `<polyline points="${P(p0)} ${P(p1)} ${P(p2)}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const foot = (a, T, col) => `<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${(a[0]+T[0]).toFixed(1)}" y2="${(a[1]+T[1]).toFixed(1)}" stroke="${col}" stroke-width="6" stroke-linecap="round"/>`;
+  const NEAR = '#4fd1ff', FAR = '#2b6f95';
+  let back = '', front = '';
+  (spec.pr || []).forEach(p => { const s = propSVG(p, J, phase); if (['box','bar','wall','poly','rower','stairs','tread','bike','lm','trap'].includes(p.t)) back += s; else front += s; });
+  const fig =
+    limb(f.H, k1, a1, FAR, 8) + foot(a1, f.T[1], FAR) + limb(f.S, e1, w1, FAR, 7) +
+    `<line x1="${f.H[0].toFixed(1)}" y1="${f.H[1].toFixed(1)}" x2="${f.S[0].toFixed(1)}" y2="${f.S[1].toFixed(1)}" stroke="${NEAR}" stroke-width="12" stroke-linecap="round"/>` +
+    `<circle cx="${head[0].toFixed(1)}" cy="${head[1].toFixed(1)}" r="10" fill="#0b1324" stroke="${NEAR}" stroke-width="4"/>` +
+    limb(f.H, k0, a0, NEAR, 8) + foot(a0, f.T[0], NEAR) + limb(f.S, e0, w0, NEAR, 7);
+  return `<rect x="-20" y="200" width="240" height="14" fill="#0f1a30"/><line x1="-20" y1="200" x2="220" y2="200" stroke="#1d3557" stroke-width="2"/>${back}<g filter="url(#dglow)">${fig}</g>${front}`;
+}
+function propSVG(p, J, ms){
+  const ST = '#2b4a77', FI = '#13213b', MET = '#9aa5b1';
+  switch (p.t){
+    case 'box':  return `<rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" rx="3" fill="${FI}" stroke="${ST}" stroke-width="2"/>`;
+    case 'poly': return `<polygon points="${p.pts}" fill="${FI}" stroke="${ST}" stroke-width="2"/>`;
+    case 'bar':  return (p.posts ? `<line x1="${p.a[0]}" y1="${p.a[1]}" x2="${p.a[0]}" y2="200" stroke="${ST}" stroke-width="4"/><line x1="${p.b[0]}" y1="${p.b[1]}" x2="${p.b[0]}" y2="200" stroke="${ST}" stroke-width="4"/>` : '') + `<line x1="${p.a[0]}" y1="${p.a[1]}" x2="${p.b[0]}" y2="${p.b[1]}" stroke="${MET}" stroke-width="4" stroke-linecap="round"/>`;
+    case 'wall': return p.side === 'l' ? `<rect x="-20" y="0" width="${p.x+20}" height="200" fill="${FI}"/><line x1="${p.x}" y1="0" x2="${p.x}" y2="200" stroke="${ST}" stroke-width="3"/>` : `<rect x="${p.x}" y="0" width="${240-p.x}" height="200" fill="${FI}"/><line x1="${p.x}" y1="0" x2="${p.x}" y2="200" stroke="${ST}" stroke-width="3"/>`;
+    case 'db': { const [x,y] = J[p.at]; return p.v ? `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)})"><rect x="-2" y="-9" width="4" height="18" fill="${MET}"/><rect x="-7" y="-13" width="14" height="6" rx="2" fill="#475569"/><rect x="-7" y="7" width="14" height="6" rx="2" fill="#475569"/></g>` : `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)})"><rect x="-9" y="-2" width="18" height="4" fill="${MET}"/><rect x="-13" y="-7" width="6" height="14" rx="2" fill="#475569"/><rect x="7" y="-7" width="6" height="14" rx="2" fill="#475569"/></g>`; }
+    case 'plate': { const [x,y] = add(J[p.at], p.d || [0,0]); return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="11" fill="#1f2937" stroke="${MET}" stroke-width="3"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.5" fill="${MET}"/>`; }
+    case 'kb': { const [x,y] = J[p.at]; return `<path d="M${x-5},${y+1} Q${x},${y-6} ${x+5},${y+1}" stroke="${MET}" stroke-width="2.5" fill="none"/><circle cx="${x}" cy="${y+9}" r="8" fill="#334155" stroke="${MET}" stroke-width="2"/>`; }
+    case 'cable': { const [x,y] = J[p.at || 'Wm']; return `<line x1="${x.toFixed(1)}" y1="${y.toFixed(1)}" x2="${p.to[0]}" y2="${p.to[1]}" stroke="${MET}" stroke-width="1.5" stroke-dasharray="4 3"/><circle cx="${p.to[0]}" cy="${p.to[1]}" r="4" fill="${ST}"/>` + (p.bar ? `<line x1="${x-14}" y1="${y}" x2="${x+14}" y2="${y}" stroke="${MET}" stroke-width="3" stroke-linecap="round"/>` : p.rope ? `<path d="M${x-5},${y+6} L${x},${y} L${x+5},${y+6}" stroke="#c0a062" stroke-width="2.5" fill="none"/>` : `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.5" fill="none" stroke="${MET}" stroke-width="2"/>`); }
+    case 'handle': { const [x,y] = J[p.at]; return `<rect x="${x-3}" y="${y-8}" width="6" height="16" rx="2" fill="${MET}"/>`; }
+    case 'pad': { const [x,y] = J[p.at]; return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${p.big?8:6}" fill="#334155" stroke="${MET}" stroke-width="2"/>`; }
+    case 'plat': { const [x,y] = J[p.at]; return `<line x1="${x+2}" y1="${y-22}" x2="${x+18}" y2="${y+12}" stroke="${MET}" stroke-width="5" stroke-linecap="round"/>`; }
+    case 'wheel': { const [x,y] = J[p.at]; return `<circle cx="${x.toFixed(1)}" cy="${(y+0).toFixed(1)}" r="8" fill="#1f2937" stroke="${MET}" stroke-width="3"/>`; }
+    case 'lm': { const [x,y] = J.Wm; return `<line x1="100" y1="196" x2="${(x+(x-100)*0.25).toFixed(1)}" y2="${(y-(196-y)*0.25).toFixed(1)}" stroke="${MET}" stroke-width="4" stroke-linecap="round"/><circle cx="100" cy="196" r="4" fill="${ST}"/>`; }
+    case 'trap': { const [x,y] = J.Wm; return `<rect x="${(x-18).toFixed(1)}" y="${(y-4).toFixed(1)}" width="36" height="8" rx="3" fill="none" stroke="${MET}" stroke-width="3"/>`; }
+    case 'seat': { const [x,y] = J[p.at]; return `<rect x="${(x-11).toFixed(1)}" y="${(y+4).toFixed(1)}" width="22" height="6" rx="2" fill="#334155" stroke="${MET}"/>`; }
+    case 'rower': return `<line x1="20" y1="194" x2="186" y2="194" stroke="${ST}" stroke-width="5"/><rect x="146" y="166" width="10" height="28" fill="${FI}" stroke="${ST}" stroke-width="2"/><circle cx="178" cy="176" r="18" fill="${FI}" stroke="${ST}" stroke-width="3"/>`;
+    case 'stairs': return `<polygon points="80,200 80,192 106,192 106,170 140,170 140,148 176,148 176,200" fill="${FI}" stroke="${ST}" stroke-width="2"/><line x1="128" y1="96" x2="150" y2="148" stroke="${ST}" stroke-width="4"/>`;
+    case 'tread': return p.incline ? `<polygon points="40,200 180,186 186,194 46,208" fill="${FI}" stroke="${ST}" stroke-width="2"/><line x1="176" y1="186" x2="160" y2="104" stroke="${ST}" stroke-width="4"/><line x1="160" y1="104" x2="134" y2="104" stroke="${ST}" stroke-width="4"/>` : `<rect x="34" y="198" width="150" height="8" rx="3" fill="${FI}" stroke="${ST}" stroke-width="2"/><line x1="176" y1="198" x2="160" y2="104" stroke="${ST}" stroke-width="4"/><line x1="160" y1="104" x2="134" y2="104" stroke="${ST}" stroke-width="4"/>`;
+    case 'bike': return `<circle cx="160" cy="160" r="30" fill="${FI}" stroke="${ST}" stroke-width="3"/><line x1="86" y1="142" x2="118" y2="174" stroke="${ST}" stroke-width="5"/><line x1="118" y1="174" x2="150" y2="186" stroke="${ST}" stroke-width="5"/><rect x="74" y="136" width="26" height="7" rx="3" fill="#334155"/><circle cx="118" cy="174" r="3" fill="${MET}"/>`;
+    case 'ropes': { const [x,y] = J.Wm, ph = ms/90; let d = `M${x.toFixed(1)},${y.toFixed(1)}`; for (let i = 1; i <= 12; i++){ const t = i/12, px = x + (196-x)*t, py = y + (186-y)*t + Math.sin(ph - i*0.9)*10*(1-t*0.6); d += ` L${px.toFixed(1)},${py.toFixed(1)}`; } return `<path d="${d}" fill="none" stroke="#c0a062" stroke-width="3" stroke-linecap="round"/><rect x="192" y="176" width="10" height="24" fill="${FI}" stroke="${ST}"/>`; }
+  }
+  return '';
+}
+const DEMO_DEFS = '<defs><filter id="dglow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>';
+let DEMO_RUN = null;
+function startDemo(id){
+  const make = DEMO[id]; if (!make) return;
+  const run = DEMO_RUN = {spec: make(), t0: null, id};
+  const loop = now => {
+    const el = document.getElementById('demo');
+    if (!el || DEMO_RUN !== run) return;
+    if (run.t0 === null) run.t0 = now;   // start the clock on the first animation frame
+    requestAnimationFrame(loop);         // keep going even if one frame fails to draw
+    try { el.innerHTML = DEMO_DEFS + demoSVG(run.spec, now - run.t0); } catch(e){ console.log('demo frame skipped', e); }
+  };
+  requestAnimationFrame(loop);
+}
+
+/* ================= HOW-TO TEXT ================= */
+const HOW = {
+  push:{m:'Chest, shoulders, triceps, core', s:['Start in a high plank: hands slightly wider than your shoulders, body straight from head to heels.','Bend your elbows to lower your chest toward the floor, elbows angled about 45° from your body.','Push the floor away until your arms are straight. Keep your hips from sagging or piking up.']},
+  kpush:{m:'Chest, shoulders, triceps', s:['Kneel and place your hands slightly wider than your shoulders. Walk your hands forward until your body is straight from knees to head.','Bend your elbows to lower your chest toward the floor.','Push back up to straight arms, keeping your hips in line.']},
+  ipush:{m:'Chest, shoulders, triceps', s:['Place your hands on a sturdy counter, table or bench and walk your feet back into a straight plank.','Bend your elbows to bring your chest toward the edge.','Push back to straight arms. The lower the surface, the harder it gets.']},
+  decl:{m:'Upper chest, shoulders, triceps', s:['Put your feet on a sturdy chair or bench and your hands on the floor.','Lower your chest toward the floor, body straight.','Push back up to straight arms.']},
+  pike:{m:'Shoulders, triceps', s:['Start in a push-up, then walk your feet in and lift your hips high so your body makes an upside-down V.','Bend your elbows and lower the top of your head toward the floor between your hands.','Press back up until your arms are straight, keeping your hips high.']},
+  hindu:{m:'Chest, shoulders, triceps, back', s:['Start in downward dog: hips high, arms and legs straight.','Bend your elbows and swoop your chest down and forward, close to the floor.','Push up into an upward-facing position with straight arms and chest up, then push your hips back to the start.']},
+  taps:{m:'Core, shoulders', s:['Start in a high plank with feet a little wider than hip-width.','Lift one hand and tap the opposite shoulder, then put it back down.','Alternate sides, keeping your hips still—no rocking.']},
+  snow:{m:'Upper back, rear shoulders', s:['Lie face down with arms by your sides, palms down.','Lift your arms off the floor and sweep them out wide and overhead in an arc.','Sweep them back to your hips with control, keeping them off the floor.']},
+  renegade:{m:'Back, core, shoulders', s:['Get into a high plank with your hands on dumbbells, feet wide for balance.','Row one dumbbell up to your hip while keeping your hips square to the floor.','Lower it and repeat on the other side.']},
+  chairdip:{m:'Triceps, chest, shoulders', s:['Sit on the edge of a sturdy chair, hands gripping the edge beside your hips, then slide your hips off the seat.','Bend your elbows straight back to lower your body until they reach about 90°.','Press through your palms to straighten your arms, keeping your back close to the chair.']},
+  bardip:{m:'Chest, triceps, shoulders', s:['Grip the bars and push up to straight arms, shoulders down away from your ears.','Lean slightly forward and bend your elbows to lower until they reach about 90°.','Press back up to straight arms without swinging your legs.']},
+  hstand:{m:'Shoulders, triceps, core', s:['Place your hands shoulder-width apart, about a hand\'s length from a wall.','Kick or walk your feet up onto the wall. Lock your arms and squeeze your core and glutes.','Hold while breathing steadily. Come down one leg at a time—stop if your arms start to shake.']},
+  wallwalk:{m:'Shoulders, core', s:['Start in a plank with your feet against the bottom of a wall.','Walk your feet up the wall while walking your hands toward it, only as far as you can control.','Walk your hands back out and your feet down to return to the plank.']},
+  curl:{m:'Biceps, forearms', s:['Stand tall holding the weight at your sides or thighs, palms facing forward.','Keep your elbows pinned to your sides and curl the weight up toward your shoulders.','Lower slowly until your arms are straight.']},
+  latraise:{m:'Side shoulders', s:['Stand holding light dumbbells at your sides with a slight bend in your elbows.','Raise your arms out to the sides until they reach shoulder height.','Lower slowly. Don\'t shrug or swing.']},
+  row1:{m:'Upper back, lats, biceps', s:['Put one hand (and optionally one knee) on a bench, back flat, dumbbell hanging in the other hand.','Pull the weight up toward your hip, elbow close to your side.','Lower until your arm is straight. Finish all reps, then switch sides.']},
+  press:{m:'Shoulders, triceps', s:['Hold the weight at shoulder height, palms forward, core braced.','Press straight overhead until your arms are straight.','Lower back to shoulder height with control. Don\'t lean back.']},
+  mpress:{m:'Shoulders, triceps', s:['Adjust the seat so the handles start at about shoulder height.','Press the handles up until your arms are almost straight.','Lower slowly back to the start.']},
+  bench:{m:'Chest, shoulders, triceps', s:['Lie on the bench with feet flat on the floor and your shoulder blades pulled together.','Lower the weight with control to your mid-chest, elbows about 45° from your body.','Press back up until your arms are straight.']},
+  floorpress:{m:'Chest, triceps', s:['Lie on the floor with knees bent, a dumbbell in each hand above your chest.','Lower until your upper arms touch the floor.','Press back up to straight arms.']},
+  mchest:{m:'Chest, shoulders, triceps', s:['Adjust the seat so the handles line up with your mid-chest.','Press the handles forward until your arms are almost straight.','Return slowly until you feel a stretch in your chest.']},
+  latpd:{m:'Lats, upper back, biceps', s:['Sit with your thighs under the pads and grip the bar a bit wider than your shoulders.','Pull the bar down to your upper chest, driving your elbows down and back.','Let the bar rise slowly until your arms are straight.']},
+  crow:{m:'Upper back, lats, biceps', s:['Sit tall with feet on the platform and knees slightly bent.','Pull the handle to your stomach, squeezing your shoulder blades together.','Straighten your arms slowly without rounding your back.']},
+  facepull:{m:'Rear shoulders, upper back', s:['Set a rope at face height and step back until the cable is tight.','Pull the rope toward your forehead, spreading the ends and keeping your elbows high.','Return slowly until your arms are straight.']},
+  pushdown:{m:'Triceps', s:['Hold the rope at chest height with your elbows tucked at your sides.','Push the rope down until your arms are straight, spreading the ends at the bottom.','Let it rise back to chest height without moving your elbows.']},
+  cfly:{m:'Chest', s:['Set both pulleys high, take a handle in each hand and step forward.','With a slight bend in your elbows, bring your hands together in front of your chest in a hugging motion.','Open your arms slowly until you feel a stretch across your chest.']},
+  pullup:{m:'Lats, upper back, biceps', s:['Hang from the bar with straight arms (palms away for pull-ups, palms facing you for chin-ups).','Pull yourself up until your chin is over the bar, driving your elbows down.','Lower all the way back to a straight-arm hang. No swinging or kicking.']},
+  assistpu:{m:'Lats, upper back, biceps', s:['Set the assist weight (more weight = more help) and kneel on the pad, or loop a band under your knee.','Pull up until your chin clears the bar.','Lower slowly back to straight arms.']},
+  bbrow:{m:'Upper back, lats, biceps', s:['Hold the bar with hands just outside your knees and hinge forward to about 45°, back flat.','Pull the bar to your lower ribs, squeezing your shoulder blades.','Lower until your arms are straight, keeping your back flat.']},
+  squat:{m:'Quads, glutes, core', s:['Stand with feet about shoulder-width apart, toes turned slightly out.','Push your hips back and bend your knees to lower down, chest up, knees tracking over your toes.','Go as low as you comfortably can (ideally thighs parallel), then push through your whole foot to stand.']},
+  goblet:{m:'Quads, glutes, core', s:['Hold one dumbbell vertically against your chest with both hands.','Squat down between your knees, chest up, elbows inside your knees.','Push through your whole foot to stand back up.']},
+  bsquat:{m:'Quads, glutes, core', s:['Set the bar on your upper back (not your neck), grip it firmly and step back from the rack.','Brace your core and squat down, bending hips and knees together, until your thighs are at least parallel.','Drive up through your whole foot. Set the safety bars just below your lowest point.']},
+  fsquat:{m:'Quads, glutes, upper back', s:['Rest the bar on the front of your shoulders with your elbows high.','Squat straight down, keeping your torso upright and elbows up.','Drive back up through your whole foot. Use safety bars.']},
+  smithsq:{m:'Quads, glutes', s:['Set the bar on your upper back with your feet slightly in front of it.','Unhook the bar and squat down to about parallel.','Drive back up, then twist the bar to re-rack it on the hooks.']},
+  hack:{m:'Quads, glutes', s:['Stand on the platform with your back flat against the pad and shoulders under the pads.','Release the safeties and squat down as deep as is comfortable.','Press back up through your whole foot without locking your knees.']},
+  jsquat:{m:'Quads, glutes, power', s:['Stand with feet shoulder-width apart.','Squat down to about parallel, swinging your arms back.','Jump straight up, swinging your arms up. Land softly with bent knees and go straight into the next rep.']},
+  wallsit:{m:'Quads, glutes', s:['Stand with your back against a wall and your feet about two feet out.','Slide down until your thighs are parallel to the floor and your knees are over your ankles.','Hold, keeping your back flat on the wall and breathing steadily.']},
+  calf:{m:'Calves', s:['Stand on the balls of your feet on a step, or flat on the floor. Hold something for balance.','Rise up onto your toes as high as you can.','Pause at the top, then lower slowly (below the step if you\'re on one).']},
+  lunge:{m:'Quads, glutes, hamstrings', s:['Stand tall with feet hip-width apart.','Step one foot back and lower until your back knee is just above the floor and your front thigh is about parallel.','Push through your front heel to return to standing. Alternate legs.']},
+  wlunge:{m:'Quads, glutes, hamstrings', s:['Stand tall holding the weight (dumbbells at your sides or a bar on your back).','Take a long step forward and lower until your back knee is just above the floor.','Push through your front foot and step through into the next lunge.']},
+  curtsy:{m:'Glutes, quads, inner thighs', s:['Stand tall with feet hip-width apart.','Step one leg back and across behind the other, like a curtsy, and lower until your front thigh is about parallel.','Push through your front heel to return. Alternate sides.']},
+  jlunge:{m:'Quads, glutes, power', s:['Start in a lunge with one foot forward.','Jump up explosively and switch legs in the air.','Land softly in a lunge with the other foot forward and repeat.']},
+  bss:{m:'Quads, glutes', s:['Stand about two feet in front of a bench or chair and rest the top of your back foot on it.','Lower straight down until your front thigh is about parallel and your back knee nears the floor.','Drive through your front heel to stand back up. Finish all reps, then switch legs.']},
+  latlunge:{m:'Inner thighs, glutes, quads', s:['Stand with your feet wide.','Shift your weight to one side, bending that knee and sitting your hips back while the other leg stays straight.','Push back to the center and repeat on the other side.']},
+  cossack:{m:'Inner thighs, glutes, quads, mobility', s:['Stand with your feet very wide, toes slightly out.','Sit deep into one side, keeping that heel down, while the other leg straightens with toes pointing up.','Shift through the middle to the other side.']},
+  stepup:{m:'Quads, glutes', s:['Face a sturdy box, chair or step and place one foot fully on it.','Drive through that foot to stand up on top.','Step back down with control. Finish all reps, then switch legs.']},
+  bridge:{m:'Glutes, hamstrings', s:['Lie on your back with knees bent and feet flat, hip-width apart.','Drive through your heels and lift your hips until your body is straight from shoulders to knees.','Squeeze your glutes at the top, then lower slowly.']},
+  slbridge:{m:'Glutes, hamstrings', s:['Lie on your back with one knee bent and that foot flat. Lift the other leg straight up.','Drive through your planted heel to lift your hips.','Lower slowly. Finish all reps, then switch legs.']},
+  hipthrust:{m:'Glutes, hamstrings', s:['Sit with your upper back against a bench and a padded bar over your hips.','Drive through your heels to lift your hips until your body is straight from shoulders to knees.','Squeeze your glutes at the top, then lower with control.']},
+  rdl:{m:'Hamstrings, glutes, lower back', s:['Stand tall holding the weight in front of your thighs, knees slightly bent.','Push your hips back and lower the weight along your legs with a flat back until you feel a stretch in your hamstrings.','Drive your hips forward to stand back up.']},
+  slrdl:{m:'Hamstrings, glutes, balance', s:['Stand on one leg with a slight bend in the knee.','Hinge forward at the hips while your other leg lifts straight behind you, until your body is nearly parallel to the floor.','Return to standing. Finish one side, then switch.']},
+  deadlift:{m:'Hamstrings, glutes, back, grip', s:['Stand with the bar over the middle of your feet. Hinge down and grip it just outside your legs.','Flatten your back, lift your chest and brace. Push the floor away to stand up, keeping the bar close to your body.','Lower it by pushing your hips back, then bending your knees once the bar passes them.']},
+  trapdl:{m:'Quads, glutes, hamstrings, grip', s:['Stand in the middle of the trap bar and grip the handles.','Chest up, back flat, then push the floor away to stand tall.','Lower the bar by pushing your hips back and bending your knees.']},
+  kbswing:{m:'Glutes, hamstrings, core', s:['Stand with feet a bit wider than your shoulders, kettlebell on the floor in front of you.','Hike it back between your legs by hinging at the hips, back flat.','Snap your hips forward to swing it to chest height—your arms just guide it. Let it fall back and repeat.']},
+  pistol:{m:'Quads, glutes, balance', s:['Stand on one leg with the other leg held out in front of you.','Lower slowly on one leg, heel down (to a chair if doing negatives).','Stand back up (use both legs to rise on negatives). Finish one side, then switch.']},
+  skater:{m:'Quads, glutes, balance', s:['Stand on one leg, other knee bent with that foot behind you.','Lower until your back knee lightly touches the floor (use a pad), leaning slightly forward.','Drive back up through your standing leg.']},
+  shrimp:{m:'Quads, glutes, balance', s:['Stand on one leg and hold your other foot behind you.','Lower until your back knee touches the floor (use a pad).','Drive back up through your standing leg.']},
+  sissy:{m:'Quads', s:['Hold something sturdy for balance and rise onto the balls of your feet.','Push your knees forward and lean back, keeping a straight line from knees to head.','Lower as far as you can control, then return to standing.']},
+  nordic:{m:'Hamstrings', s:['Kneel on a pad with your heels anchored under something sturdy, like a couch.','Keeping a straight line from knees to head, lower your body forward as slowly as you can.','Catch yourself with your hands at the bottom and push back to the start.']},
+  legpress:{m:'Quads, glutes', s:['Sit with your back flat on the pad and feet shoulder-width on the platform.','Release the safeties and lower the platform until your knees reach about 90°.','Press it back up without locking your knees.']},
+  legext:{m:'Quads', s:['Sit with the pad on your lower shins and knees lined up with the machine\'s pivot.','Straighten your legs to lift the pad.','Pause at the top, then lower slowly.']},
+  legcurl:{m:'Hamstrings', s:['Lie (or sit) with the pad just above your heels.','Curl your heels toward your glutes as far as you can.','Lower slowly back to straight legs.']},
+  crunch:{m:'Abs', s:['Lie on your back with knees bent, feet flat and hands lightly at your temples.','Curl your head and shoulders off the floor by tightening your abs.','Lower slowly. Don\'t pull on your neck.']},
+  declsit:{m:'Abs, hip flexors', s:['Hook your feet under the pads of a decline bench.','Lower your back toward the bench with control.','Curl back up to sitting using your abs.']},
+  plank:{m:'Core, shoulders', s:['Rest on your forearms with elbows under your shoulders and legs straight behind you.','Lift your hips so your body is a straight line from head to heels.','Hold, squeezing your glutes and abs. Don\'t let your hips sag.']},
+  llplank:{m:'Core', s:['Get into a forearm plank, then walk your elbows a few inches past your shoulders.','Keep your body straight from head to heels.','Hold. The farther forward your elbows, the harder it is.']},
+  updown:{m:'Core, shoulders, triceps', s:['Start in a forearm plank.','Place one hand down, then the other, to push up into a high plank.','Lower back to your forearms one arm at a time, keeping your hips steady.']},
+  splank:{m:'Obliques, core', s:['Lie on your side propped on your forearm, elbow under your shoulder.','Lift your hips so your body is straight from head to feet.','Hold, then switch sides.']},
+  hipdip:{m:'Obliques', s:['Get into a side plank on your forearm.','Lower your hip toward the floor, then lift it back up past straight.','Finish all reps, then switch sides.']},
+  deadbug:{m:'Deep core', s:['Lie on your back with arms pointing at the ceiling and knees bent at 90° over your hips.','Slowly lower one arm overhead and the opposite leg toward the floor, keeping your lower back pressed down.','Return and switch sides.']},
+  birddog:{m:'Core, lower back, glutes', s:['Start on hands and knees, hands under shoulders and knees under hips.','Reach one arm forward and the opposite leg back until both are straight.','Hold briefly, return and switch sides. Keep your hips level.']},
+  superman:{m:'Lower back, glutes', s:['Lie face down with your arms stretched overhead.','Lift your arms, chest and legs off the floor at the same time.','Hold, then lower slowly.']},
+  bike:{m:'Abs, obliques', s:['Lie on your back, hands at your temples, shoulders lifted.','Bring one knee in while twisting the opposite elbow toward it, extending the other leg.','Switch sides in a slow, controlled pedaling motion.']},
+  legr:{m:'Lower abs', s:['Lie on your back with legs straight and hands by your hips.','Lift your legs until they point at the ceiling.','Lower slowly, stopping before your lower back arches off the floor.']},
+  flutter:{m:'Lower abs', s:['Lie on your back, lower back pressed down, legs straight and a few inches off the floor.','Kick your legs up and down in small, quick, alternating movements.','Keep your lower back on the floor the whole time.']},
+  twist:{m:'Obliques', s:['Sit with knees bent and lean back slightly.','Hold your hands together and rotate your torso to one side.','Rotate to the other side, moving from your torso, not just your arms.']},
+  revcr:{m:'Lower abs', s:['Lie on your back with knees bent at 90° over your hips.','Curl your hips off the floor, bringing your knees toward your chest.','Lower your hips slowly.']},
+  vup:{m:'Abs', s:['Lie flat with arms overhead and legs straight.','Lift your arms and legs at the same time and reach your hands toward your feet, making a V.','Lower back down with control.']},
+  hollow:{m:'Core', s:['Lie on your back and press your lower back into the floor.','Lift your shoulders and legs off the floor with arms reaching overhead, like a shallow banana.','Hold without letting your lower back lift.']},
+  hrock:{m:'Core', s:['Get into a hollow hold: lower back down, shoulders and legs lifted.','Keep that exact shape and rock back toward your shoulders.','Rock forward toward your hips, staying rigid.']},
+  wiper:{m:'Obliques, abs', s:['Lie on your back, arms out to the sides, legs pointing up.','Lower your legs to one side as far as you can control, shoulders staying down.','Bring them back through center and lower to the other side.']},
+  lsit:{m:'Core, hip flexors, triceps', s:['Sit between two sturdy supports (or on the floor), hands beside your hips.','Press down to lift your hips off the ground with straight arms.','Hold with knees tucked (tuck L-sit) or legs straight out (L-sit).']},
+  dflag:{m:'Core', s:['Lie on a bench and grip it behind your head.','Lift your body up so only your upper back touches the bench, body straight.','Lower your straight body as slowly as you can, then reset.']},
+  pallof:{m:'Core (anti-rotation)', s:['Stand side-on to a cable at chest height, holding the handle at your chest.','Press the handle straight out in front of you and resist the pull to twist.','Bring it back to your chest. Finish one side, then switch.']},
+  ccrunch:{m:'Abs', s:['Kneel facing a high cable, holding the rope beside your head.','Crunch down by curling your ribs toward your hips.','Return slowly, keeping your hips still.']},
+  hang:{m:'Abs, hip flexors, grip', s:['Hang from a bar with straight arms.','Raise your knees toward your chest—or straight legs to hip height, or toes to the bar—without swinging.','Lower slowly to a still hang.']},
+  chop:{m:'Obliques, core', s:['Set a cable high and stand side-on with feet wide, both hands on the handle.','Pull the handle down and across your body to your opposite hip, rotating through your torso.','Return slowly. Finish one side, then switch.']},
+  landmine:{m:'Obliques, shoulders', s:['Hold the end of a landmine bar at chest height with arms extended.','Rotate the bar down toward one hip by turning your torso.','Bring it back up and over to the other side in an arc.']},
+  abwheel:{m:'Abs, shoulders', s:['Kneel holding the ab wheel under your shoulders.','Roll it forward with a flat back as far as you can control.','Pull it back in using your abs.']},
+  jj:{m:'Full body, cardio', s:['Stand with feet together and arms by your sides.','Jump your feet out wide while raising your arms overhead.','Jump back to the start. Keep a steady rhythm.']},
+  butt:{m:'Hamstrings, cardio', s:['Jog in place.','Kick each heel up toward your glutes.','Stay light on the balls of your feet with quick steps.']},
+  hk:{m:'Hip flexors, legs, cardio', s:['Run in place.','Drive each knee up to hip height.','Pump your arms and stay on the balls of your feet.']},
+  sprint:{m:'Legs, cardio', s:['Lean slightly forward and run in place as fast as you can.','Drive your knees and pump your arms hard.','Keep the effort all-out for the whole interval.']},
+  shuffle:{m:'Legs, agility', s:['Get into a low athletic stance with knees bent.','Shuffle quickly to one side without crossing your feet.','Change direction after a few steps.']},
+  mc:{m:'Core, shoulders, cardio', s:['Start in a high plank.','Drive one knee toward your chest, then switch legs quickly.','Keep your hips level and your shoulders over your hands.']},
+  skate:{m:'Legs, glutes, agility', s:['Stand on one leg with a slight bend.','Leap sideways onto the other foot, swinging the trailing leg behind you.','Land softly and leap back. Keep a steady rhythm.']},
+  pjack:{m:'Core, shoulders, cardio', s:['Start in a high plank with your feet together.','Jump your feet out wide, then back together.','Keep your hips level and your core tight.']},
+  sthrust:{m:'Full body', s:['Stand, then squat down and place your hands on the floor.','Jump your feet back into a plank.','Jump your feet back to your hands and stand up.']},
+  burpee:{m:'Full body', s:['From standing, squat down and place your hands on the floor.','Jump your feet back, lower your chest to the floor, then push back up.','Jump your feet in and jump up with your arms overhead.']},
+  btj:{m:'Full body, power', s:['Do a burpee: hands down, feet back, chest to the floor, push up.','Jump your feet back in under you.','Jump up and pull your knees to your chest, then land softly.']},
+  bbj:{m:'Full body, power', s:['Do a burpee: hands down, feet back, chest to the floor, push up.','Jump your feet back in under you.','Swing your arms and jump forward as far as you can. Land softly, turn around and repeat.']},
+  star:{m:'Full body, power', s:['Start in a quarter squat with arms down.','Explode up, spreading your arms and legs into a star.','Bring them back in and land softly.']},
+  bear:{m:'Full body, core', s:['Start on hands and knees, then lift your knees an inch off the floor.','Crawl forward by moving opposite hand and foot together.','Keep your back flat and knees low. Crawl back.']},
+  tuck:{m:'Legs, core, power', s:['Stand with feet hip-width apart.','Jump explosively and pull your knees up toward your chest.','Land softly with bent knees and repeat.']},
+  sprawl:{m:'Full body', s:['Stand in an athletic stance.','Drop your hands to the floor and shoot your legs back so your hips hit the floor.','Quickly pull your feet back under you and stand up.']},
+  jsq180:{m:'Quads, glutes, power', s:['Squat down to about parallel.','Jump up and turn halfway around in the air.','Land softly facing the other way and go straight into the next squat.']},
+  thruster:{m:'Full body', s:['Hold dumbbells at your shoulders.','Squat down to about parallel.','Drive up and press the weights overhead in one motion. Lower them to your shoulders as you squat again.']},
+  pushpress:{m:'Shoulders, triceps, legs', s:['Hold the bar at your shoulders, elbows slightly forward.','Dip a few inches by bending your knees.','Drive up with your legs and press the bar overhead in one motion.']},
+  incwalk:{m:'Legs, glutes, cardio', s:['Set a steep incline and a brisk walking speed.','Walk tall without holding the rails.','Swing your arms naturally and keep a steady pace.']},
+  tsprint:{m:'Legs, cardio', s:['Straddle the belt on the side rails and set a fast speed.','Step on carefully and run at that pace for the interval.','Step back to the side rails (or slow down) to finish.']},
+  row:{m:'Legs, back, cardio', s:['Strap in, grip the handle and slide forward with knees bent.','Push with your legs first, then lean back slightly, then pull the handle to your lower ribs.','Return in reverse order: arms, body, then legs.']},
+  stair:{m:'Legs, glutes, cardio', s:['Stand tall, holding the rails lightly for balance only.','Step steadily, pushing through your whole foot.','Keep a pace you can sustain.']},
+  ropes:{m:'Shoulders, arms, cardio', s:['Hold a rope end in each hand with knees bent in a half squat.','Whip your arms up and down alternately to make waves.','Keep your core tight and the waves going the whole interval.']},
+  boxjump:{m:'Legs, power', s:['Stand facing a sturdy box about a foot away.','Swing your arms and jump onto the box, landing softly with bent knees.','Stand tall on top, then step down—don\'t jump down.']},
+  skierg:{m:'Back, arms, core, cardio', s:['Stand facing the machine with the handles overhead.','Pull the handles down while hinging at your hips and bending your knees slightly.','Return to standing tall with arms overhead.']},
+  bikesp:{m:'Full body, cardio', s:['Sit with feet on the pedals and hands on the handles.','Push and pull the handles while pedaling as hard as you can.','Go all-out for the interval.']},
+  sled:{m:'Legs, full body', s:['Hold the sled posts with arms extended and your body leaning forward.','Drive with your legs in short, powerful steps.','Keep your back flat and push for the whole interval.']}
+};
+const HOWMAP = {
+  push:'push', wpush:'push', dpush:'push', archer:'push', clap:'push', spider:'push', typew:'push', ppush:'push',
+  kpush:'kpush', ipush:'ipush', decl:'decl', pike:'pike', epike:'pike', hindu:'hindu', taps:'taps', snow:'snow', renegade:'renegade',
+  dips:'chairdip', pdips:'bardip', wdips:'bardip', hshold:'hstand', wallwalk:'wallwalk',
+  dbcurl:'curl', bbcurl:'curl', dblat:'latraise', dbrow:'row1', dbpress:'press', ohp:'press', mshoulder:'mpress',
+  dbbench:'bench', inclinedb:'bench', bench:'bench', cgbench:'bench', dbfloor:'floorpress', mchest:'mchest',
+  latpd:'latpd', crow:'crow', facepull:'facepull', pushdown:'pushdown', cfly:'cfly',
+  pullup:'pullup', chinup:'pullup', wpullup:'pullup', assistpu:'assistpu', bbrow:'bbrow', pushpress:'pushpress',
+  sq:'squat', sumo:'squat', goblet:'goblet', squat:'bsquat', pausesq:'bsquat', fsquat:'fsquat', smithsq:'smithsq', hack:'hack',
+  jsq:'jsquat', jsq180:'jsq180', wallsit:'wallsit', calf:'calf', mcalf:'calf',
+  rlunge:'lunge', dbwlunge:'wlunge', bblunge:'wlunge', curtsy:'curtsy', jlunge:'jlunge', bss:'bss', latlunge:'latlunge', cossack:'cossack',
+  stepup:'stepup', dbstep:'stepup', bridge:'bridge', slbridge:'slbridge', hipthrust:'hipthrust',
+  dbrdl:'rdl', bbrdl:'rdl', slrdl:'slrdl', deadlift:'deadlift', trapdl:'trapdl', kbswing:'kbswing',
+  pistol:'pistol', pistolf:'pistol', skater:'skater', shrimp:'shrimp', sissy:'sissy', nordic:'nordic',
+  legpress:'legpress', legext:'legext', legcurl:'legcurl',
+  crunch:'crunch', declsit:'declsit', plank:'plank', llplank:'llplank', updown:'updown', splank:'splank', hipdip:'hipdip',
+  deadbug:'deadbug', birddog:'birddog', superman:'superman', bike:'bike', legr:'legr', flutter:'flutter', twist:'twist', revcr:'revcr',
+  vup:'vup', hollow:'hollow', hrock:'hrock', wiper:'wiper', tuckl:'lsit', lsit:'lsit', dflag:'dflag',
+  pallof:'pallof', ccrunch:'ccrunch', hknee:'hang', hleg:'hang', t2b:'hang', chop:'chop', landmine:'landmine', abwheel:'abwheel',
+  jj:'jj', butt:'butt', hk:'hk', sprint:'sprint', shuffle:'shuffle', mc:'mc', skate:'skate', pjack:'pjack', sthrust:'sthrust',
+  burpee:'burpee', btj:'btj', bbj:'bbj', star:'star', bear:'bear', tuck:'tuck', sprawl:'sprawl', thruster:'thruster',
+  incwalk:'incwalk', tsprint:'tsprint', row:'row', rowsp:'row', stair:'stair', ropes:'ropes', boxjump:'boxjump', skierg:'skierg', bikesp:'bikesp', sled:'sled'
+};
+const HOW_MUSCLE = {dpush:'Triceps, chest, shoulders', wpush:'Chest, shoulders', archer:'Chest, triceps, shoulders (one side at a time)', ppush:'Shoulders, chest, core', cgbench:'Triceps, chest', inclinedb:'Upper chest, shoulders, triceps', sumo:'Glutes, inner thighs, quads', chinup:'Lats, biceps, upper back'};
+
 /* ================= MODAL ================= */
 const MQ = [];
 function modal(o){ MQ.push(o); if (MQ.length === 1) drawModal(); }
@@ -795,6 +1622,7 @@ function drawModal(){
   m.hidden = false;
   m.innerHTML = `<div class="mbox ${o.cls||''}" role="dialog"><div class="h">${o.title}</div><div class="mbody">${o.body}</div><div class="mbtns">${btns.map((b,i) => `<button class="${b.primary?'primary':''} ${b.danger?'danger':''}" data-mi="${i}">${b.label}</button>`).join('')}</div></div>`;
   const inp = m.querySelector('input,textarea'); if (inp) setTimeout(() => inp.focus(), 50);
+  if (o.demo) startDemo(o.demo);
 }
 function confirmBox(title, body, okLabel, fn, danger){
   modal({title, body, btns:[{label:'Cancel'}, {label:okLabel, primary:!danger, danger:!!danger, fn}]});
@@ -941,7 +1769,7 @@ function renderGates(){
     <div class="panel">
       <div class="row between"><div class="h" style="margin:0"><span style="color:${RANK_COLORS[RANKS.indexOf(d.rank)]}">${d.rank}-Rank</span> ${FOCUS[d.focus].label} Gate</div><b style="color:var(--gold)">+${est} XP · +${GATE_GOLD[d.rank]}g</b></div>
       <p class="muted" style="margin:6px 0 4px">${d.items.length} exercises · ${g.sets} sets each · ${S.settings.rest}s rest</p>
-      ${d.items.map((it,i) => { const e = EXM[it.id]; return `<div class="exi"><div class="grow"><b>${e.name}</b><div class="muted">${g.sets} × ${amountText(e.unit,it.target)}</div></div>${EQ_TAG[e.eq]?`<span class="tag" style="color:var(--gold);border-color:#5a4a1f">${EQ_TAG[e.eq]}</span>`:''}<span class="tag">${e.group}</span><button class="sm" data-a="swap" data-i="${i}" aria-label="Swap exercise">⇄</button></div>`; }).join('')}
+      ${d.items.map((it,i) => { const e = EXM[it.id]; return `<div class="exi"><div class="grow"><b>${e.name}</b><div class="muted">${g.sets} × ${amountText(e.unit,it.target)}</div></div>${EQ_TAG[e.eq]?`<span class="tag" style="color:var(--gold);border-color:#5a4a1f">${EQ_TAG[e.eq]}</span>`:''}<span class="tag">${e.group}</span><button class="sm howbtn" data-a="howto" data-id="${e.id}" aria-label="How to do ${e.name}">?</button><button class="sm" data-a="swap" data-i="${i}" aria-label="Swap exercise">⇄</button></div>`; }).join('')}
       ${d.items.some(it => EXM[it.id].eq !== 'bw' && EXM[it.id].unit === 'reps') ? `<p class="muted" style="font-size:12px;margin:10px 0 0">Weighted moves: pick a load you can lift for the target reps with 1–2 reps left in the tank. When that gets easy, add weight.</p>` : ''}
       <div class="row mt" style="gap:8px"><button class="grow" data-a="gen" data-r="${d.rank}">Reroll</button><button class="grow primary" data-a="start">Enter Gate</button></div>
     </div>`;
@@ -958,14 +1786,14 @@ function renderWorkout(){
   if (T && T.kind === 'rest'){
     const nx = w.items[w.idx], ne = EXM[nx.id];
     main = `<div class="center"><div class="h">Rest</div><div class="timer" id="tval"></div><div class="bar"><i id="tbar"></i></div>
-      <p class="muted">Next: <b style="color:var(--text)">${ne.name}</b> — set ${nx.done+1} of ${nx.sets}, ${amountText(ne.unit,nx.target)}</p>
+      <p class="muted">Next: <b style="color:var(--text)">${ne.name}</b> — set ${nx.done+1} of ${nx.sets}, ${amountText(ne.unit,nx.target)}</p><button class="sm howbtn" data-a="howto" data-id="${ne.id}" style="margin-bottom:10px">▶ Preview next exercise</button>
       <div class="row" style="gap:8px"><button class="grow" data-a="rest15">+15 s</button><button class="grow primary" data-a="skiprest">Skip rest</button></div></div>`;
   } else if (e.unit === 'sec'){
-    main = `<div class="center"><div class="h">Set ${it.done+1} of ${it.sets}</div><div style="font-size:24px;font-weight:800">${e.name}</div><p class="muted">${e.cue}</p>
+    main = `<div class="center"><div class="h">Set ${it.done+1} of ${it.sets}</div><div style="font-size:24px;font-weight:800">${e.name}</div><p class="muted" style="margin-bottom:8px">${e.cue}</p><button class="sm howbtn" data-a="howto" data-id="${e.id}" style="margin-bottom:10px">▶ How to do it</button>
       ${T && T.kind === 'work' ? `<div class="timer" id="tval"></div><div class="bar"><i id="tbar"></i></div><button class="full mt" data-a="setdone">Done early</button>`
       : `<div class="timer">${it.target} s</div><button class="full primary" data-a="worktimer">Start timer</button>`}</div>`;
   } else {
-    main = `<div class="center"><div class="h">Set ${it.done+1} of ${it.sets}</div><div style="font-size:24px;font-weight:800">${e.name}</div><p class="muted">${e.cue}</p>
+    main = `<div class="center"><div class="h">Set ${it.done+1} of ${it.sets}</div><div style="font-size:24px;font-weight:800">${e.name}</div><p class="muted" style="margin-bottom:8px">${e.cue}</p><button class="sm howbtn" data-a="howto" data-id="${e.id}" style="margin-bottom:10px">▶ How to do it</button>
       <div class="timer">${it.target}<span style="font-size:22px"> reps</span></div>${e.eq!=='bw'?'<p class="muted" style="margin-top:0;font-size:12px">Use a weight that leaves 1–2 reps in the tank.</p>':''}<button class="full primary" data-a="setdone">Set complete</button></div>`;
   }
   return `
@@ -1102,13 +1930,25 @@ function renderSettings(){
     <input type="file" id="fileIn" accept="application/json,.json,text/plain" hidden>
     <button class="full danger mt" data-a="reset">Reset all progress</button>
   </div>
-  <p class="muted center" style="font-size:12px">Ascend v1.4 · works offline</p>`;
+  <p class="muted center" style="font-size:12px">Ascend v1.5.1 · works offline</p>`;
 }
 
 /* ================= ACTIONS ================= */
 let introFit = 0, introG = 'm', avCat = 'body', shopCat = 'items';
 const A = {
   tab: d => { tab = d.t; render(); window.scrollTo(0,0); },
+  howto: d => {
+    const e = EXM[d.id]; if (!e) return;
+    const h = HOW[HOWMAP[e.id]] || {m:'', s:[]};
+    const eqLabel = {bw:'No equipment', db:'Dumbbells', gym:'Gym equipment'}[e.eq];
+    modal({title:esc(e.name), demo:e.id, body:`
+      <div class="avstage" style="height:210px;align-items:center"><svg id="demo" viewBox="-20 0 240 214" width="100%" height="206" role="img" aria-label="Animated demo of ${esc(e.name)}"></svg></div>
+      <div class="row wrap" style="gap:6px;margin:10px 0 4px"><span class="tag">${e.group}</span><span class="tag">${eqLabel}</span><span class="tag">Difficulty ${'●'.repeat(e.diff)}${'○'.repeat(5-e.diff)}</span></div>
+      <p style="margin:8px 0 0"><b>Works:</b> <span class="muted" style="font-size:15px">${HOW_MUSCLE[e.id] || h.m}</span></p>
+      <ol class="steps">${h.s.map(x => `<li>${x}</li>`).join('')}</ol>
+      <p style="margin:6px 0 0"><b style="color:var(--gold)">Key tip:</b> ${e.cue}</p>`,
+      btns:[{label:'Got it', primary:true}]});
+  },
   pickg: d => { introG = d.g; document.querySelectorAll('#gchips .chip').forEach(c => c.classList.toggle('on', c.dataset.g === introG)); },
   avcat: d => { avCat = d.c; render(); },
   avset: d => { const av = S.p.avatar; av[d.k] = d.num ? +d.v : (d.v === '' ? null : d.v); save(); render(); },
