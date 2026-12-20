@@ -110,6 +110,11 @@ nav#tabs .dot{position:absolute;margin-left:18px;width:8px;height:8px;border-rad
 .finale{color:#ff5c7a !important;text-shadow:0 0 10px #ff5c7a}
 .trophy{flex:1;text-align:center;background:#071020;border:1px solid var(--line);border-radius:10px;padding:6px 4px}
 .trophy.none svg{filter:grayscale(1) brightness(.5);opacity:.6}
+.codex{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.cx{padding:4px 0 2px;display:flex;flex-direction:column;align-items:center;background:#071020;border-radius:10px;font-size:10px;color:var(--dim)}
+.cx.won{border-color:#5a4a1f;color:var(--gold)}
+.cx.seen svg{filter:grayscale(.85) brightness(.6)}
+.cx.locked svg{filter:brightness(0);opacity:.55}
 </style>
 </head>
 <body>
@@ -347,8 +352,24 @@ function blank(){
     counts:{workouts:0, quests:0, missed:0, potions:0}};
 }
 function load(){
-  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v) return mergeSave(s); } catch(e){}
-  return blank();
+  let s = null;
+  try { s = JSON.parse(localStorage.getItem(KEY)); } catch(e){ console.log('save unreadable', e); }
+  if (!s || !s.v) return blank();
+  try { return mergeSave(s); }
+  catch(e){ console.log('save upgrade failed, keeping raw data', e); return Object.assign(blank(), s); }  // never fall back to a blank game over real data
+}
+// Runs after every definition exists (bosses are defined later in the file than load()).
+function migrateBossQueue(st){
+  if (!st || !st.p || !st._needsBossMigration) return;
+  delete st._needsBossMigration;
+  const p = st.p;
+  if (!Array.isArray(p.bossQueue)){
+    const kg = p.keysGranted || 0, keys = typeof p.bossKeys === 'number' ? p.bossKeys : 0, cand = [];
+    for (let l = 5; l <= kg; l += 5) if (!p.bossWins[bossAt(l).id]) cand.push(l);
+    p.bossQueue = cand.slice(0, keys); p.keysGranted = kg;
+  }
+  const granted = grantKeys(p);
+  if (granted) st._keyNotice = (st._keyNotice || 0) + granted;
 }
 function mergeSave(s){ const b = blank(); const out = Object.assign(b, s); out.settings = Object.assign(blank().settings, s.settings || {});
   if (s.settings && s.settings.equip === undefined && s.settings.db) out.settings.equip = 'db';
@@ -357,9 +378,8 @@ function mergeSave(s){ const b = blank(); const out = Object.assign(b, s); out.s
   if (out.p){ if (typeof out.p.gold !== 'number') out.p.gold = 0; if (typeof out.p.goldEarned !== 'number') out.p.goldEarned = 0; out.p.items = Object.assign({red:0}, out.p.items || {});
     out.p.avatar = Object.assign(defaultAvatar((out.p.avatar && out.p.avatar.g) || 'm'), out.p.avatar || {});
     out.p.owned = out.p.owned || {};
-    if (typeof out.p.bossKeys !== 'number'){ out.p.bossKeys = 0; out.p.keysGranted = 0; }
-    let granted = 0; while (out.p.keysGranted + 5 <= out.p.level){ out.p.keysGranted += 5; out.p.bossKeys++; granted++; }
-    if (granted) out._keyNotice = (out._keyNotice || 0) + granted;
+    out.p.bossWins = out.p.bossWins || {};
+    out._needsBossMigration = true;
     out.p.trained = out.p.trained || {STR:Math.max(0,out.p.stats.STR-10), AGI:Math.max(0,out.p.stats.AGI-10), VIT:Math.max(0,out.p.stats.VIT-10)};
     out.p.bossWins = out.p.bossWins || {}; }
   return out; }
@@ -379,8 +399,8 @@ function addXP(n){
     const lvGold = addGold(gained * LEVEL_GOLD);
     let body = `<div class="center"><div class="lv">Lv. ${p.level}</div><p>You have leveled up${gained>1?` ${gained} times`:''}!</p><p style="color:var(--gold);font-weight:700">+${lvGold} gold</p><p class="muted">+${gained*3} stat points to assign on the Status screen.</p></div>`;
     log('level', `Reached level ${p.level}`, 0, lvGold);
-    let newKeys = 0; while (p.keysGranted + 5 <= p.level){ p.keysGranted += 5; p.bossKeys++; newKeys++; }
-    if (newKeys){ body += `<p class="center" style="color:#ff9f43;font-weight:700">🗝 +${newKeys} Boss Key${newKeys>1?'s':''}! A boss awaits in the Gates tab.</p>`; log('key', `Earned ${newKeys} Boss Key${newKeys>1?'s':''}`, 0); }
+    const newKeys = grantKeys(p);
+    if (newKeys){ const nb = bossAt(p.keysGranted); body += `<div class="center" style="margin-top:8px">${bossSVG(nb.id,64)}<p style="color:#ff9f43;font-weight:700;margin:4px 0">🗝 +${newKeys} Boss Key${newKeys>1?'s':''}</p><p class="muted" style="margin:0">${p.keysGranted > 100 ? 'A past boss returns for a rematch.' : `The <b style="color:${nb.color}">${nb.name}</b> awaits in the Gates tab.`}</p></div>`; log('key', `Earned ${newKeys} Boss Key${newKeys>1?'s':''}`, 0); }
     if (nr > oldRank){
       const rkGold = addGold((nr - oldRank) * RANK_GOLD);
       body += `<p class="center">Rank up: <b style="color:${RANK_COLORS[nr]}">${RANKS[nr]}-Rank</b><br>New title: <b>${TITLES[nr]}</b><br><b style="color:var(--gold)">+${rkGold} rank bonus gold</b><br><span class="muted">${RANKS[Math.min(5,nr+1)]}-Rank Gates are now open.</span></p>`;
@@ -479,7 +499,7 @@ function gateXP(w, completion){
 }
 function startGate(warm){
   const d = S.draft; if (!d) return;
-  if (d.boss && !(S.p.bossKeys > 0)) return;
+  if (d.boss && !S.p.bossQueue.includes(d.boss.lv)) return;
   S.workout = {rank:d.rank, focus:d.focus, items:d.items, idx:0, started:Date.now(), boss:d.boss || null,
     rest: d.boss ? bossRest() : S.settings.rest, warm: warm ? {i:0} : null};
   S.draft = null; T = null;
@@ -525,113 +545,278 @@ function finishGate(){
 }
 
 /* ================= BOSSES ================= */
-function finishBoss(w, done, total){
-  const p = S.p, B = BOSSES[w.boss.stat], name = bossLabel(w.boss);
-  const mins = Math.max(1, Math.round((Date.now() - w.started)/60000));
-  if (done < total){
-    if (done > 0) log('boss', `Retreated from the ${name} (${Math.round(100*done/total)}%)`, 0);
-    modal({title:'Retreat', body:`<div class="center">${bossSVG(B.id,100)}<p>The <b style="color:${B.color}">${name}</b> still stands.</p><p class="muted">You kept your Boss Key. Rest up and challenge it again when you're ready.</p></div>`});
-    save(); tab = 'gates'; render(); return;
+/* ================= BOSS ART (20 bosses, escalating menace) ================= */
+const BOSS_LIST = [
+  {lv:5,   id:'slime',     name:'Gloom Slime',          color:'#a78bfa', title:'Slime Buster',      blurb:'A wobbling blob of shadow goo. Everyone starts somewhere.'},
+  {lv:10,  id:'wolf',      name:'Storm Wolf',           color:'#7dd3fc', title:'Wolfslayer',        blurb:'Fast as lightning and it never tires.', drop:'wolfpelt'},
+  {lv:15,  id:'serpent',   name:'Stone Serpent',        color:'#3ee08f', title:'Serpent Bane',      blurb:'Its coils crush anything weak at the center.', drop:'serpent'},
+  {lv:20,  id:'golem',     name:'Iron Golem',           color:'#ff9f43', title:'Golem Breaker',     blurb:'A walking fortress of stone and iron.', drop:'hammer'},
+  {lv:25,  id:'boneknight',name:'Bone Knight',          color:'#e7e5d8', title:'Knightfall',        blurb:'A dead knight who refuses to stop training.', drop:'horns'},
+  {lv:30,  id:'widow',     name:'Venom Widow',          color:'#84cc16', title:'Webcutter',         blurb:'Eight legs, eight eyes, zero mercy.'},
+  {lv:35,  id:'troll',     name:'Frost Troll',          color:'#67e8f9', title:'Troll Hunter',      blurb:'Its fists freeze whatever they hit.'},
+  {lv:40,  id:'minotaur',  name:'Ember Minotaur',       color:'#fb923c', title:'Labyrinth Breaker', blurb:'Charges through walls. Breathes smoke.'},
+  {lv:45,  id:'reaper',    name:'Shade Reaper',         color:'#c084fc', title:'Deathless',         blurb:'It comes for those who give up halfway.'},
+  {lv:50,  id:'wyvern',    name:'Blood Wyvern',         color:'#ef4444', title:'Wyvern Rider',      blurb:'A crimson terror of the skies.', drop:'wings'},
+  {lv:55,  id:'titan',     name:'Thunder Titan',        color:'#fde047', title:'Stormbreaker',      blurb:'Each step shakes the ground. Each roar splits the sky.'},
+  {lv:60,  id:'hydra',     name:'Plague Hydra',         color:'#a3e635', title:'Hydra Slayer',      blurb:'Cut one head off and two grow back.'},
+  {lv:65,  id:'gargoyle',  name:'Obsidian Gargoyle',    color:'#f97316', title:'Stonecrusher',      blurb:'Molten fury inside a shell of black glass.'},
+  {lv:70,  id:'lich',      name:'Lich King',            color:'#4ade80', title:'Kingslayer',        blurb:'An undead ruler fueled by green fire.'},
+  {lv:75,  id:'behemoth',  name:'Inferno Behemoth',     color:'#ff4500', title:'Flamebreaker',      blurb:'A mountain of muscle and magma.', drop:'hellfire'},
+  {lv:80,  id:'kraken',    name:'Void Kraken',          color:'#e879f9', title:'Abyss Diver',       blurb:'It sees you with every eye at once.'},
+  {lv:85,  id:'chimera',   name:'Chaos Chimera',        color:'#f43f5e', title:'Chimera Bane',      blurb:'Lion, goat and nightmare stitched into one.'},
+  {lv:90,  id:'dragon',    name:'Ancient Dragon',       color:'#fbbf24', title:'Dragonslayer',      blurb:'Older than mountains. Hungrier than fire.'},
+  {lv:95,  id:'demonlord', name:'Demon Lord',           color:'#dc2626', title:'Demonbane',         blurb:'The last gatekeeper before the end.'},
+  {lv:100, id:'sovereign', name:'The Abyssal Sovereign',color:'#b026ff', title:'Ascended',          blurb:'The final boss. Everything you have trained for leads here.', drop:'sovend', final:true}
+];
+const BOSS_IDX = {}; BOSS_LIST.forEach((b,i) => BOSS_IDX[b.id] = i);
+
+function bossSVG(id, size){
+  const u = 'bs' + (++AVU), K = '#0b0f1a';
+  const G = `filter="url(#${u}g)"`;
+  const defs = `<filter id="${u}g" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="2.4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`;
+  const aura = (c, o, pulse) => `<radialGradient id="${u}a" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="${c}" stop-opacity="${o}"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient><circle cx="60" cy="60" r="60" fill="url(#${u}a)">${pulse?'<animate attributeName="opacity" values=".6;1;.6" dur="2.2s" repeatCount="indefinite"/>':''}</circle>`;
+  const mir = s => s + `<g transform="translate(120,0) scale(-1,1)">${s}</g>`;
+  const angry = (x,y,r,c) => mir(`<path d="M${x-r},${y-r*0.55} L${x+r},${y+r*0.15} L${x-r*0.5},${y+r*0.7} Z" fill="${c}" ${G}/>`).replace(/translate\(120,0\) scale\(-1,1\)/, 'translate(120,0) scale(-1,1)');
+  const wings = (c, bone) => mir(`<path d="M44,46 Q20,10 2,18 Q10,30 6,40 Q16,40 14,52 Q24,50 24,62 Q32,56 40,66 Z" fill="${c}" stroke="${bone}" stroke-width="2" stroke-linejoin="round"/><path d="M44,46 L6,40 M44,48 L14,52 M44,52 L24,62" stroke="${bone}" stroke-width="1.5"/>`);
+  let art = '';
+  switch (id){
+    case 'slime': art = `
+      <ellipse cx="60" cy="106" rx="44" ry="7" fill="#000" opacity=".35"/>
+      <path d="M16,104 Q12,66 34,50 Q48,26 60,24 Q72,26 86,50 Q108,66 104,104 Z" fill="#6d28d9" stroke="#2e1065" stroke-width="3"/>
+      <path d="M30,104 Q28,114 34,114 Q38,114 36,104 M74,104 Q74,116 80,116 Q86,116 84,104" fill="#6d28d9"/>
+      <ellipse cx="46" cy="44" rx="8" ry="5" fill="#fff" opacity=".3" transform="rotate(-30 46 44)"/>
+      <circle cx="46" cy="70" r="9" fill="#fff"/><circle cx="74" cy="70" r="9" fill="#fff"/><circle cx="48" cy="72" r="4.5" fill="${K}"/><circle cx="72" cy="72" r="4.5" fill="${K}"/>
+      <path d="M50,88 Q60,96 70,88" stroke="#2e1065" stroke-width="3" fill="none" stroke-linecap="round"/>`; break;
+    case 'wolf': art = `
+      <path d="M22,48 L30,6 L54,32 Z" fill="#475569" stroke="#1e293b" stroke-width="3" stroke-linejoin="round"/><path d="M98,48 L90,6 L66,32 Z" fill="#475569" stroke="#1e293b" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M16,54 Q60,8 104,54 L92,88 Q60,118 28,88 Z" fill="#64748b" stroke="#1e293b" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M16,54 L6,70 L24,72 M104,54 L114,70 L96,72" fill="#64748b" stroke="#1e293b" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M42,70 Q60,56 78,70 L72,98 Q60,108 48,98 Z" fill="#a3b1c2" stroke="#1e293b" stroke-width="2"/><ellipse cx="60" cy="96" rx="8" ry="5.5" fill="${K}"/>
+      <path d="M52,104 L54,112 L56,104 M64,104 L66,112 L68,104" fill="#f8fafc"/>
+      <path d="M34,58 L52,62 L38,70 Z M86,58 L68,62 L82,70 Z" fill="#7dd3fc" ${G}/>
+      <path d="M60,22 L54,36 L62,36 L56,50" stroke="#7dd3fc" stroke-width="3" fill="none" stroke-linejoin="round" ${G}/>`; break;
+    case 'serpent': art = `
+      <ellipse cx="60" cy="104" rx="46" ry="13" fill="#14532d" stroke="#052e16" stroke-width="3"/><ellipse cx="60" cy="92" rx="38" ry="12" fill="#166534" stroke="#052e16" stroke-width="3"/>
+      <path d="M60,90 Q38,70 52,50 L68,50 Q80,70 70,90 Z" fill="#15803d" stroke="#052e16" stroke-width="3"/>
+      <path d="M30,32 Q60,-4 90,32 Q92,58 60,64 Q28,58 30,32 Z" fill="#15803d" stroke="#052e16" stroke-width="3"/>
+      <path d="M50,40 Q60,30 70,40 L66,60 Q60,64 54,60 Z" fill="#86efac" opacity=".55"/>
+      <ellipse cx="48" cy="36" rx="6" ry="4.5" fill="#ffd166" ${G}/><ellipse cx="72" cy="36" rx="6" ry="4.5" fill="#ffd166" ${G}/>
+      <rect x="47" y="32" width="2" height="8" rx="1" fill="#1a1a1a"/><rect x="71" y="32" width="2" height="8" rx="1" fill="#1a1a1a"/>
+      <path d="M60,62 L60,72 M60,72 L55,78 M60,72 L65,78" stroke="#ef4444" stroke-width="2.2" fill="none" stroke-linecap="round"/>`; break;
+    case 'golem': art = `
+      <rect x="36" y="96" width="18" height="18" rx="4" fill="#4b525e" stroke="#20242c" stroke-width="3"/><rect x="66" y="96" width="18" height="18" rx="4" fill="#4b525e" stroke="#20242c" stroke-width="3"/>
+      <rect x="8" y="44" width="22" height="42" rx="8" fill="#525a66" stroke="#20242c" stroke-width="3"/><rect x="90" y="44" width="22" height="42" rx="8" fill="#525a66" stroke="#20242c" stroke-width="3"/>
+      <rect x="4" y="82" width="30" height="24" rx="7" fill="#626a77" stroke="#20242c" stroke-width="3"/><rect x="86" y="82" width="30" height="24" rx="7" fill="#626a77" stroke="#20242c" stroke-width="3"/>
+      <rect x="26" y="38" width="68" height="62" rx="12" fill="#5b6370" stroke="#20242c" stroke-width="3"/><rect x="26" y="50" width="68" height="7" fill="#3b4250"/>
+      <path d="M48,64 L60,76 L72,64 L60,92 Z" fill="#ff9f43" ${G}/><path d="M34,72 L42,80 L38,90 M84,66 L78,78" stroke="#2a2f38" stroke-width="2" fill="none"/>
+      <rect x="38" y="10" width="44" height="34" rx="8" fill="#6b7280" stroke="#20242c" stroke-width="3"/>
+      <rect x="45" y="23" width="11" height="6" rx="2" fill="#ff9f43" ${G}/><rect x="64" y="23" width="11" height="6" rx="2" fill="#ff9f43" ${G}/><path d="M48,36 L72,36" stroke="#20242c" stroke-width="3"/>`; break;
+    case 'boneknight': art = aura('#e7e5d8', .18) + `
+      ${mir('<path d="M16,84 Q14,64 34,62 L40,82 Z" fill="#6b7280" stroke="#1f2937" stroke-width="2.5"/><path d="M18,66 L8,56 L22,62" fill="#d6d3c4" stroke="#1f2937" stroke-width="1.5"/>')}
+      <path d="M30,112 L36,78 Q60,70 84,78 L90,112 Z" fill="#4b5563" stroke="#1f2937" stroke-width="3"/>
+      <path d="M60,8 Q64,0 74,4 Q66,8 66,16" fill="#991b1b"/>
+      <path d="M34,56 Q32,14 60,12 Q88,14 86,56 Q84,80 60,84 Q36,80 34,56 Z" fill="#d6d3c4" stroke="#1f2937" stroke-width="3"/>
+      <path d="M40,44 L80,44 L80,52 L64,52 L64,74 L56,74 L56,52 L40,52 Z" fill="${K}"/>
+      <circle cx="50" cy="48" r="3" fill="#ef4444" ${G}/><circle cx="70" cy="48" r="3" fill="#ef4444" ${G}/>
+      <path d="M42,26 L48,34 M78,26 L72,34 M44,66 L50,72" stroke="#8b8676" stroke-width="2"/>`; break;
+    case 'widow': art = aura('#84cc16', .16) + `
+      ${mir('<path d="M44,62 Q20,36 6,46 M44,68 Q16,58 4,72 M46,74 Q18,82 8,100 M48,80 Q28,98 26,116" stroke="#1c1917" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M44,62 Q20,36 6,46 M44,68 Q16,58 4,72 M46,74 Q18,82 8,100 M48,80 Q28,98 26,116" stroke="#44403c" stroke-width="2" fill="none"/>')}
+      <ellipse cx="60" cy="34" rx="30" ry="26" fill="#1c1917" stroke="#0c0a09" stroke-width="3"/><path d="M52,24 L60,40 L68,24 Z M54,46 L60,38 L66,46 Z" fill="#dc2626"/>
+      <ellipse cx="60" cy="72" rx="22" ry="20" fill="#292524" stroke="#0c0a09" stroke-width="3"/>
+      <circle cx="51" cy="66" r="4" fill="#ef4444" ${G}/><circle cx="69" cy="66" r="4" fill="#ef4444" ${G}/><circle cx="56" cy="59" r="3" fill="#ef4444" ${G}/><circle cx="64" cy="59" r="3" fill="#ef4444" ${G}/>
+      <circle cx="47" cy="74" r="2.4" fill="#ef4444" ${G}/><circle cx="73" cy="74" r="2.4" fill="#ef4444" ${G}/>
+      <path d="M52,86 Q50,96 54,100 M68,86 Q70,96 66,100" stroke="#a3e635" stroke-width="3.5" fill="none" stroke-linecap="round"/><circle cx="54" cy="104" r="2" fill="#a3e635" ${G}/>`; break;
+    case 'troll': art = aura('#67e8f9', .18) + `
+      <path d="M30,30 L34,8 L42,26 L48,4 L56,24 L62,2 L68,24 L76,6 L82,28 L90,12 L90,34 Z" fill="#cffafe" stroke="#0e7490" stroke-width="2" stroke-linejoin="round"/>
+      ${mir('<ellipse cx="18" cy="56" rx="9" ry="14" fill="#5b8bb0" stroke="#1e3a5f" stroke-width="2.5" transform="rotate(-20 18 56)"/>')}
+      <path d="M22,50 Q22,20 60,20 Q98,20 98,50 Q100,90 84,106 Q60,118 36,106 Q20,90 22,50 Z" fill="#6b9cc3" stroke="#1e3a5f" stroke-width="3"/>
+      <path d="M36,44 L54,50 M84,44 L66,50" stroke="#1e3a5f" stroke-width="5" stroke-linecap="round"/>
+      ${angry(44,56,8,'#67e8f9')}
+      <path d="M52,60 Q60,56 68,60 L70,78 Q60,84 50,78 Z" fill="#5b8bb0" stroke="#1e3a5f" stroke-width="2"/>
+      <path d="M38,92 Q60,104 82,92" stroke="#1e3a5f" stroke-width="3" fill="none"/>
+      <path d="M40,94 Q34,76 40,70 Q44,82 46,94 Z M80,94 Q86,76 80,70 Q76,82 74,94 Z" fill="#f8fafc" stroke="#94a3b8"/>`; break;
+    case 'minotaur': art = aura('#fb923c', .22) + `
+      <path d="M30,40 Q4,40 2,14 Q14,30 34,28 Z M90,40 Q116,40 118,14 Q106,30 86,28 Z" fill="#f5f0e1" stroke="#78350f" stroke-width="2.5" stroke-linejoin="round"/>
+      ${mir('<ellipse cx="22" cy="52" rx="12" ry="7" fill="#7c2d12" stroke="#431407" stroke-width="2.5" transform="rotate(25 22 52)"/>')}
+      <path d="M28,40 Q30,18 60,18 Q90,18 92,40 Q94,66 84,82 L80,104 Q60,116 40,104 L36,82 Q26,66 28,40 Z" fill="#7c2d12" stroke="#431407" stroke-width="3"/>
+      <path d="M50,24 Q60,30 70,24 Q66,40 60,42 Q54,40 50,24 Z" fill="#9a3412"/>
+      ${angry(44,52,8,'#fdba74')}
+      <path d="M42,78 Q60,70 78,78 L76,100 Q60,108 44,100 Z" fill="#a8522c" stroke="#431407" stroke-width="2"/>
+      <ellipse cx="52" cy="88" rx="3.5" ry="5" fill="${K}"/><ellipse cx="68" cy="88" rx="3.5" ry="5" fill="${K}"/>
+      <path d="M50,98 Q60,112 70,98" stroke="#eab308" stroke-width="3.5" fill="none" ${G}/>
+      <path d="M48,84 Q40,76 44,66 M72,84 Q80,76 76,66" stroke="#9ca3af" stroke-width="2" fill="none" opacity=".6"/>`; break;
+    case 'reaper': art = aura('#a855f7', .3, true) + `
+      <path d="M96,6 Q120,30 108,56 Q104,40 88,30 Z" fill="#cbd5e1" stroke="#475569" stroke-width="2"/><path d="M98,14 L24,116" stroke="#3f2a1a" stroke-width="5" stroke-linecap="round"/>
+      <path d="M60,6 Q22,10 18,60 Q16,96 26,116 L94,116 Q104,96 102,60 Q98,10 60,6 Z" fill="#111827" stroke="#000" stroke-width="3"/>
+      <path d="M60,22 Q36,26 34,58 Q36,84 60,88 Q84,84 86,58 Q84,26 60,22 Z" fill="#000"/>
+      ${angry(46,54,7,'#c084fc')}
+      <path d="M26,116 Q30,104 36,116 Q42,104 48,116 Q54,104 60,116 Q66,104 72,116 Q78,104 84,116 Q90,104 94,116" fill="#1f2937"/>`; break;
+    case 'wyvern': art = aura('#ef4444', .24) + wings('#7f1d1d','#450a0a') + `
+      ${mir('<path d="M42,30 Q30,10 34,0 Q40,16 50,24 Z" fill="#fca5a5" stroke="#450a0a" stroke-width="2"/>')}
+      <path d="M38,30 Q60,10 82,30 Q90,56 78,76 L72,108 Q60,118 48,108 L42,76 Q30,56 38,30 Z" fill="#991b1b" stroke="#450a0a" stroke-width="3"/>
+      <path d="M48,40 L54,48 M72,40 L66,48 M56,30 L60,38 L64,30" stroke="#450a0a" stroke-width="2" fill="none"/>
+      <ellipse cx="48" cy="58" rx="6" ry="4" fill="#fde047" ${G}/><ellipse cx="72" cy="58" rx="6" ry="4" fill="#fde047" ${G}/><rect x="47" y="54" width="2" height="8" fill="${K}"/><rect x="71" y="54" width="2" height="8" fill="${K}"/>
+      <path d="M48,94 Q60,102 72,94 L70,108 Q60,114 50,108 Z" fill="#450a0a"/>
+      <path d="M50,96 L52,104 L54,97 M66,97 L68,104 L70,96" fill="#fff"/>
+      <circle cx="54" cy="84" r="2" fill="${K}"/><circle cx="66" cy="84" r="2" fill="${K}"/>`; break;
+    case 'titan': art = aura('#fde047', .25, true) + `
+      <path d="M14,10 L24,30 L16,32 L28,54" stroke="#fde047" stroke-width="3" fill="none" ${G}/><path d="M106,8 L96,30 L104,32 L92,52" stroke="#fde047" stroke-width="3" fill="none" ${G}/>
+      <path d="M34,22 L40,6 L48,18 L60,0 L72,18 L80,6 L86,22 Z" fill="#facc15" stroke="#713f12" stroke-width="2"/>
+      <path d="M28,40 Q28,18 60,18 Q92,18 92,40 L92,70 Q60,80 28,70 Z" fill="#64748b" stroke="#1e293b" stroke-width="3"/>
+      <path d="M36,40 L54,46 M84,40 L66,46" stroke="#1e293b" stroke-width="5" stroke-linecap="round"/>
+      <ellipse cx="45" cy="52" rx="7" ry="4" fill="#fff" ${G}/><ellipse cx="75" cy="52" rx="7" ry="4" fill="#fff" ${G}/>
+      <path d="M22,66 Q24,100 40,112 Q50,104 60,118 Q70,104 80,112 Q96,100 98,66 Q80,78 60,74 Q40,78 22,66 Z" fill="#cbd5e1" stroke="#64748b" stroke-width="2.5"/>
+      <path d="M48,82 Q60,90 72,82" stroke="#1e293b" stroke-width="3" fill="none"/><path d="M56,96 L62,102 L58,104 L64,112" stroke="#fde047" stroke-width="2" fill="none" ${G}/>`; break;
+    case 'hydra': art = aura('#a3e635', .24) + `
+      <ellipse cx="60" cy="112" rx="50" ry="10" fill="#365314" stroke="#1a2e05" stroke-width="3"/>
+      ${[[-34,56,-14],[0,30,0],[34,56,14]].map(([dx,hy,rot]) => `<g transform="translate(${dx},0)"><path d="M54,112 Q${44+rot/3},${hy+40} ${54},${hy+14} L66,${hy+14} Q${76+rot/3},${hy+40} 66,112 Z" fill="#4d7c0f" stroke="#1a2e05" stroke-width="2.5"/>
+        <g transform="rotate(${rot} 60 ${hy})"><path d="M44,${hy} Q44,${hy-20} 60,${hy-22} Q76,${hy-20} 76,${hy} Q74,${hy+18} 60,${hy+20} Q46,${hy+18} 44,${hy} Z" fill="#65a30d" stroke="#1a2e05" stroke-width="2.5"/>
+        ${angry(52,hy-6,5,'#facc15')}<path d="M52,${hy+10} L54,${hy+17} L56,${hy+11} M64,${hy+11} L66,${hy+17} L68,${hy+10}" fill="#f7fee7"/><circle cx="60" cy="${hy+22}" r="2" fill="#bef264" ${G}/></g></g>`).join('')}`; break;
+    case 'gargoyle': art = aura('#f97316', .26) + wings('#1c1917','#f97316') + `
+      ${mir('<path d="M40,30 Q30,12 20,10 Q30,20 34,36 Z" fill="#292524" stroke="#0c0a09" stroke-width="2"/>')}
+      <path d="M30,40 Q30,16 60,14 Q90,16 90,40 Q94,74 76,96 Q60,110 44,96 Q26,74 30,40 Z" fill="#292524" stroke="#0c0a09" stroke-width="3"/>
+      <path d="M36,30 L46,46 L40,60 M84,34 L74,50 L80,64 M54,96 L58,84 L52,76" stroke="#f97316" stroke-width="2" fill="none" ${G}/>
+      ${angry(46,52,8,'#ef4444')}
+      <path d="M44,82 Q60,74 76,82 L72,98 Q60,104 48,98 Z" fill="#0c0a09"/><path d="M46,82 L50,92 L54,83 M66,83 L70,92 L74,82" fill="#e7e5e4"/>`; break;
+    case 'lich': art = aura('#22c55e', .3, true) + `
+      <path d="M20,112 Q14,80 30,62 Q24,86 40,96 Z M100,112 Q106,80 90,62 Q96,86 80,96 Z" fill="#22c55e" opacity=".55" ${G}/>
+      <path d="M36,26 L40,4 L50,18 L60,0 L70,18 L80,4 L84,26 Z" fill="#ca8a04" stroke="#713f12" stroke-width="2"/><circle cx="60" cy="16" r="4" fill="#22c55e" ${G}/>
+      <path d="M32,54 Q30,22 60,22 Q90,22 88,54 Q88,72 78,80 L76,96 L44,96 L42,80 Q32,72 32,54 Z" fill="#e7e5d8" stroke="#3f3f2e" stroke-width="3"/>
+      <ellipse cx="47" cy="56" rx="9" ry="10" fill="${K}"/><ellipse cx="73" cy="56" rx="9" ry="10" fill="${K}"/>
+      <circle cx="47" cy="57" r="4" fill="#4ade80" ${G}/><circle cx="73" cy="57" r="4" fill="#4ade80" ${G}/>
+      <path d="M56,70 L60,62 L64,70 Z" fill="${K}"/>
+      <path d="M46,84 L74,84 M50,80 L50,92 M55,80 L55,94 M60,80 L60,94 M65,80 L65,94 M70,80 L70,92" stroke="#3f3f2e" stroke-width="2"/>
+      <path d="M60,96 L60,118 M44,104 L76,104 M46,112 L74,112" stroke="#d6d3c4" stroke-width="4"/>`; break;
+    case 'behemoth': art = aura('#ff4500', .34, true) + `
+      <path d="M10,118 Q14,92 26,104 Q24,80 40,92 Q42,70 56,86 L64,86 Q78,70 80,92 Q96,80 94,104 Q106,92 110,118 Z" fill="#ff4500" opacity=".85" ${G}/>
+      ${mir('<path d="M36,32 Q14,26 6,2 Q22,16 40,20 Z" fill="#1c1917" stroke="#ff4500" stroke-width="1.5"/><path d="M34,46 Q10,48 2,30 Q18,38 36,38 Z" fill="#1c1917" stroke="#ff4500" stroke-width="1.5"/>')}
+      <path d="M26,44 Q26,14 60,14 Q94,14 94,44 Q98,78 82,96 Q60,112 38,96 Q22,78 26,44 Z" fill="#292524" stroke="#0c0a09" stroke-width="3"/>
+      <path d="M34,36 L46,50 L42,66 M86,36 L74,50 L78,66 M60,18 L58,32 L62,40" stroke="#ff7a1a" stroke-width="2.5" fill="none" ${G}/>
+      ${angry(44,54,9,'#fde047')}
+      <path d="M38,76 Q60,66 82,76 L78,100 Q60,110 42,100 Z" fill="#7c2d12"/><path d="M44,82 Q60,94 76,82 L72,96 Q60,104 48,96 Z" fill="#fbbf24" ${G}/>
+      <path d="M40,76 L46,90 L50,78 M70,78 L74,90 L80,76" fill="#f5f5f4"/>`; break;
+    case 'kraken': art = aura('#e879f9', .3, true) + `
+      ${[[-1,8],[1,8],[-1,22],[1,22]].map(([s,o]) => `<path d="M${60+s*20},80 Q${60+s*(o+30)},100 ${60+s*(o+36)},${70+o/2} Q${60+s*(o+46)},${56+o/2} ${60+s*(o+40)},${46+o/3}" stroke="#134e4a" stroke-width="9" fill="none" stroke-linecap="round"/><path d="M${60+s*20},80 Q${60+s*(o+30)},100 ${60+s*(o+36)},${70+o/2}" stroke="#2dd4bf" stroke-width="2" stroke-dasharray="1 5" fill="none" stroke-linecap="round"/>`).join('')}
+      <path d="M58,84 Q54,104 46,116 M62,84 Q66,104 74,116" stroke="#134e4a" stroke-width="9" fill="none" stroke-linecap="round"/>
+      <path d="M30,56 Q28,12 60,8 Q92,12 90,56 Q90,80 60,88 Q30,80 30,56 Z" fill="#0f2e2c" stroke="#042f2e" stroke-width="3"/>
+      ${[[46,40,5],[74,40,5],[60,30,6],[38,56,4],[82,56,4],[52,58,6],[68,58,6]].map(([x,y,r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#f0abfc" ${G}/><ellipse cx="${x}" cy="${y}" rx="${r*0.25}" ry="${r*0.8}" fill="${K}"/>`).join('')}
+      <path d="M50,74 Q60,80 70,74" stroke="#042f2e" stroke-width="3" fill="none"/>`; break;
+    case 'chimera': art = aura('#f43f5e', .3) + `
+      <path d="M60,4 L70,18 L84,8 L86,26 L102,22 L96,38 L112,44 L98,54 L110,68 L94,70 L100,88 L84,84 L82,102 L68,92 L60,108 L52,92 L38,102 L36,84 L20,88 L26,70 L10,68 L22,54 L8,44 L24,38 L18,22 L34,26 L36,8 L50,18 Z" fill="#7c2d12" stroke="#431407" stroke-width="2.5" stroke-linejoin="round"/>
+      ${mir('<path d="M42,30 Q22,14 26,40 Q30,52 40,46" fill="none" stroke="#e7e5d8" stroke-width="6" stroke-linecap="round"/>')}
+      <path d="M36,46 Q36,26 60,26 Q84,26 84,46 Q86,70 74,82 Q60,92 46,82 Q34,70 36,46 Z" fill="#c2410c" stroke="#431407" stroke-width="3"/>
+      ${angry(48,50,7,'#f43f5e')}<circle cx="60" cy="40" r="4" fill="#f43f5e" ${G}/>
+      <path d="M50,66 Q60,60 70,66 L66,72 L54,72 Z" fill="#431407"/>
+      <path d="M46,76 Q60,90 74,76 L70,86 Q60,92 50,86 Z" fill="${K}"/><path d="M48,77 L50,86 L53,78 M67,78 L70,86 L72,77" fill="#fff"/>
+      <path d="M96,96 Q114,100 112,114 Q106,104 98,108" stroke="#15803d" stroke-width="5" fill="none" stroke-linecap="round"/><circle cx="111" cy="114" r="3" fill="#facc15"/>`; break;
+    case 'dragon': art = aura('#fbbf24', .3, true) + wings('#14532d','#ca8a04') + `
+      ${mir('<path d="M42,30 Q24,10 22,-2 Q34,12 50,22 Z" fill="#ca8a04" stroke="#713f12" stroke-width="2"/><path d="M36,40 Q16,36 8,22 Q24,30 40,32 Z" fill="#ca8a04" stroke="#713f12" stroke-width="2"/><path d="M34,56 Q20,58 14,48 Q24,52 36,50 Z" fill="#ca8a04" stroke="#713f12" stroke-width="1.5"/>')}
+      <path d="M34,34 Q60,10 86,34 Q94,60 84,78 L80,104 Q60,118 40,104 L36,78 Q26,60 34,34 Z" fill="#166534" stroke="#052e16" stroke-width="3"/>
+      <path d="M48,30 Q60,24 72,30 L68,44 L60,40 L52,44 Z" fill="#15803d" stroke="#052e16" stroke-width="1.5"/>
+      ${angry(46,56,8,'#fb923c')}
+      <path d="M44,88 Q60,98 76,88 L72,106 Q60,114 48,106 Z" fill="#450a0a"/><path d="M46,89 L49,99 L52,91 M57,92 L60,100 L63,92 M68,91 L71,99 L74,89" fill="#fef3c7"/>
+      <ellipse cx="52" cy="80" rx="2.5" ry="3.5" fill="${K}"/><ellipse cx="68" cy="80" rx="2.5" ry="3.5" fill="${K}"/>
+      <path d="M50,76 Q44,66 48,58 M70,76 Q76,66 72,58" stroke="#9ca3af" stroke-width="2" fill="none" opacity=".5"/>`; break;
+    case 'demonlord': art = aura('#dc2626', .38, true) + wings('#2a0a0a','#dc2626') + `
+      <path d="M8,118 Q20,96 30,112 Q36,90 48,108 L72,108 Q84,90 90,112 Q100,96 112,118 Z" fill="#dc2626" opacity=".8" ${G}/>
+      ${mir('<path d="M40,30 Q20,24 12,-4 Q30,10 30,0 Q38,18 48,22 Z" fill="#0c0a09" stroke="#dc2626" stroke-width="2" stroke-linejoin="round"/>')}
+      <path d="M36,22 L42,6 L50,16 L60,-2 L70,16 L78,6 L84,22" fill="#0c0a09" stroke="#dc2626" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M32,40 Q32,18 60,18 Q88,18 88,40 Q90,72 76,92 L66,108 L54,108 L44,92 Q30,72 32,40 Z" fill="#7f1d1d" stroke="#2a0a0a" stroke-width="3"/>
+      <path d="M44,34 L52,44 M76,34 L68,44 M48,70 L44,82 M72,70 L76,82" stroke="#2a0a0a" stroke-width="2.5"/>
+      ${angry(46,52,8,'#fde047')}<path d="M60,32 L64,40 L60,46 L56,40 Z" fill="#fde047" ${G}/>
+      <path d="M46,78 Q60,90 74,78 L70,96 Q60,102 50,96 Z" fill="${K}"/><path d="M48,79 L51,90 L54,81 M58,82 L60,92 L62,82 M66,81 L69,90 L72,79" fill="#fef2f2"/>`; break;
+    case 'sovereign': art = `<radialGradient id="${u}s" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ff1f4b" stop-opacity=".55"/><stop offset=".55" stop-color="#7b00ff" stop-opacity=".35"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+      <circle cx="60" cy="60" r="60" fill="url(#${u}s)"><animate attributeName="r" values="56;60;56" dur="1.6s" repeatCount="indefinite"/></circle>
+      <g><animateTransform attributeName="transform" type="rotate" from="0 60 50" to="360 60 50" dur="24s" repeatCount="indefinite"/>${Array.from({length:16}, (_,i) => { const a = i*Math.PI/8, r1 = 40, r2 = i%2 ? 50 : 58; return `<path d="M${(60+Math.cos(a-0.12)*r1).toFixed(1)},${(50+Math.sin(a-0.12)*r1).toFixed(1)} L${(60+Math.cos(a)*r2).toFixed(1)},${(50+Math.sin(a)*r2).toFixed(1)} L${(60+Math.cos(a+0.12)*r1).toFixed(1)},${(50+Math.sin(a+0.12)*r1).toFixed(1)} Z" fill="#b026ff" ${G}/>`; }).join('')}</g>
+      <circle cx="60" cy="50" r="40" fill="none" stroke="#ff1f4b" stroke-width="2" ${G}/>
+      ${wings('#05000a','#b026ff')}
+      ${mir('<path d="M50,90 Q40,104 30,104 Q24,112 34,118 M54,92 Q50,108 44,118" stroke="#12001f" stroke-width="7" fill="none" stroke-linecap="round"/>')}
+      <path d="M34,52 Q32,18 60,14 Q88,18 86,52 Q86,82 70,98 L60,112 L50,98 Q34,82 34,52 Z" fill="#05000a" stroke="#b026ff" stroke-width="2.5"/>
+      <path d="M40,26 L44,6 L50,20 L56,2 L60,16 L64,2 L70,20 L76,6 L80,26" fill="#05000a" stroke="#ff1f4b" stroke-width="2" stroke-linejoin="round"/>
+      ${[[60,34,6,'#ff1f4b'],[46,48,5,'#ff1f4b'],[74,48,5,'#ff1f4b'],[52,62,4,'#e879f9'],[68,62,4,'#e879f9'],[40,64,3,'#e879f9'],[80,64,3,'#e879f9'],[60,76,5,'#ff1f4b'],[60,90,3,'#e879f9']].map(([x,y,r,c]) => `<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r*0.62}" fill="${c}" ${G}><animate attributeName="ry" values="${r*0.62};${r*0.08};${r*0.62}" dur="${(3+x%5*0.7).toFixed(1)}s" repeatCount="indefinite"/></ellipse>`).join('')}`; break;
   }
-  p.bossKeys = Math.max(0, p.bossKeys - 1);
-  S.counts.bosses = (S.counts.bosses || 0) + 1;
-  p.bossWins[B.id] = (p.bossWins[B.id] || 0) + 1;
-  w.items.forEach(i => { const k = STAT_OF[EXM[i.id].group]; p.stats[k] += 0.4; p.trained[k] += 0.4; });
-  p.stats[B.stat] += 3; p.trained[B.stat] += 3;
-  const r = bossRewards(), gold = addGold(r.gold);
-  let drop = '';
-  const g = GEARM[B.drop];
-  if (g && !p.owned[g.id]){
-    p.owned[g.id] = true;
-    drop = `<div class="panel" style="margin:12px 0 0;border-color:${B.color}"><div class="h" style="color:${B.color};margin-bottom:6px">Rare drop!</div><div class="row" style="gap:10px"><div class="gearthumb" style="width:70px;height:88px">${avatarSVG(Object.assign({}, p.avatar, {[g.slot]:g.id}), 94)}</div><div style="text-align:left"><b>${g.name}</b><div class="muted" style="font-size:12px">Boss-only ${g.slot}. Equip it from Customize → Gear.</div></div></div></div>`;
-    log('drop', `${B.name} dropped the ${g.name}`, 0);
-  }
-  log('boss', `Defeated the ${name} · ${mins} min`, r.xp, gold);
-  modal({title:'Victory!', cls:'gold', body:`<div class="center">${bossSVG(B.id,90)}<p style="font-size:18px;margin:6px 0">The <b style="color:${B.color}">${name}</b> has fallen.</p>
-    <div class="big" style="color:var(--gold)">+${r.xp} XP</div><p style="color:var(--gold);font-weight:700;font-size:18px;margin:6px 0">+${gold} gold</p>
-    <p style="margin:4px 0"><b>+3 ${B.stat}</b> <span class="muted">· weakness strengthened</span></p><p class="muted" style="margin:4px 0">Title earned: <b style="color:var(--text)">${B.title}</b> · ${mins} min</p>${drop}</div>`});
-  addXP(r.xp);
-  save(); tab = 'status'; render();
+  return `<svg viewBox="0 0 120 120" width="${size}" height="${size}" role="img" aria-label="${(BOSS_LIST[BOSS_IDX[id]]||{}).name||'Boss'}" ><defs>${defs}</defs>${art}</svg>`;
 }
-const BOSSES = {
-  STR:{id:'golem',   name:'Iron Golem',    stat:'STR', color:'#ff9f43', groups:['upper','lower'], drop:'hammer',   title:'Golem Breaker',
-       blurb:'A walking fortress of stone and iron. Only raw strength can crack it.'},
-  AGI:{id:'wolf',    name:'Storm Wolf',    stat:'AGI', color:'#7dd3fc', groups:['cardio'],        drop:'wolfpelt', title:'Wolfslayer',
-       blurb:'Fast as lightning and it never tires. Outlast it.'},
-  VIT:{id:'serpent', name:'Stone Serpent', stat:'VIT', color:'#3ee08f', groups:['core'],          drop:'serpent',  title:'Serpent Bane',
-       blurb:'Its coils crush anything weak at the center. Hold firm.'}
+
+const FOCUS_FORM = {
+  STR:{label:'Crushing',    groups:['upper','lower'], note:'strength'},
+  AGI:{label:'Swift',       groups:['cardio'],        note:'agility'},
+  VIT:{label:'Unbreakable', groups:['core'],          note:'vitality'}
 };
-const BOSS_BY_ID = {golem:BOSSES.STR, wolf:BOSSES.AGI, serpent:BOSSES.VIT};
-function weakestStat(){
-  const t = S.p.trained, w = S.p.bossWins || {};
-  return ['STR','AGI','VIT'].sort((a,b) => (t[a]-t[b]) || ((w[BOSSES[a].id]||0) - (w[BOSSES[b].id]||0)))[0];
-}
-function bossConfig(){
-  const pr = rankIdx(S.p.level);
-  if (pr >= 5) return {rank:'S', splus:true, n:7, sets:5, diff:[4,5], vol:1.6};
+function bossAt(lv){ return BOSS_LIST[(Math.round(lv/5) - 1) % BOSS_LIST.length]; }
+function nextBossLv(){ const q = S.p.bossQueue || []; return q.length ? Math.min(...q) : null; }
+function grantKeys(p){ let n = 0; while (p.keysGranted + 5 <= p.level){ p.keysGranted += 5; p.bossQueue.push(p.keysGranted); n++; } p.bossKeys = p.bossQueue.length; return n; }
+function weakestStat(){ const t = S.p.trained; return ['STR','AGI','VIT'].sort((a,b) => t[a] - t[b])[0]; }
+function bossConfig(lv){
+  const final = lv === 100, pr = rankIdx(S.p.level);
+  if (pr >= 5) return {rank:'S', splus:true, n: final ? 8 : 7, sets:5, diff:[4,5], vol: final ? 1.75 : 1.6, fin: final ? 90 : 60};
   const R = RANKS[pr+1], g = GATE[R];
-  return {rank:R, splus:false, n:g.n, sets:g.sets+1, diff:g.diff, vol:g.vol};
+  return {rank:R, splus:false, n:g.n + (final ? 1 : 0), sets:g.sets + 1, diff:g.diff, vol:g.vol, fin: final ? 90 : 60};
 }
 function bossRest(){ return Math.max(15, Math.round(S.settings.rest*0.75/5)*5); }
-function bossRewards(){ const pr = rankIdx(S.p.level); return {xp:Math.round(xpNeeded(S.p.level)*0.9), gold: pr >= 5 ? 500 : 150 + 50*pr}; }
-const bossLabel = b => `${b.splus?'S+ ':''}${BOSSES[b.stat].name}`;
+function bossRewards(lv){ const pr = rankIdx(S.p.level), m = lv === 100 ? 2 : 1; return {xp:Math.round(xpNeeded(S.p.level)*0.9*m), gold:(pr >= 5 ? 500 : 150 + 50*pr)*m}; }
+const bossLabel = b => `${b.splus?'S+ ':''}${bossAt(b.lv).name}`;
 function bossItem(ex, cfg){
   const m = ex.eq !== 'bw' && ex.unit === 'reps' ? clamp(cfg.vol, 0.85, 1.15) : cfg.vol * FIT_MULT[S.p.fit];
   const target = ex.unit === 'sec' ? Math.max(10, Math.round(ex.base*m/5)*5) : Math.max(3, Math.round(ex.base*m));
   return {id:ex.id, sets:cfg.sets, target, done:0};
 }
 function generateBoss(stat){
-  const B = BOSSES[stat || weakestStat()], cfg = bossConfig(), used = new Set(), items = [];
-  const others = ['upper','lower','core','cardio'].filter(g => !B.groups.includes(g));
+  const lv = nextBossLv(); if (!lv) return;
+  const st = stat || weakestStat(), F = FOCUS_FORM[st], cfg = bossConfig(lv), used = new Set(), items = [];
+  const others = ['upper','lower','core','cardio'].filter(g => !F.groups.includes(g));
   const nMain = Math.round(cfg.n * 2/3);
   for (let i = 0; i < cfg.n; i++){
-    const grp = i < nMain ? B.groups[i % B.groups.length] : others[(i - nMain) % others.length];
+    const grp = i < nMain ? F.groups[i % F.groups.length] : others[(i - nMain) % others.length];
     const ex = pickEx(grp, cfg.diff, equip(), used); if (!ex) continue;
     used.add(ex.id); items.push(bossItem(ex, cfg));
   }
   shuffle(items);
-  const fin = pickEx(B.groups[0], cfg.diff, equip(), used);
-  if (fin) items.push({id:fin.id, sets:1, target:60, done:0, fin:true});
-  S.draft = {boss:{stat:B.stat, splus:cfg.splus}, rank:cfg.rank, focus:'full', items};
+  const fin = pickEx(F.groups[0], cfg.diff, equip(), used);
+  if (fin) items.push({id:fin.id, sets:1, target:cfg.fin, done:0, fin:true});
+  S.draft = {boss:{lv, stat:st, splus:cfg.splus, rematch: lv > 100}, rank:cfg.rank, focus:'full', items};
   save(); render(); window.scrollTo(0,0);
 }
-
-function bossSVG(id, size){
-  const u = 'bs' + (++AVU);
-  const glow = `<filter id="${u}g" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`;
-  let art = '';
-  if (id === 'golem') art = `
-    <rect x="36" y="96" width="18" height="18" rx="4" fill="#4b525e" stroke="#20242c" stroke-width="3"/><rect x="66" y="96" width="18" height="18" rx="4" fill="#4b525e" stroke="#20242c" stroke-width="3"/>
-    <rect x="8" y="44" width="22" height="42" rx="8" fill="#525a66" stroke="#20242c" stroke-width="3"/><rect x="90" y="44" width="22" height="42" rx="8" fill="#525a66" stroke="#20242c" stroke-width="3"/>
-    <rect x="4" y="82" width="30" height="24" rx="7" fill="#626a77" stroke="#20242c" stroke-width="3"/><rect x="86" y="82" width="30" height="24" rx="7" fill="#626a77" stroke="#20242c" stroke-width="3"/>
-    <rect x="26" y="38" width="68" height="62" rx="12" fill="#5b6370" stroke="#20242c" stroke-width="3"/>
-    <rect x="26" y="50" width="68" height="7" fill="#3b4250"/><circle cx="34" cy="53.5" r="2" fill="#9aa5b1"/><circle cx="86" cy="53.5" r="2" fill="#9aa5b1"/>
-    <path d="M48,64 L60,76 L72,64 L60,92 Z" fill="#ff9f43" filter="url(#${u}g)"/>
-    <path d="M34,72 L42,80 L38,90 M84,66 L78,78" stroke="#2a2f38" stroke-width="2" fill="none"/>
-    <rect x="38" y="10" width="44" height="34" rx="8" fill="#6b7280" stroke="#20242c" stroke-width="3"/>
-    <rect x="45" y="23" width="11" height="6" rx="2" fill="#ff9f43" filter="url(#${u}g)"/><rect x="64" y="23" width="11" height="6" rx="2" fill="#ff9f43" filter="url(#${u}g)"/>
-    <path d="M48,36 L72,36" stroke="#20242c" stroke-width="3"/>`;
-  if (id === 'wolf') art = `
-    <path d="M22,48 L30,6 L54,32 Z" fill="#475569" stroke="#1e293b" stroke-width="3" stroke-linejoin="round"/><path d="M98,48 L90,6 L66,32 Z" fill="#475569" stroke="#1e293b" stroke-width="3" stroke-linejoin="round"/>
-    <path d="M30,14 L46,32 L36,36 Z M90,14 L74,32 L84,36 Z" fill="#7dd3fc" opacity=".35"/>
-    <path d="M16,54 Q60,8 104,54 L92,88 Q60,118 28,88 Z" fill="#64748b" stroke="#1e293b" stroke-width="3" stroke-linejoin="round"/>
-    <path d="M16,54 L6,70 L24,72 M104,54 L114,70 L96,72" fill="#64748b" stroke="#1e293b" stroke-width="3" stroke-linejoin="round"/>
-    <path d="M42,70 Q60,56 78,70 L72,98 Q60,108 48,98 Z" fill="#a3b1c2" stroke="#1e293b" stroke-width="2"/>
-    <ellipse cx="60" cy="96" rx="8" ry="5.5" fill="#0b0f1a"/>
-    <path d="M52,104 L54,112 L56,104 M64,104 L66,112 L68,104" fill="#f8fafc"/>
-    <path d="M34,58 L52,62 L38,70 Z M86,58 L68,62 L82,70 Z" fill="#7dd3fc" filter="url(#${u}g)"/>
-    <path d="M60,22 L54,36 L62,36 L56,50" stroke="#7dd3fc" stroke-width="3" fill="none" stroke-linejoin="round" filter="url(#${u}g)"/>`;
-  if (id === 'serpent') art = `
-    <ellipse cx="60" cy="104" rx="46" ry="13" fill="#14532d" stroke="#052e16" stroke-width="3"/>
-    <ellipse cx="60" cy="92" rx="38" ry="12" fill="#166534" stroke="#052e16" stroke-width="3"/>
-    <path d="M60,90 Q38,70 52,50 L68,50 Q80,70 70,90 Z" fill="#15803d" stroke="#052e16" stroke-width="3"/>
-    <path d="M30,32 Q60,-4 90,32 Q92,58 60,64 Q28,58 30,32 Z" fill="#15803d" stroke="#052e16" stroke-width="3"/>
-    <path d="M50,40 Q60,30 70,40 L66,60 Q60,64 54,60 Z" fill="#86efac" opacity=".55"/>
-    <path d="M36,30 Q42,22 48,30 M72,30 Q78,22 84,30 M38,44 Q44,38 50,46 M70,46 Q76,38 82,44" stroke="#0f5132" stroke-width="2" fill="none"/>
-    <ellipse cx="48" cy="36" rx="6" ry="4.5" fill="#ffd166" filter="url(#${u}g)"/><ellipse cx="72" cy="36" rx="6" ry="4.5" fill="#ffd166" filter="url(#${u}g)"/>
-    <rect x="47" y="32" width="2" height="8" rx="1" fill="#1a1a1a"/><rect x="71" y="32" width="2" height="8" rx="1" fill="#1a1a1a"/>
-    <path d="M60,62 L60,72 M60,72 L55,78 M60,72 L65,78" stroke="#ef4444" stroke-width="2.2" fill="none" stroke-linecap="round"/>`;
-  return `<svg viewBox="0 0 120 120" width="${size}" height="${size}" role="img" aria-label="${(BOSS_BY_ID[id]||{}).name||'Boss'}"><defs>${glow}</defs>${art}</svg>`;
+function finishBoss(w, done, total){
+  const p = S.p, D = bossAt(w.boss.lv), name = bossLabel(w.boss);
+  const mins = Math.max(1, Math.round((Date.now() - w.started)/60000));
+  if (done < total){
+    if (done > 0) log('boss', `Retreated from the ${name} (${Math.round(100*done/total)}%)`, 0);
+    modal({title:'Retreat', body:`<div class="center">${bossSVG(D.id,110)}<p>The <b style="color:${D.color}">${name}</b> still stands.</p><p class="muted">You kept your Boss Key. Rest up and challenge it again when you're ready.</p></div>`});
+    save(); tab = 'gates'; render(); return;
+  }
+  const qi = p.bossQueue.indexOf(w.boss.lv); if (qi >= 0) p.bossQueue.splice(qi, 1);
+  p.bossKeys = p.bossQueue.length;
+  S.counts.bosses = (S.counts.bosses || 0) + 1;
+  p.bossWins[D.id] = (p.bossWins[D.id] || 0) + 1;
+  w.items.forEach(i => { const k = STAT_OF[EXM[i.id].group]; p.stats[k] += 0.4; p.trained[k] += 0.4; });
+  p.stats[w.boss.stat] += 3; p.trained[w.boss.stat] += 3;
+  const r = bossRewards(w.boss.lv), gold = addGold(r.gold);
+  let drop = '';
+  const g = D.drop && !w.boss.rematch ? GEARM[D.drop] : null;
+  if (g && !p.owned[g.id]){
+    p.owned[g.id] = true;
+    drop = `<div class="panel" style="margin:12px 0 0;border-color:${D.color}"><div class="h" style="color:${D.color};margin-bottom:6px">Rare drop!</div><div class="row" style="gap:10px"><div class="gearthumb" style="width:70px;height:88px">${avatarSVG(Object.assign({}, p.avatar, {[g.slot]:g.id}), 94)}</div><div style="text-align:left"><b>${g.name}</b><div class="muted" style="font-size:12px">Boss-only ${g.slot}. Equip it from Customize → Gear.</div></div></div></div>`;
+    log('drop', `${D.name} dropped the ${g.name}`, 0);
+  }
+  log('boss', `${w.boss.rematch ? 'Rematch: defeated' : 'Defeated'} the ${name} · ${mins} min`, r.xp, gold);
+  const finale = D.final && !w.boss.rematch;
+  modal({title: finale ? 'The Abyss Falls' : 'Victory!', cls:'gold', body:`<div class="center">${bossSVG(D.id,96)}
+    <p style="font-size:18px;margin:6px 0">${finale ? 'You have defeated the final boss.<br><b style="color:'+D.color+'">You have Ascended.</b>' : `The <b style="color:${D.color}">${name}</b> has fallen.`}</p>
+    <div class="big" style="color:var(--gold)">+${r.xp} XP</div><p style="color:var(--gold);font-weight:700;font-size:18px;margin:6px 0">+${gold} gold</p>
+    <p style="margin:4px 0"><b>+3 ${w.boss.stat}</b> <span class="muted">· weakness strengthened</span></p>
+    <p class="muted" style="margin:4px 0">Title earned: <b style="color:var(--text)">${D.title}</b> · ${mins} min</p>${drop}
+    ${finale ? '<p class="muted" style="font-size:13px">Every 5 levels from now on brings a rematch with a past boss.</p>' : ''}</div>`});
+  addXP(r.xp);
+  save(); tab = 'status'; render();
+}
+function codexPanel(){
+  const p = S.p, beaten = BOSS_LIST.filter(b => (p.bossWins||{})[b.id]).length;
+  return `<div class="panel">
+    <div class="row between"><div class="h" style="margin:0">Boss Codex</div><span class="muted num">${beaten} / ${BOSS_LIST.length} defeated</span></div>
+    <div class="codex mt">${BOSS_LIST.map(b => { const won = (p.bossWins||{})[b.id], seen = won || p.keysGranted >= b.lv;
+      return `<button class="cx ${won?'won':seen?'seen':'locked'}" data-a="codex" data-id="${b.id}" aria-label="${seen?b.name:'Unknown boss'}">${bossSVG(b.id,46)}<span>${b.lv}</span></button>`; }).join('')}</div>
+  </div>`;
 }
 
 /* ================= WARM-UP ================= */
@@ -719,6 +904,7 @@ const GEAR = [
   ['cape','crimson','Crimson Cape','D',350], ['cape','royal','Royal Cape','B',900], ['cape','vcloak','Abyssal Cloak','S',2200],
   ['aura','azure','Azure Aura','C',700], ['aura','violet','Violet Aura','A',1500], ['aura','golden','Golden Aura','S',2500],
   ['weapon','hammer','Golem Hammer','BOSS',0], ['cape','wolfpelt','Stormwolf Pelt','BOSS',0], ['aura','serpent','Serpent Aura','BOSS',0],
+  ['head','horns','Bone Horns','BOSS',0], ['cape','wings','Wyvern Wings','BOSS',0], ['aura','hellfire','Hellfire Aura','BOSS',0], ['weapon','sovend',"Sovereign's End",'BOSS',0],
   ['head','headband','Headband','E',100], ['head','circlet','Gold Circlet','C',600], ['head','crown','Sovereign Crown','S',2000]
 ].map(([slot,id,name,rank,price]) => ({slot,id,name,rank,price}));
 const GEARM = {}; GEAR.forEach(g => GEARM[g.id] = g);
@@ -764,16 +950,20 @@ function avatarSVG(av, h){
 
   // ---- aura ----
   if (av.aura){
-    const col = {azure:'#4fd1ff', violet:'#b26bff', golden:'#ffd166', serpent:'#3ee08f'}[av.aura];
+    const col = {azure:'#4fd1ff', violet:'#b26bff', golden:'#ffd166', serpent:'#3ee08f', hellfire:'#ff4500'}[av.aura];
     defs.push(`<radialGradient id="${u}au" cx="50%" cy="55%" r="50%"><stop offset="0" stop-color="${col}" stop-opacity=".75"/><stop offset=".55" stop-color="${col}" stop-opacity=".28"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></radialGradient>`);
     aura = `<ellipse cx="100" cy="165" rx="118" ry="150" fill="url(#${u}au)"><animate attributeName="opacity" values=".65;1;.65" dur="2.6s" repeatCount="indefinite"/></ellipse>`;
+    if (av.aura === 'hellfire') aura += `<path d="M10,290 Q16,240 30,262 Q30,214 52,248 Q58,200 76,238 L124,238 Q142,200 148,248 Q170,214 170,262 Q184,240 190,290 Z" fill="#ff4500" opacity=".75"><animate attributeName="opacity" values=".55;.85;.55" dur="1.1s" repeatCount="indefinite"/></path><path d="M30,292 Q40,256 52,272 Q60,240 74,266 L126,266 Q140,240 148,272 Q160,256 170,292 Z" fill="#ffb020" opacity=".7"/>`;
     for (let i = 0; i < 6; i++){
       const x = 30 + i*28, d = (2 + i%3*0.7).toFixed(1);
       aura += `<circle cx="${x}" cy="270" r="${2+i%2}" fill="${col}"><animate attributeName="cy" values="280;60" dur="${d}s" begin="${i*0.4}s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;1;0" dur="${d}s" begin="${i*0.4}s" repeatCount="indefinite"/></circle>`;
     }
   }
   // ---- cape ----
-  if (av.cape){
+  if (av.cape === 'wings'){
+    const wg = `<path d="M${100-sw+8},146 Q${100-sw-40},80 ${100-sw-86},96 Q${100-sw-70},112 ${100-sw-76},128 Q${100-sw-56},124 ${100-sw-58},146 Q${100-sw-38},138 ${100-sw-34},162 Q${100-sw-16},150 ${100-sw+4},172 Z" fill="#7f1d1d" stroke="#450a0a" stroke-width="2.5" stroke-linejoin="round"/><path d="M${100-sw+8},146 L${100-sw-76},128 M${100-sw+8},150 L${100-sw-58},146 M${100-sw+8},156 L${100-sw-34},162" stroke="#450a0a" stroke-width="2"/>`;
+    capeB = wg + mirror(wg);
+  } else if (av.cape){
     const C = {crimson:['#b91c1c','#7f1010','#7f1010'], royal:['#1e3a8a','#122458','#e0b040'], vcloak:['#170d2b','#07040f','#b26bff'], wolfpelt:['#64748b','#334155','#7dd3fc']}[av.cape];
     const cp = `M${100-sw+2},138 Q100,130 ${100+sw-2},138 L${100+sw+24},270 Q100,284 ${100-sw-24},270 Z`;
     capeB = `<path d="${cp}" fill="${C[0]}" stroke="${C[2]}" stroke-width="3"/><path d="M100,150 L100,276 M${100-18},150 L${100-34},272 M${100+18},150 L${100+34},272" stroke="${C[1]}" stroke-width="3" opacity=".6"/>`;
@@ -876,6 +1066,7 @@ function avatarSVG(av, h){
       katana: `<rect x="-3" y="-10" width="6" height="34" rx="2" fill="#1f1f27"/><path d="M-3,-6 L3,0 M-3,2 L3,8 M-3,10 L3,16" stroke="#7a1f2b" stroke-width="1.5"/><ellipse cy="-12" rx="10" ry="3.5" fill="${G}" stroke="${OL}"/><path d="M-3,-14 Q-8,-72 8,-124 Q2,-72 3.5,-14 Z" fill="${ST}" stroke="${OL}"/>`,
       great:  `<rect x="-3.5" y="-10" width="7" height="36" rx="2" fill="${W}"/><circle cy="28" r="5.5" fill="${G}"/><path d="M-22,-16 L22,-16 L18,-9 L-18,-9 Z" fill="${G}" stroke="${OL}"/><path d="M-9,-16 L-9,-124 L0,-142 L9,-124 L9,-16 Z" fill="${ST}" stroke="${OL}" stroke-width="1.5"/><path d="M0,-20 L0,-124" stroke="#8b96a3" stroke-width="2"/>`,
       hammer: `<rect x="-3.5" y="-112" width="7" height="140" rx="3" fill="#3f2a1a" stroke="${OL}"/><rect x="-26" y="-138" width="52" height="30" rx="5" fill="#5b6370" stroke="#20242c" stroke-width="2"/><rect x="-26" y="-128" width="52" height="6" fill="#3b4250"/><path d="M-6,-132 L0,-124 L6,-132 L0,-114 Z" fill="#ff9f43" filter="url(#${u}gl)"/>`,
+      sovend: `<rect x="-4" y="-10" width="8" height="36" rx="2" fill="#12001f"/><circle cy="28" r="6" fill="#ff1f4b" filter="url(#${u}gl)"/><path d="M-26,-14 Q-12,-26 0,-16 Q12,-26 26,-14 L18,-8 Q0,-16 -18,-8 Z" fill="#05000a" stroke="#b026ff" stroke-width="1.5"/><ellipse cy="-14" rx="4" ry="2.6" fill="#ff1f4b" filter="url(#${u}gl)"/><path d="M-10,-18 L-12,-120 L-4,-132 L0,-158 L4,-132 L12,-120 L10,-18 Z" fill="#05000a" stroke="#ff1f4b" stroke-width="2.2" filter="url(#${u}gl)"/><path d="M0,-24 L0,-140" stroke="#b026ff" stroke-width="2" filter="url(#${u}gl)"/>`,
       vblade: `<rect x="-3.5" y="-10" width="7" height="32" rx="2" fill="#1a1030"/><circle cy="24" r="5" fill="#b26bff" filter="url(#${u}gl)"/><path d="M-18,-12 Q0,-22 18,-12 L12,-8 Q0,-14 -12,-8 Z" fill="#2a1a4a" stroke="#b26bff" stroke-width="1.2"/><path d="M-7,-14 L-9,-118 L0,-146 L9,-118 L7,-14 Z" fill="#1d1236" stroke="#b26bff" stroke-width="2" filter="url(#${u}gl)"/><path d="M0,-20 L0,-128" stroke="#e9d5ff" stroke-width="1.5" opacity=".9"/>`
     }[av.weapon] || '';
     weapon = `<g transform="translate(${wr[0]},${wr[1]+5}) rotate(-16)">${draw}</g>`;
@@ -941,6 +1132,7 @@ function avatarSVG(av, h){
     hairF = `<ellipse cx="88" cy="50" rx="9" ry="5" fill="#fff" opacity=".22"/>`;
   }
   // ---- headgear ----
+  if (av.head === 'horns') headg = `<path d="M70,52 Q52,40 50,14 Q62,28 78,40 Z" fill="#e7e5d8" stroke="#57534e" stroke-width="1.8" stroke-linejoin="round"/><path d="M130,52 Q148,40 150,14 Q138,28 122,40 Z" fill="#e7e5d8" stroke="#57534e" stroke-width="1.8" stroke-linejoin="round"/><path d="M58,30 L64,34 M60,22 L65,26 M142,30 L136,34 M140,22 L135,26" stroke="#a8a29e" stroke-width="1.5"/>`;
   if (av.head === 'headband') headg = `<path d="M63,71 Q100,56 137,71 L137,79 Q100,64 63,79 Z" fill="#d62839" stroke="${OL}" stroke-width="1.2"/><path d="M136,74 Q148,80 150,94 M136,76 Q146,86 144,100" stroke="#d62839" stroke-width="4" fill="none" stroke-linecap="round"/>`;
   if (av.head === 'circlet') headg = `<path d="M64,67 Q100,54 136,67 L136,72 Q100,59 64,72 Z" fill="#e0b040" stroke="${OL}"/><path d="M100,52 L105,59 L100,66 L95,59 Z" fill="#4fd1ff" stroke="#e0b040" stroke-width="1.5"/>`;
   if (av.head === 'crown') headg = `<path d="M73,46 L77,22 L89,35 L100,15 L111,35 L123,22 L127,46 Q100,39 73,46 Z" fill="#e8b830" stroke="#8a6410" stroke-width="1.5" stroke-linejoin="round"/><circle cx="100" cy="35" r="3.5" fill="#c0392b"/><circle cx="85" cy="40" r="2.5" fill="#4fd1ff"/><circle cx="115" cy="40" r="2.5" fill="#4fd1ff"/>`;
@@ -1866,15 +2058,12 @@ function renderStatus(){
     <div class="row between"><div class="h" style="margin:0">Stats</div>${p.points?`<span class="pill" style="color:var(--gold);border-color:var(--gold)">${p.points} points to assign</span>`:''}</div>
     ${['STR','AGI','VIT'].map(k => `<div class="stat"><div><b>${k}</b> <span class="muted" style="font-size:12px">${STAT_INFO[k]}</span></div><div class="row"><b class="num">${Math.floor(p.stats[k])}</b>${p.points?`<button class="sm" data-a="alloc" data-s="${k}">+</button>`:''}</div></div>`).join('')}
   </div>
-  <div class="panel">
-    <div class="h">Boss Trophies</div>
-    <div class="row" style="gap:8px">${Object.values(BOSSES).map(B => { const n = (p.bossWins||{})[B.id] || 0; return `<div class="trophy ${n?'':'none'}">${bossSVG(B.id,54)}<div style="font-size:12px;font-weight:700;color:${n?B.color:'var(--dim)'}">${B.name}</div><div class="muted" style="font-size:11px">${n ? `${B.title} · ×${n}` : 'Not defeated'}</div></div>`; }).join('')}</div>
-  </div>
+  ${codexPanel()}
   <div class="panel">
     <div class="h">Today</div>
     <div class="row between"><span>Daily Quest</span><b class="${q&&(q.claimed||q.skipped)?'done':''}">${q&&q.claimed?'Complete ✓':q&&q.skipped?'Skipped (Red Potion)':`${qDone}/4 tasks`}</b></div>
     <div class="row between mt"><span>Streak</span><b>${p.streak} day${p.streak===1?'':'s'} <span class="muted">(best ${p.best})</span></b></div>
-    <div class="row between mt"><span>Boss Keys</span><b style="color:${p.bossKeys?'#ff9f43':'var(--dim)'}">🗝 ${p.bossKeys||0}</b></div>
+    <div class="row between mt"><span>Boss Keys</span><b style="color:${p.bossQueue.length?'#ff9f43':'var(--dim)'}">🗝 ${p.bossQueue.length}</b></div>
     <div class="row mt" style="gap:8px">
       ${q&&!q.claimed&&!q.skipped?`<button class="grow primary" data-a="tab" data-t="quest">Open Daily Quest</button>`:''}
       <button class="grow ${q&&!q.claimed&&!q.skipped?'':'primary'}" data-a="tab" data-t="gates">${S.workout?'Return to Gate':'Enter a Gate'}</button>
@@ -1932,16 +2121,16 @@ function renderGates(){
     <p class="muted" style="margin:10px 0 0;font-size:12px">Higher ranks: more exercises, more sets, harder moves, more XP. Gates below your rank give reduced XP.</p>
   </div>`;
   if (d && d.boss){
-    const B = BOSSES[d.boss.stat], r = bossRewards(), g0 = d.items.find(x => !x.fin) || {sets:0}, dropG = GEARM[B.drop];
+    const B = bossAt(d.boss.lv), F = FOCUS_FORM[d.boss.stat], r = bossRewards(d.boss.lv), g0 = d.items.find(x => !x.fin) || {sets:0}, dropG = B.drop && !d.boss.rematch ? GEARM[B.drop] : null;
     html = bossPanel() + `
     <div class="panel sys" style="border-color:${B.color}88">
-      <div class="row" style="gap:12px">${bossSVG(B.id,84)}<div class="grow"><div class="h" style="margin:0;color:${B.color}">Boss Gate</div><b style="font-size:19px">${bossLabel(d.boss)}</b>
-        <div class="muted" style="font-size:12px">Targets your weakest stat: <b style="color:var(--text)">${B.stat}</b> · ${d.boss.splus?'S+':d.rank+'-Rank'}</div></div></div>
+      <div class="row" style="gap:12px">${bossSVG(B.id,96)}<div class="grow"><div class="h" style="margin:0;color:${B.color}">${d.boss.rematch ? 'Rematch' : B.final ? 'Final Boss' : `Boss ${BOSS_IDX[B.id]+1} of ${BOSS_LIST.length}`} · Lv ${d.boss.lv}</div><b style="font-size:19px">${bossLabel(d.boss)}</b>
+        <div class="muted" style="font-size:12px"><b style="color:var(--text)">${F.label} form</b> · targets your weakest stat, ${d.boss.stat} · ${d.boss.splus?'S+':d.rank+'-Rank'}</div></div></div>
       <p class="muted" style="font-size:13px;margin:10px 0">${B.blurb}</p>
-      <div class="kpi" style="margin-bottom:10px"><div><span class="muted">Rules</span><b style="font-size:14px;font-weight:600">${g0.sets} sets each · ${bossRest()}s rest · final phase</b></div>
-        <div><span class="muted">Rewards</span><b style="font-size:14px;font-weight:600;color:var(--gold)">+${r.xp} XP · +${r.gold}g · +3 ${B.stat}</b></div></div>
+      <div class="kpi" style="margin-bottom:10px"><div><span class="muted">Rules</span><b style="font-size:14px;font-weight:600">${g0.sets} sets each · ${bossRest()}s rest · ${d.items.find(x=>x.fin)?.target||60}s final phase</b></div>
+        <div><span class="muted">Rewards</span><b style="font-size:14px;font-weight:600;color:var(--gold)">+${r.xp} XP · +${r.gold}g · +3 ${d.boss.stat}</b></div></div>
       ${dropG && !S.p.owned[dropG.id] ? `<p style="font-size:13px;margin:0 0 8px">First win drops: <b style="color:${B.color}">${dropG.name}</b></p>` : ''}
-      ${d.items.map((it,i) => { const e = EXM[it.id]; return `<div class="exi"><div class="grow"><b>${e.name}</b><div class="muted">${it.fin ? '<span class="finale">Final phase</span> · 60 s all-out' : `${it.sets} × ${amountText(e.unit,it.target)}`}</div></div>${EQ_TAG[e.eq]?`<span class="tag" style="color:var(--gold);border-color:#5a4a1f">${EQ_TAG[e.eq]}</span>`:''}<button class="sm howbtn" data-a="howto" data-id="${e.id}" aria-label="How to do ${e.name}">?</button><button class="sm" data-a="swap" data-i="${i}" aria-label="Swap exercise">⇄</button></div>`; }).join('')}
+      ${d.items.map((it,i) => { const e = EXM[it.id]; return `<div class="exi"><div class="grow"><b>${e.name}</b><div class="muted">${it.fin ? `<span class="finale">Final phase</span> · ${it.target} s all-out` : `${it.sets} × ${amountText(e.unit,it.target)}`}</div></div>${EQ_TAG[e.eq]?`<span class="tag" style="color:var(--gold);border-color:#5a4a1f">${EQ_TAG[e.eq]}</span>`:''}<button class="sm howbtn" data-a="howto" data-id="${e.id}" aria-label="How to do ${e.name}">?</button><button class="sm" data-a="swap" data-i="${i}" aria-label="Swap exercise">⇄</button></div>`; }).join('')}
       <p class="muted" style="font-size:12px;margin:10px 0 0">Your key is only used if you win. Retreat any time and keep it.</p>
       <div class="row mt" style="gap:8px"><button class="grow" data-a="bosscancel">Back</button><button class="grow primary" data-a="start" style="border-color:${B.color}">Fight!</button></div>
     </div>`;
@@ -1964,17 +2153,18 @@ function renderGates(){
 }
 
 function bossPanel(){
-  const p = S.p, keys = p.bossKeys || 0;
+  const p = S.p, keys = p.bossQueue.length;
   if (S.draft && S.draft.boss) return '';
   if (!keys){
-    const next = (p.keysGranted || 0) + 5, prev = next - 5, pct = Math.min(100, 100*(p.level - prev)/5);
-    return `<div class="panel"><div class="row between"><div class="h" style="margin:0">Boss Gate</div><span class="pill">🗝 0 keys</span></div>
-      <p class="muted" style="font-size:13px;margin:8px 0 6px">Earn a Boss Key every 5 levels. Next key at <b style="color:var(--text)">level ${next}</b>.</p><div class="bar"><i style="width:${pct}%"></i></div></div>`;
+    const next = (p.keysGranted || 0) + 5, prev = next - 5, pct = Math.min(100, 100*(p.level - prev)/5), nb = bossAt(next), known = next <= 100;
+    return `<div class="panel"><div class="row" style="gap:12px"><div style="filter:brightness(0);opacity:.7">${bossSVG(nb.id,58)}</div><div class="grow"><div class="row between"><div class="h" style="margin:0">Boss Gate</div><span class="pill">🗝 0</span></div>
+      <p class="muted" style="font-size:13px;margin:6px 0">${known ? `Something stirs… the next boss appears at <b style="color:var(--text)">level ${next}</b>.` : `Next rematch key at <b style="color:var(--text)">level ${next}</b>.`}</p><div class="bar"><i style="width:${pct}%"></i></div></div></div></div>`;
   }
-  const B = BOSSES[weakestStat()], cfg = bossConfig();
-  return `<div class="panel" style="border-color:${B.color}88;box-shadow:0 0 22px ${B.color}22">
-    <div class="row" style="gap:12px">${bossSVG(B.id,76)}<div class="grow"><div class="row between"><div class="h" style="margin:0;color:${B.color}">Boss Gate</div><span class="pill" style="color:#ff9f43;border-color:#5a3a1a">🗝 ${keys}</span></div>
-      <b style="font-size:18px">${cfg.splus?'S+ ':''}${B.name}</b><div class="muted" style="font-size:12px">Targets your weakest stat: <b style="color:var(--text)">${B.stat}</b></div></div></div>
+  const lv = nextBossLv(), D = bossAt(lv), st = weakestStat(), cfg = bossConfig(lv);
+  return `<div class="panel" style="border-color:${D.color}88;box-shadow:0 0 22px ${D.color}22">
+    <div class="row" style="gap:12px">${bossSVG(D.id,84)}<div class="grow"><div class="row between"><div class="h" style="margin:0;color:${D.color}">${lv > 100 ? 'Rematch' : D.final ? 'Final Boss' : 'Boss Gate'} · Lv ${lv}</div><span class="pill" style="color:#ff9f43;border-color:#5a3a1a">🗝 ${keys}</span></div>
+      <b style="font-size:18px">${cfg.splus?'S+ ':''}${D.name}</b><div class="muted" style="font-size:12px">${FOCUS_FORM[st].label} form · targets ${st}</div></div></div>
+    <p class="muted" style="font-size:13px;margin:10px 0 0">${D.blurb}</p>
     <button class="full primary mt" data-a="bossgen">Challenge the boss</button></div>`;
 }
 
@@ -1984,7 +2174,7 @@ function renderWorkout(){
   if (w.warm && !(T && T.kind === 'warm')) startWarmStep();
   const timed = e.unit === 'sec' || it.fin;
   const finTitle = it.fin ? `<div class="h finale">⚠ Final phase</div>` : `<div class="h">Set ${it.done+1} of ${it.sets}</div>`;
-  const finText = it.fin ? `<p style="font-weight:700;margin:4px 0 8px">${e.unit === 'sec' ? 'Give it everything for the full 60 seconds!' : 'As many reps as you can in 60 seconds!'}</p>` : '';
+  const finText = it.fin ? `<p style="font-weight:700;margin:4px 0 8px">${e.unit === 'sec' ? `Give it everything for the full ${it.target} seconds!` : `As many reps as you can in ${it.target} seconds!`}</p>` : '';
   let main;
   if (w.warm){
     const L = warmList(w), step = L[w.warm.i] || L[L.length-1];
@@ -2006,23 +2196,23 @@ function renderWorkout(){
   }
   let head;
   if (w.boss){
-    const B = BOSSES[w.boss.stat], hp = Math.round(100*(1 - done/total)), hit = Date.now() - (w.lastHit || 0) < 700;
+    const B = bossAt(w.boss.lv), hp = Math.round(100*(1 - done/total)), hit = Date.now() - (w.lastHit || 0) < 700;
     const dmg = Math.round(100/total);
     head = `<div class="row" style="gap:12px;margin-bottom:12px"><div class="bossport ${hit?'hit':''}">${bossSVG(B.id,72)}${hit?`<div class="dmg">−${dmg}</div>`:''}</div>
       <div class="grow"><div class="row between"><b style="color:${B.color}">${bossLabel(w.boss)}</b><span class="muted num">HP ${hp}%</span></div>
       <div class="bar hp" style="margin-top:6px;height:12px"><i style="width:${hp}%"></i></div>
-      <div class="muted" style="font-size:12px;margin-top:5px">${w.boss.splus?'S+':w.rank+'-Rank'} boss · ${w.rest}s rest · ${done}/${total} hits</div></div></div>`;
+      <div class="muted" style="font-size:12px;margin-top:5px">${FOCUS_FORM[w.boss.stat].label} form · ${w.boss.splus?'S+':w.rank+'-Rank'} · ${w.rest}s rest · ${done}/${total} hits</div></div></div>`;
   } else {
     head = `<div class="row between"><div class="h" style="margin:0"><span style="color:${RANK_COLORS[RANKS.indexOf(w.rank)]}">${w.rank}-Rank</span> ${FOCUS[w.focus].label} Gate</div><span class="muted num">${done}/${total} sets</span></div>
     <div class="bar" style="margin:10px 0 14px"><i style="width:${100*done/total}%"></i></div>`;
   }
   return `
-  <div class="panel sys" ${w.boss?`style="border-color:${BOSSES[w.boss.stat].color}88"`:''}>
+  <div class="panel sys" ${w.boss?`style="border-color:${bossAt(w.boss.lv).color}88"`:''}>
     ${head}
     ${main}
   </div>
   <div class="panel">
-    ${w.items.map((x,i) => { const xe = EXM[x.id], ok = x.done >= x.sets; return `<div class="exi" data-a="jump" data-i="${i}" style="${i===w.idx?'color:var(--glow)':''}"><div class="grow"><b>${xe.name}</b><div class="muted">${x.fin ? '<span class="finale">Final phase</span> · 60 s' : `${x.sets} × ${amountText(xe.unit,x.target)}`}</div></div><span class="num ${ok?'done':'muted'}">${ok?'✓':`${x.done}/${x.sets}`}</span></div>`; }).join('')}
+    ${w.items.map((x,i) => { const xe = EXM[x.id], ok = x.done >= x.sets; return `<div class="exi" data-a="jump" data-i="${i}" style="${i===w.idx?'color:var(--glow)':''}"><div class="grow"><b>${xe.name}</b><div class="muted">${x.fin ? `<span class="finale">Final phase</span> · ${x.target} s` : `${x.sets} × ${amountText(xe.unit,x.target)}`}</div></div><span class="num ${ok?'done':'muted'}">${ok?'✓':`${x.done}/${x.sets}`}</span></div>`; }).join('')}
   </div>
   <div class="row" style="gap:8px"><button class="grow" data-a="skipex">Skip exercise</button><button class="grow ${done===total?'primary':''}" data-a="finish">${w.boss?'Retreat':'Finish Gate'}</button></div>`;
 }
@@ -2070,7 +2260,7 @@ function renderShop(){
     </div>`; }).join('');
   } else {
     list = GEAR.filter(g => g.slot === shopCat).map(g => {
-      const isBoss = g.rank === 'BOSS', bossFor = isBoss ? Object.values(BOSSES).find(B => B.drop === g.id) : null;
+      const isBoss = g.rank === 'BOSS', bossFor = isBoss ? BOSS_LIST.find(B => B.drop === g.id) : null;
       const gi = isBoss ? 5 : RANKS.indexOf(g.rank), owned = !!p.owned[g.id], unlocked = !isBoss && pr >= gi, can = p.gold >= g.price, worn = p.avatar[g.slot] === g.id;
       const preview = Object.assign({}, p.avatar, {[g.slot]: g.id});
       let btn;
@@ -2110,7 +2300,7 @@ function renderLog(){
       <div><span class="muted">Gold earned</span><b style="color:var(--gold)">${(p.goldEarned||0).toLocaleString()}</b></div>
       <div><span class="muted">Potions used</span><b>${c.potions||0}</b></div>
       <div><span class="muted">Bosses defeated</span><b style="color:#ff9f43">${c.bosses||0}</b></div>
-      <div><span class="muted">Boss Keys</span><b>🗝 ${p.bossKeys||0}</b></div>
+      <div><span class="muted">Boss Keys</span><b>🗝 ${p.bossQueue.length}</b></div>
     </div>
   </div>
   <div class="panel listlog">
@@ -2153,7 +2343,7 @@ function renderSettings(){
     <input type="file" id="fileIn" accept="application/json,.json,text/plain" hidden>
     <button class="full danger mt" data-a="reset">Reset all progress</button>
   </div>
-  <p class="muted center" style="font-size:12px">Ascend v1.6 · works offline</p>`;
+  <p class="muted center" style="font-size:12px">Ascend v1.7 · works offline</p>`;
 }
 
 /* ================= ACTIONS ================= */
@@ -2198,7 +2388,7 @@ const A = {
   pickfit: d => { introFit = +d.i; document.querySelectorAll('#fitchips .chip').forEach((c,i) => c.classList.toggle('on', i === introFit)); },
   register: () => {
     const name = ($('#nm').value || '').trim() || 'Player';
-    S.p = {name, fit:introFit, level:1, xp:0, stats:{STR:10,AGI:10,VIT:10}, points:0, streak:0, best:0, totalXP:0, gold:0, goldEarned:0, items:{red:0}, avatar:defaultAvatar(introG), owned:{}, bossKeys:0, keysGranted:0, trained:{STR:0,AGI:0,VIT:0}, bossWins:{}, created:Date.now()};
+    S.p = {name, fit:introFit, level:1, xp:0, stats:{STR:10,AGI:10,VIT:10}, points:0, streak:0, best:0, totalXP:0, gold:0, goldEarned:0, items:{red:0}, avatar:defaultAvatar(introG), owned:{}, bossKeys:0, bossQueue:[], keysGranted:0, trained:{STR:0,AGI:0,VIT:0}, bossWins:{}, created:Date.now()};
     S.quest = newQuest(todayStr());
     log('level', 'Became a Player', 0);
     save(); tab = 'status'; render();
@@ -2245,10 +2435,18 @@ const A = {
   },
   start: () => {
     const d = S.draft; if (!d) return;
-    if (d.boss && !(S.p.bossKeys > 0)) return;
+    if (d.boss && !S.p.bossQueue.includes(d.boss.lv)) return;
     modal({title:'Warm Up First', body:warmBody(d.items), btns:[{label:'Skip', fn:() => startGate(false)}, {label:'Guided warm-up', primary:true, fn:() => startGate(true)}]});
   },
   bossgen: () => generateBoss(),
+  codex: d => {
+    const b = BOSS_LIST[BOSS_IDX[d.id]], p = S.p, won = (p.bossWins||{})[b.id] || 0, seen = won || p.keysGranted >= b.lv;
+    const g = b.drop ? GEARM[b.drop] : null;
+    modal({title: seen ? `Lv ${b.lv} · ${b.name}` : `Lv ${b.lv} · ???`, body: seen ? `<div class="center"><div class="avstage" style="height:170px;align-items:center;border-color:${b.color}55">${bossSVG(b.id,150)}</div>
+      <p class="muted">${b.blurb}</p><p>${won ? `<b style="color:var(--gold)">Defeated ×${won}</b> · Title: <b>${b.title}</b>` : '<span class="muted">Not yet defeated</span>'}</p>
+      ${g ? `<p class="muted" style="font-size:13px">First-win drop: <b style="color:${b.color}">${g.name}</b>${p.owned[g.id]?' ✓':''}</p>` : ''}</div>`
+      : `<div class="center"><div class="avstage" style="height:170px;align-items:center"><div style="filter:brightness(0)">${bossSVG(b.id,150)}</div></div><p class="muted">Reach level ${b.lv} to reveal this boss.</p></div>`});
+  },
   bosscancel: () => { S.draft = null; save(); render(); },
   warmnext: () => { const w = S.workout; if (!w || !w.warm) return; w.warm.i++; T = null; startWarmStep(); save(); render(); },
   warmskip: () => { const w = S.workout; if (!w) return; w.warm = null; T = null; save(); render(); },
@@ -2310,7 +2508,7 @@ function importSave(text){
     const s = JSON.parse(text);
     if (!s || !s.v || !s.p || typeof s.p.level !== 'number') throw new Error('bad');
     confirmBox('Import save?', `<p>Replace current progress with <b>${esc(s.p.name)}</b> — Lv ${s.p.level}?</p>`, 'Import', () => {
-      S = mergeSave(s); T = null; save(); rollover(); tab = 'status'; render();
+      S = mergeSave(s); migrateBossQueue(S); T = null; save(); rollover(); tab = 'status'; render();
       modal({title:'Imported', body:'<p>Save loaded.</p>'});
     });
   } catch(e){ modal({title:'Import failed', cls:'bad', body:"<p>That doesn't look like an Ascend save.</p>"}); }
@@ -2342,6 +2540,8 @@ document.addEventListener('visibilitychange', () => {
 });
 
 /* ================= BOOT ================= */
+try { migrateBossQueue(S); } catch(e){ console.log('boss migration failed', e); }
+if (S.p && !Array.isArray(S.p.bossQueue)){ S.p.bossQueue = []; S.p.keysGranted = S.p.keysGranted || 0; }
 rollover();
 if (S.workout) keepAwake(true);
 render();
