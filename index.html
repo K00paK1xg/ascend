@@ -381,9 +381,12 @@ function mergeSave(s){ const b = blank(); const out = Object.assign(b, s); out.s
     out.p.bossWins = out.p.bossWins || {};
     out._needsBossMigration = true;
     out.p.trained = out.p.trained || {STR:Math.max(0,out.p.stats.STR-10), AGI:Math.max(0,out.p.stats.AGI-10), VIT:Math.max(0,out.p.stats.VIT-10)};
+    if (!out.p.trainedUL) out.p.trainedUL = {upper:out.p.trained.STR/2, lower:out.p.trained.STR/2};
+    if (!out.p.assigned){ const a = k => Math.max(0, Math.round(out.p.stats[k] - 10 - out.p.trained[k])); out.p.assigned = {STR:a('STR'), AGI:a('AGI'), VIT:a('VIT')}; }
     out.p.bossWins = out.p.bossWins || {}; }
   return out; }
-function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){ console.log('save failed', e); } }
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){ console.log('save failed', e); }
+  if (typeof checkPhysique === 'function' && !PHYS_CHECKING) { try { checkPhysique(); } catch(e){ console.log('physique check failed', e); } } }
 function addGold(n){ n = Math.round(n); if (n > 0){ S.p.gold += n; S.p.goldEarned += n; } return n; }
 function log(kind, text, xp, gold){ S.logs.unshift({t:Date.now(), kind, text, xp:xp||0, gold:gold||0}); if (S.logs.length > 400) S.logs.length = 400; }
 
@@ -432,7 +435,7 @@ function claimQuest(silent){
   const q = S.quest; if (!q || q.claimed || !questComplete(q)) return;
   const p = S.p, r = questReward();
   q.claimed = true; p.streak++; p.best = Math.max(p.best, p.streak); S.counts.quests++;
-  ['STR','AGI','VIT'].forEach(k => { p.stats[k] += 1; p.trained[k] += 1; });
+  ['STR','AGI','VIT'].forEach(k => { p.stats[k] += 1; p.trained[k] += 1; }); p.trainedUL.upper += 0.5; p.trainedUL.lower += 0.5;
   log('quest', `Daily Quest complete (streak ${p.streak})`, r.xp);
   if (!silent) modal({title:'Quest Complete', cls:'gold', body:`<div class="center"><div class="big" style="color:var(--gold)">+${r.xp} XP</div><p>+1 STR · +1 AGI · +1 VIT</p><p class="muted">Streak: ${p.streak} day${p.streak===1?'':'s'}${r.bonus?` (+${Math.round(r.bonus*100)}% streak bonus)`:''}</p></div>`});
   addXP(r.xp);
@@ -536,7 +539,7 @@ function finishGate(){
   if (w.boss){ finishBoss(w, done, total); return; }
   if (done === 0){ save(); render(); return; }
   const xp = gateXP(w, completion), p = S.p;
-  w.items.forEach(i => { const k = STAT_OF[EXM[i.id].group], g = 0.4 * (i.done/i.sets); p.stats[k] += g; p.trained[k] += g; });
+  w.items.forEach(i => { const grp = EXM[i.id].group, k = STAT_OF[grp], g = 0.4 * (i.done/i.sets); p.stats[k] += g; p.trained[k] += g; if (grp === 'upper' || grp === 'lower') p.trainedUL[grp] += g; });
   S.counts.workouts++;
   const mins = Math.max(1, Math.round((Date.now() - w.started)/60000));
   const cleared = completion >= 1;
@@ -792,8 +795,8 @@ function finishBoss(w, done, total){
   p.bossKeys = p.bossQueue.length;
   S.counts.bosses = (S.counts.bosses || 0) + 1;
   p.bossWins[D.id] = (p.bossWins[D.id] || 0) + 1;
-  w.items.forEach(i => { const k = STAT_OF[EXM[i.id].group]; p.stats[k] += 0.4; p.trained[k] += 0.4; });
-  p.stats[w.boss.stat] += 3; p.trained[w.boss.stat] += 3;
+  w.items.forEach(i => { const grp = EXM[i.id].group, k = STAT_OF[grp]; p.stats[k] += 0.4; p.trained[k] += 0.4; if (grp === 'upper' || grp === 'lower') p.trainedUL[grp] += 0.4; });
+  p.stats[w.boss.stat] += 3; p.trained[w.boss.stat] += 3; if (w.boss.stat === 'STR'){ p.trainedUL.upper += 1.5; p.trainedUL.lower += 1.5; }
   const r = bossRewards(w.boss.lv), gold = addGold(r.gold);
   let drop = '';
   const g = D.drop && !w.boss.rematch ? GEARM[D.drop] : null;
@@ -933,6 +936,48 @@ function tick(){
   if (qt){ const mid = new Date(); mid.setHours(24,0,0,0); qt.textContent = fmtHMS(mid - Date.now()); }
 }
 
+/* ================= PHYSIQUE ================= */
+// Each body area has 5 stages (0-4). Overall size comes from level; shape comes from training.
+// Earned training counts fully, points you assign yourself count at half value.
+const PHYS_T = [0, 8, 25, 55, 100];   // training score needed for each area stage
+const PHYS_AREAS = [['up','Upper body','Push, pull and arm work'],['lo','Legs','Squats, lunges and leg work'],['core','Core','Core work and Daily Quests'],['agi','Athletic build','Cardio and explosive work']];
+const PHYS_NAMES = ['Untrained','Fit','Athletic','Strong','Heroic'];
+const areaStage = v => PHYS_T.reduce((s, t, i) => v >= t ? i : s, 0);
+const levelStage = l => l >= 70 ? 4 : l >= 45 ? 3 : l >= 25 ? 2 : l >= 10 ? 1 : 0;
+function physScores(p){
+  const t = p.trained || {STR:0,AGI:0,VIT:0}, ul = p.trainedUL || {upper:t.STR/2, lower:t.STR/2}, as = p.assigned || {STR:0,AGI:0,VIT:0};
+  return {up: ul.upper + as.STR*0.25, lo: ul.lower + as.STR*0.25, core: t.VIT + as.VIT*0.5, agi: t.AGI + as.AGI*0.5};
+}
+function physique(p){
+  p = p || (typeof S !== 'undefined' && S.p); if (!p) return {up:0, lo:0, core:0, agi:0};
+  const sc = physScores(p), L = levelStage(p.level), o = {};
+  for (const k in sc) o[k] = Math.min(4, Math.round(0.35*L + 0.65*areaStage(sc[k])));
+  return o;
+}
+var PHYS_CHECKING = false;   // var: safe to read even before this line runs
+function checkPhysique(){
+  if (!S.p || PHYS_CHECKING) return;
+  const now = physique(), prev = S.p.physStage;
+  S.p.physStage = now;
+  if (!prev) return;
+  const ups = PHYS_AREAS.filter(([k]) => now[k] > prev[k]);
+  if (!ups.length) return;
+  PHYS_CHECKING = true; save(); PHYS_CHECKING = false;
+  modal({title:'Physique Evolved', cls:'gold', body:`<div class="center"><div class="avstage" style="height:190px;overflow:hidden;margin-bottom:10px">${avatarSVG(S.p.avatar,190)}</div>
+    ${ups.map(([k,label]) => `<p style="margin:4px 0"><b>${label}</b> → <b style="color:var(--gold)">${PHYS_NAMES[now[k]]}</b></p>`).join('')}
+    <p class="muted" style="font-size:13px">Your training is showing.</p></div>`});
+}
+function physiquePanel(){
+  const p = S.p, ph = physique(), sc = physScores(p);
+  return `<div class="panel"><div class="h">Physique</div>
+    ${PHYS_AREAS.map(([k,label,hint]) => { const a = areaStage(sc[k]), next = PHYS_T[a+1], prev = PHYS_T[a];
+      const pct = next ? Math.min(100, 100*(sc[k]-prev)/(next-prev)) : 100;
+      return `<div style="padding:7px 0;border-bottom:1px solid rgba(29,53,87,.6)"><div class="row between"><span><b>${label}</b> <span class="muted" style="font-size:12px">${hint}</span></span><b style="color:${ph[k]>=3?'var(--gold)':'var(--text)'}">${PHYS_NAMES[ph[k]]}</b></div>
+        <div class="row" style="gap:4px;margin-top:6px">${[0,1,2,3,4].map(i => `<div style="flex:1;height:6px;border-radius:3px;background:${i<=ph[k]?'var(--glow)':'#0a1426'};${i<=ph[k]?'box-shadow:0 0 6px var(--glow)':''}"></div>`).join('')}</div>
+        <div class="muted" style="font-size:11px;margin-top:4px">${next ? `Training ${Math.floor(pct)}% to next stage` : 'Training maxed'}</div></div>`; }).join('')}
+    <p class="muted" style="font-size:12px;margin:8px 0 0">Size grows with your level. Shape grows with what you train. Points you assign count at half value.</p></div>`;
+}
+
 /* ================= AVATAR ================= */
 const SKINS = ['#ffe3cc','#f7d1b0','#ecbb93','#d9a273','#c08552','#9a6338','#74462a','#4e2f1d'];
 const HAIRC = ['#1b1b1f','#3b2418','#6b4226','#a5662f','#d9a441','#efd9a0','#b8bcc6','#f4f4f4','#c0392b','#2f6fd6','#7b4fd6','#2fb38f','#ff7eb6','#ff8c1a','#1e2a5a','#7a1f2b'];
@@ -951,7 +996,7 @@ const AV_OPTS = {
   fh:   [['none','None'],['mustache','Mustache'],['goatee','Goatee'],['chinstrap','Chinstrap'],['beard','Full beard']],
   acc:  [['none','None'],['glasses','Glasses'],['round','Round glasses'],['shades','Sunglasses'],['eyepatch','Eye patch'],['earrings','Earrings']],
   mark: [['none','None'],['blush','Blush'],['freckles','Freckles'],['scar','Scar'],['stubble','Stubble'],['warpaint','War paint'],['bandage','Bandage'],['mole','Beauty mark']],
-  top:  [['tee','T-shirt'],['vneck','V-neck'],['hoodie','Hoodie'],['tank','Tank top'],['jacket','Jacket'],['track','Track jacket'],['gi','Martial arts gi']],
+  top:  [['tee','T-shirt'],['vneck','V-neck'],['compress','Compression shirt'],['hoodie','Hoodie'],['tank','Tank top'],['jacket','Jacket'],['track','Track jacket'],['gi','Martial arts gi']],
   bottom:[['pants','Pants'],['joggers','Joggers'],['shorts','Shorts']]
 };
 const GEAR = [
@@ -991,7 +1036,9 @@ const mirror = s => `<g transform="translate(200,0) scale(-1,1)">${s}</g>`;
 function avatarSVG(av, h){
   const u = 'av' + (++AVU);
   const fem = av.g === 'f';
-  const sw = fem ? 32 : 38, ww = fem ? 24 : 30, hw = 31, armW = fem ? 12 : 14;
+  const ph = av.phys || physique(), pu = ph.up || 0, pl = ph.lo || 0, pc0 = ph.core || 0, pa = ph.agi || 0;
+  const sw = (fem ? 32 : 38) + pu*2.6, ww = (fem ? 24 : 30) + pu*0.6 - Math.min(7, pc0*0.9 + pa*1.1), hw = 31 + pl*1.3, armW = (fem ? 12 : 14) + pu*0.9;
+  const armWU = armW + pu*1.3;   // upper arm (biceps/shoulders) grows faster than forearms
   const skin = SKINS[av.skin] || SKINS[2], skD = shade(skin,-.2);
   const hc = HAIRC[av.hairC] || HAIRC[0], hcD = shade(hc, hc === '#1b1b1f' ? .25 : -.35);
   const ec = EYEC[av.eyeC] || EYEC[0];
@@ -1061,19 +1108,23 @@ function avatarSVG(av, h){
   if (HAIR.locs) hairB += [62,70,78,86,114,122,130,138].map((x, i) => { const d = `M${x},70 Q${x + (x < 100 ? -6 : 6)},110 ${x + (x < 100 ? -4 : 4)},${148 + (i%3)*8}`; return `<path d="${d}" stroke="${hcD}" stroke-width="9" fill="none" stroke-linecap="round"/><path d="${d}" stroke="${hc}" stroke-width="6.5" fill="none" stroke-linecap="round"/>`; }).join('');
 
   // ---- legs ----
-  const legL = `M${100-hw+1},204 L99,204 L97,276 L${100-hw+7},276 Z`;
+  const qd = pl*2.4, cd = pl*1.4 + pa*0.6, qi = pl*0.9;
+  const legL = `M${100-hw+1},204 Q${100-hw-qd},224 ${100-hw+3},240 Q${100-hw+2-cd},254 ${100-hw+7},276 L97,276 Q${99+qi*0.4},252 98,240 Q${99+qi},222 99,204 Z`;
   const shoe = SHOES[av.shoeC] || SHOES[0];
   if (av.bottom === 'shorts'){
-    const legS = `M${100-hw+4},234 L98,234 L97,276 L${100-hw+7},276 Z`, shortsL = `M${100-hw+1},204 L99,204 L98.5,240 L${100-hw+3},240 Z`;
-    legs = `<path d="${legS}" fill="${skin}" stroke="${OL}" stroke-width="1.5"/>${mirror(`<path d="${legS}" fill="${skin}" stroke="${OL}" stroke-width="1.5"/>`)}<path d="${shortsL}" fill="${pc}" stroke="${OL}" stroke-width="1.5"/>${mirror(`<path d="${shortsL}" fill="${pc}" stroke="${OL}" stroke-width="1.5"/>`)}`;
+    const shortsL = `M${100-hw+1},204 Q${100-hw-qd},224 ${100-hw+2.5},241 L98,241 Q${99+qi},222 99,204 Z`;
+    const calfLine = pl >= 2 ? `<path d="M${100-hw+5-cd*0.6},250 Q${100-hw+8},258 ${100-hw+7},268" stroke="${skD}" stroke-width="1.3" fill="none"/>` : '';
+    legs = `<path d="${legL}" fill="${skin}" stroke="${OL}" stroke-width="1.5"/>${calfLine}${mirror(`<path d="${legL}" fill="${skin}" stroke="${OL}" stroke-width="1.5"/>${calfLine}`)}<path d="${shortsL}" fill="${pc}" stroke="${OL}" stroke-width="1.5"/>${mirror(`<path d="${shortsL}" fill="${pc}" stroke="${OL}" stroke-width="1.5"/>`)}`;
   } else {
     legs = `<path d="${legL}" fill="${pc}" stroke="${OL}" stroke-width="1.5"/>${mirror(`<path d="${legL}" fill="${pc}" stroke="${OL}" stroke-width="1.5"/>`)}<path d="M100,206 L99,230" stroke="${pcD}" stroke-width="1.5"/>`;
     if (av.bottom === 'joggers'){ const cuff = `<rect x="${100-hw+6}" y="266" width="${hw-7}" height="9" rx="3" fill="${pcD}"/><path d="M${100-hw+3},210 L${100-hw+6},264" stroke="#e5e7eb" stroke-width="1.6" opacity=".8"/>`; legs += cuff + mirror(cuff); }
   }
+  if (av.bottom !== 'shorts' && pl >= 3) { const ql = `<path d="M${100-hw+4},214 Q${100-hw+9-qd*0.3},226 ${100-hw+8},236" stroke="${pcD}" stroke-width="1.4" fill="none"/>`; legs += ql + mirror(ql); }
   legs += `<ellipse cx="${(100-hw+7+97)/2-3}" cy="280" rx="15" ry="7" fill="${shoe}" stroke="${OL}"/>${mirror(`<ellipse cx="${(100-hw+7+97)/2-3}" cy="280" rx="15" ry="7" fill="${shoe}" stroke="${OL}"/>`)}`;
 
   // ---- neck ----
-  neck = `<rect x="90" y="110" width="20" height="30" rx="6" fill="${skD}"/>`;
+  neck = `<rect x="${90-pu*0.8}" y="110" width="${20+pu*1.6}" height="30" rx="6" fill="${skD}"/>`;
+  if (pu >= 2) neck += `<path d="M${88-pu*2},140 Q${94-pu},131 ${92},126 M${112+pu*2},140 Q${106+pu},131 ${108},126" stroke="${skD}" stroke-width="${3+pu}" fill="none" stroke-linecap="round"/>`;  // traps
 
   // ---- torso / clothing ----
   if (av.top === 'tank'){
@@ -1082,6 +1133,7 @@ function avatarSVG(av, h){
   } else {
     torso += `<path d="${torsoPath}" fill="${tc}" stroke="${OL}" stroke-width="1.5"/>`;
     if (av.top === 'tee') torso += `<path d="M86,133 Q100,148 114,133 Q100,138 86,133Z" fill="${skD}"/>`;
+    if (av.top === 'compress') torso += `<path d="M88,132 Q100,142 112,132 L112,129 Q100,138 88,129Z" fill="${tcD}"/><path d="M${100-sw+4},146 L${100-ww},190 M${100+sw-4},146 L${100+ww},190" stroke="${shade(tc,.15)}" stroke-width="2" opacity=".6"/>`;
     if (av.top === 'vneck') torso += `<path d="M87,133 L100,156 L113,133 Q100,138 87,133Z" fill="${skD}"/><path d="M87,133 L100,156 L113,133" stroke="${tcD}" stroke-width="2" fill="none"/>`;
     if (av.top === 'gi') torso += `<path d="M86,134 L112,190" stroke="${tcD}" stroke-width="7"/><path d="M114,134 L98,170" stroke="${tcD}" stroke-width="7"/><path d="M90,134 L100,150 L110,134 Q100,138 90,134Z" fill="${skD}"/><rect x="${100-ww-3}" y="190" width="${2*ww+6}" height="9" fill="#111"/><path d="M104,198 L98,214 M108,198 L112,214" stroke="#111" stroke-width="4" stroke-linecap="round"/>`;
     if (av.top === 'track') torso += `<path d="M90,132 Q100,140 110,132 L110,128 Q100,134 90,128Z" fill="${tcD}"/><path d="M100,134 L100,210" stroke="#e5e7eb" stroke-width="1.8"/><rect x="98" y="140" width="4" height="6" rx="1" fill="#e5e7eb"/>`;
@@ -1089,15 +1141,30 @@ function avatarSVG(av, h){
     if (av.top === 'hoodie') torso += `<path d="M72,141 Q100,162 128,141 Q120,126 100,128 Q80,126 72,141Z" fill="${tcD}" stroke="${OL}" stroke-width="1.2"/><path d="M83,186 L117,186 L121,205 L79,205 Z" fill="${shade(tc,-.1)}" stroke="${tcD}" stroke-width="1.5"/><path d="M94,148 L93,170 M106,148 L107,170" stroke="#e5e7eb" stroke-width="1.8" stroke-linecap="round"/>`;
   }
 
+  // ---- muscle definition (shows through fitted tops) ----
+  if (['tank','tee','vneck','compress'].includes(av.top) && !av.armor){
+    const mc = av.top === 'tank' || av.top === 'compress' ? tcD : tcD, op = .55;
+    if (pu >= 2) torso += `<path d="M${100-sw+9},150 Q${100-sw/2+2},${161+pu} 99,156 M${100+sw-9},150 Q${100+sw/2-2},${161+pu} 101,156" stroke="${mc}" stroke-width="1.6" fill="none" opacity="${op}"/>`;
+    if (pc0 >= 2){
+      const rows = pc0 >= 3 ? [168,178,188] : [172,184];
+      torso += `<path d="M100,${pc0>=3?160:164} L100,196 ${rows.map(y => `M${94-pc0*0.5},${y} Q97,${y+2} 100,${y} Q103,${y+2} ${106+pc0*0.5},${y}`).join(' ')}" stroke="${mc}" stroke-width="1.4" fill="none" opacity="${op}"/>`;
+      if (pc0 >= 4) torso += `<path d="M${100-ww+1},170 Q${100-ww+5},184 ${100-ww+2},198 M${100+ww-1},170 Q${100+ww-5},184 ${100+ww-2},198" stroke="${mc}" stroke-width="1.3" fill="none" opacity="${op}"/>`;
+    }
+  }
   // ---- arms ----
-  arms = stroke(armPath, skin, armW);
-  if (av.top === 'tee') arms += stroke(`M${sh[0]},${sh[1]} Q${sh[0]-6},${sh[1]+8} ${sh[0]-9},${sh[1]+20}`, tc, armW+4);
-  if (av.top === 'vneck') arms += stroke(`M${sh[0]},${sh[1]} Q${sh[0]-6},${sh[1]+8} ${sh[0]-9},${sh[1]+20}`, tc, armW+4);
-  if (av.top === 'gi') arms += stroke(`M${sh[0]},${sh[1]} Q${el[0]-1},${el[1]-4} ${el[0]-2},${el[1]+8}`, tc, armW+6);
-  if (av.top === 'hoodie' || av.top === 'jacket' || av.top === 'track') arms += stroke(`M${sh[0]},${sh[1]} Q${el[0]},${el[1]} ${wr[0]+0.6},${wr[1]-4}`, tc, armW+3);
+  const mid = [0.25*sh[0] + 0.5*el[0] + 0.25*wr[0], 0.25*sh[1] + 0.5*el[1] + 0.25*wr[1]];
+  const upperPath = `M${sh[0]},${sh[1]} Q${(sh[0]+el[0])/2},${(sh[1]+el[1])/2} ${mid[0].toFixed(1)},${mid[1].toFixed(1)}`;
+  arms = stroke(armPath, skin, armW) + (pu ? stroke(upperPath, skin, armWU) : '');
+  if (pu >= 2) arms += `<path d="M${sh[0]-armWU*0.15},${sh[1]+10} Q${sh[0]-armWU*0.5},${sh[1]+18} ${mid[0]-1},${mid[1]-2}" stroke="${skD}" stroke-width="1.3" fill="none"/>`;  // biceps line
+  if (pu >= 3) arms += `<path d="M${sh[0]+2},${sh[1]-3} Q${sh[0]-armWU*0.6},${sh[1]-1} ${sh[0]-armWU*0.5},${sh[1]+9}" stroke="${skD}" stroke-width="1.3" fill="none"/>`;  // delt line
+  if (av.top === 'tee') arms += stroke(`M${sh[0]},${sh[1]} Q${sh[0]-6},${sh[1]+8} ${sh[0]-9},${sh[1]+20}`, tc, armWU+4);
+  if (av.top === 'vneck') arms += stroke(`M${sh[0]},${sh[1]} Q${sh[0]-6},${sh[1]+8} ${sh[0]-9},${sh[1]+20}`, tc, armWU+4);
+  if (av.top === 'compress') arms += stroke(`M${sh[0]},${sh[1]} Q${el[0]},${el[1]} ${wr[0]+0.6},${wr[1]-4}`, tc, armW+1) + (pu ? stroke(upperPath, tc, armWU+1) : '');
+  if (av.top === 'gi') arms += stroke(`M${sh[0]},${sh[1]} Q${el[0]-1},${el[1]-4} ${el[0]-2},${el[1]+8}`, tc, armWU+6);
+  if (av.top === 'hoodie' || av.top === 'jacket' || av.top === 'track') arms += stroke(`M${sh[0]},${sh[1]} Q${el[0]},${el[1]} ${wr[0]+0.6},${wr[1]-4}`, tc, armW+3) + (pu ? stroke(upperPath, tc, armWU+3) : '');
   if (av.top === 'track') arms += `<path d="M${sh[0]-4},${sh[1]+2} Q${el[0]-5},${el[1]} ${wr[0]-4},${wr[1]-6}" stroke="#e5e7eb" stroke-width="2" fill="none"/>`;
   arms = arms + mirror(arms);
-  hands = `<circle cx="${wr[0]}" cy="${wr[1]+5}" r="${fem?7.5:8.5}" fill="${skin}" stroke="${OL}" stroke-width="1.5"/>`;
+  hands = `<circle cx="${wr[0]}" cy="${wr[1]+5}" r="${(fem?7.5:8.5) + pu*0.35}" fill="${skin}" stroke="${OL}" stroke-width="1.5"/>`;
   hands += mirror(hands);
 
   // ---- armor ----
@@ -2179,6 +2246,7 @@ function renderStatus(){
     <div class="row between"><div class="h" style="margin:0">Stats</div>${p.points?`<span class="pill" style="color:var(--gold);border-color:var(--gold)">${p.points} points to assign</span>`:''}</div>
     ${['STR','AGI','VIT'].map(k => `<div class="stat"><div><b>${k}</b> <span class="muted" style="font-size:12px">${STAT_INFO[k]}</span></div><div class="row"><b class="num">${Math.floor(p.stats[k])}</b>${p.points?`<button class="sm" data-a="alloc" data-s="${k}">+</button>`:''}</div></div>`).join('')}
   </div>
+  ${physiquePanel()}
   ${powerPanel()}
   ${codexPanel()}
   <div class="panel">
@@ -2346,7 +2414,7 @@ function renderAvatar(){
   const swatches = (k, cols) => `<div class="chips">${cols.map((c,i) => `<button class="sw ${av[k]===i?'on':''}" style="background:${c}" data-a="avset" data-k="${k}" data-v="${i}" data-num="1" aria-label="Color ${i+1}"></button>`).join('')}</div>`;
   const grp = (label, inner) => `<div class="optgroup"><span class="muted">${label}</span>${inner}</div>`;
   let body = '';
-  if (avCat === 'body') body = grp('Gender', chips('g', AV_OPTS.g)) + grp('Skin tone', swatches('skin', SKINS));
+  if (avCat === 'body') body = grp('Gender', chips('g', AV_OPTS.g)) + grp('Skin tone', swatches('skin', SKINS)) + physiquePanel();
   if (avCat === 'hair') body = grp('Style', chips('hair', AV_OPTS.hair)) + grp('Color', swatches('hairC', HAIRC));
   if (avCat === 'face') body = grp('Eyes', chips('eyes', AV_OPTS.eyes)) + grp('Eye color', swatches('eyeC', EYEC)) + grp('Brows', chips('brows', AV_OPTS.brows)) + grp('Nose', chips('nose', AV_OPTS.nose)) + grp('Mouth', chips('mouth', AV_OPTS.mouth)) + grp('Facial hair', chips('fh', AV_OPTS.fh)) + grp('Accessories', chips('acc', AV_OPTS.acc)) + grp('Face details', chips('mark', AV_OPTS.mark));
   if (avCat === 'outfit') body = grp('Top', chips('top', AV_OPTS.top)) + grp('Top color', swatches('topC', CLOTH)) + grp('Bottoms', chips('bottom', AV_OPTS.bottom)) + grp('Bottoms color', swatches('pantsC', PANTS)) + grp('Shoes', swatches('shoeC', SHOES));
@@ -2467,7 +2535,7 @@ function renderSettings(){
     <input type="file" id="fileIn" accept="application/json,.json,text/plain" hidden>
     <button class="full danger mt" data-a="reset">Reset all progress</button>
   </div>
-  <p class="muted center" style="font-size:12px">Ascend v1.9 · works offline</p>`;
+  <p class="muted center" style="font-size:12px">Ascend v2.0 · works offline</p>`;
 }
 
 /* ================= ACTIONS ================= */
@@ -2515,13 +2583,13 @@ const A = {
   pickfit: d => { introFit = +d.i; document.querySelectorAll('#fitchips .chip').forEach((c,i) => c.classList.toggle('on', i === introFit)); },
   register: () => {
     const name = ($('#nm').value || '').trim() || 'Player';
-    S.p = {name, fit:introFit, level:1, xp:0, stats:{STR:10,AGI:10,VIT:10}, points:0, streak:0, best:0, totalXP:0, gold:0, goldEarned:0, items:{red:0}, avatar:defaultAvatar(introG), owned:{}, bossKeys:0, bossQueue:[], keysGranted:0, trained:{STR:0,AGI:0,VIT:0}, bossWins:{}, created:Date.now()};
+    S.p = {name, fit:introFit, level:1, xp:0, stats:{STR:10,AGI:10,VIT:10}, points:0, streak:0, best:0, totalXP:0, gold:0, goldEarned:0, items:{red:0}, avatar:defaultAvatar(introG), owned:{}, bossKeys:0, bossQueue:[], keysGranted:0, trained:{STR:0,AGI:0,VIT:0}, trainedUL:{upper:0,lower:0}, assigned:{STR:0,AGI:0,VIT:0}, bossWins:{}, created:Date.now()};
     S.quest = newQuest(todayStr());
     log('level', 'Became a Player', 0);
     save(); tab = 'status'; render();
     modal({title:'System Notice', body:`<p>Welcome, <b>${esc(name)}</b>.</p><p>Your first <b>Daily Quest</b> has arrived. Complete it before midnight.</p>`, btns:[{label:'View quest', primary:true, fn:() => { tab='quest'; render(); }}]});
   },
-  alloc: d => { if (S.p.points > 0){ S.p.points--; S.p.stats[d.s]++; save(); render(); } },
+  alloc: d => { if (S.p.points > 0){ S.p.points--; S.p.stats[d.s]++; S.p.assigned[d.s] = (S.p.assigned[d.s] || 0) + 1; save(); render(); } },
   qadd: d => {
     const t = S.quest.tasks.find(x => x.k === d.k); if (!t || S.quest.claimed) return;
     t.done = Math.max(0, Math.round((t.done + Number(d.n))*10)/10);
@@ -2668,6 +2736,7 @@ document.addEventListener('visibilitychange', () => {
 
 /* ================= BOOT ================= */
 try { migrateBossQueue(S); } catch(e){ console.log('boss migration failed', e); }
+if (S.p && !S.p.physStage) S.p.physStage = physique();
 if (S.p && !Array.isArray(S.p.bossQueue)){ S.p.bossQueue = []; S.p.keysGranted = S.p.keysGranted || 0; }
 rollover();
 if (S.workout) keepAwake(true);
