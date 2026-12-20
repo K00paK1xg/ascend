@@ -65,7 +65,7 @@ button:disabled{opacity:.4}
 input,select,textarea{font:inherit;font-size:16px;color:var(--text);background:#071020;border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%}
 label{display:block;font-size:13px;color:var(--dim);margin:12px 0 6px}
 nav#tabs{position:fixed;bottom:0;left:0;right:0;display:flex;background:rgba(5,7,15,.94);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
-nav#tabs button{flex:1;background:none;border:0;border-radius:0;padding:9px 0 10px;font-size:11px;color:var(--dim);display:flex;flex-direction:column;align-items:center;gap:3px}
+nav#tabs button{flex:1;min-width:0;background:none;border:0;border-radius:0;padding:9px 0 10px;font-size:10.5px;color:var(--dim);display:flex;flex-direction:column;align-items:center;gap:3px}
 nav#tabs button svg{width:22px;height:22px}
 nav#tabs button.on{color:var(--glow)}
 nav#tabs .dot{position:absolute;margin-left:18px;width:8px;height:8px;border-radius:50%;background:var(--bad);box-shadow:0 0 8px var(--bad)}
@@ -121,6 +121,14 @@ const STAT_OF = {upper:'STR', lower:'STR', core:'VIT', cardio:'AGI'};
 const STAT_INFO = {STR:'Strength — upper & lower body work', AGI:'Agility — cardio & explosive work', VIT:'Vitality — core & endurance work'};
 const FIT_LABELS = ['Beginner','Intermediate','Advanced'];
 const FIT_MULT = [0.8, 1, 1.2];
+const GATE_GOLD = {E:10, D:20, C:35, B:50, A:75, S:100};  // gold for fully clearing a Gate
+const LEVEL_GOLD = 100;   // gold per level gained
+const RANK_GOLD = 500;    // bonus gold per new rank reached
+const SHOP = [
+  {id:'red', name:'Red Potion', price:250, color:'#ff4d6d',
+   desc:"Skip today's Daily Quest. No penalty, and your streak is kept (it just doesn't grow that day)."}
+];
+const SHOPM = {}; SHOP.forEach(i => SHOPM[i.id] = i);
 const QUEST_XP_FRAC = 0.35;   // share of the current level's requirement
 const PENALTY_FRAC = 0.25;    // XP lost per missed Daily Quest
 
@@ -313,7 +321,7 @@ let introStep = 0;
 function blank(){
   return {v:1, p:null, quest:null, workout:null, draft:null, logs:[],
     settings:{rest:60, sound:true, focus:'full', equip:'bw', dist:'km'},
-    counts:{workouts:0, quests:0, missed:0}};
+    counts:{workouts:0, quests:0, missed:0, potions:0}};
 }
 function load(){
   try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v) return mergeSave(s); } catch(e){}
@@ -322,9 +330,12 @@ function load(){
 function mergeSave(s){ const b = blank(); const out = Object.assign(b, s); out.settings = Object.assign(blank().settings, s.settings || {});
   if (s.settings && s.settings.equip === undefined && s.settings.db) out.settings.equip = 'db';
   delete out.settings.db;
-  if (out.draft && out.draft.items.some(i => !EXM[i.id])) out.draft = null; out.counts = Object.assign(blank().counts, s.counts || {}); return out; }
+  if (out.draft && out.draft.items.some(i => !EXM[i.id])) out.draft = null; out.counts = Object.assign(blank().counts, s.counts || {});
+  if (out.p){ if (typeof out.p.gold !== 'number') out.p.gold = 0; if (typeof out.p.goldEarned !== 'number') out.p.goldEarned = 0; out.p.items = Object.assign({red:0}, out.p.items || {}); }
+  return out; }
 function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){ console.log('save failed', e); } }
-function log(kind, text, xp){ S.logs.unshift({t:Date.now(), kind, text, xp:xp||0}); if (S.logs.length > 400) S.logs.length = 400; }
+function addGold(n){ n = Math.round(n); if (n > 0){ S.p.gold += n; S.p.goldEarned += n; } return n; }
+function log(kind, text, xp, gold){ S.logs.unshift({t:Date.now(), kind, text, xp:xp||0, gold:gold||0}); if (S.logs.length > 400) S.logs.length = 400; }
 
 /* ================= PROGRESSION ================= */
 function addXP(n){
@@ -335,10 +346,15 @@ function addXP(n){
   while (p.xp >= xpNeeded(p.level)){ p.xp -= xpNeeded(p.level); p.level++; p.points += 3; gained++; }
   if (gained){
     const nr = rankIdx(p.level);
-    let body = `<div class="center"><div class="lv">Lv. ${p.level}</div><p>You have leveled up${gained>1?` ${gained} times`:''}!</p><p class="muted">+${gained*3} stat points to assign on the Status screen.</p></div>`;
-    if (nr > oldRank) body += `<p class="center">Rank up: <b style="color:${RANK_COLORS[nr]}">${RANKS[nr]}-Rank</b><br>New title: <b>${TITLES[nr]}</b><br><span class="muted">${RANKS[Math.min(5,nr+1)]}-Rank Gates are now open.</span></p>`;
+    const lvGold = addGold(gained * LEVEL_GOLD);
+    let body = `<div class="center"><div class="lv">Lv. ${p.level}</div><p>You have leveled up${gained>1?` ${gained} times`:''}!</p><p style="color:var(--gold);font-weight:700">+${lvGold} gold</p><p class="muted">+${gained*3} stat points to assign on the Status screen.</p></div>`;
+    log('level', `Reached level ${p.level}`, 0, lvGold);
+    if (nr > oldRank){
+      const rkGold = addGold((nr - oldRank) * RANK_GOLD);
+      body += `<p class="center">Rank up: <b style="color:${RANK_COLORS[nr]}">${RANKS[nr]}-Rank</b><br>New title: <b>${TITLES[nr]}</b><br><b style="color:var(--gold)">+${rkGold} rank bonus gold</b><br><span class="muted">${RANKS[Math.min(5,nr+1)]}-Rank Gates are now open.</span></p>`;
+      log('rank', `Promoted to ${RANKS[nr]}-Rank`, 0, rkGold);
+    }
     modal({title:'System Notice', cls:'gold', body});
-    log('level', `Reached level ${p.level}`, 0);
   }
 }
 function loseXP(n){ const p = S.p; const lost = Math.min(p.xp, Math.round(n)); p.xp -= lost; return lost; }
@@ -377,7 +393,7 @@ function rollover(){
   const gap = daysBetween(S.quest.date, today);
   if (gap < 0){ S.quest = newQuest(today); save(); return; } // clock moved back
   let missed = 0;
-  if (!S.quest.claimed){ if (questComplete(S.quest)) claimQuest(true); else missed++; }
+  if (!S.quest.claimed && !S.quest.skipped){ if (questComplete(S.quest)) claimQuest(true); else missed++; }
   missed += gap - 1;                       // days the app wasn't opened at all
   missed = Math.min(missed, 7);
   if (missed > 0){
@@ -462,8 +478,9 @@ function finishGate(){
   S.counts.workouts++;
   const mins = Math.max(1, Math.round((Date.now() - w.started)/60000));
   const cleared = completion >= 1;
-  log('gate', `${w.rank}-Rank ${FOCUS[w.focus].label} Gate ${cleared?'cleared':`exited (${Math.round(completion*100)}%)`} · ${mins} min`, xp);
-  modal({title:cleared?'Gate Cleared':'Gate Exited', cls:cleared?'gold':'', body:`<div class="center"><div class="big" style="color:var(--gold)">+${xp} XP</div><p>${w.rank}-Rank · ${FOCUS[w.focus].label} · ${mins} min</p><p class="muted">${done}/${total} sets completed</p></div>`});
+  const gold = cleared ? addGold(GATE_GOLD[w.rank]) : 0;
+  log('gate', `${w.rank}-Rank ${FOCUS[w.focus].label} Gate ${cleared?'cleared':`exited (${Math.round(completion*100)}%)`} · ${mins} min`, xp, gold);
+  modal({title:cleared?'Gate Cleared':'Gate Exited', cls:cleared?'gold':'', body:`<div class="center"><div class="big" style="color:var(--gold)">+${xp} XP</div>${cleared?`<p style="color:var(--gold);font-weight:700;font-size:18px">+${gold} gold</p>`:'<p class="muted">No gold: Gates only pay gold when fully cleared.</p>'}<p>${w.rank}-Rank · ${FOCUS[w.focus].label} · ${mins} min</p><p class="muted">${done}/${total} sets completed</p></div>`});
   addXP(xp);
   save(); tab = 'status'; render();
 }
@@ -519,10 +536,13 @@ function confirmBox(title, body, okLabel, fn, danger){
 }
 
 /* ================= ICONS ================= */
+const COIN = '<svg viewBox="0 0 16 16" width="13" height="13" style="vertical-align:-2px"><circle cx="8" cy="8" r="7" fill="#ffd166" stroke="#b8860b" stroke-width="1.5"/><circle cx="8" cy="8" r="3.6" fill="none" stroke="#b8860b" stroke-width="1.2"/></svg>';
+function potionSVG(color, size){ return `<svg viewBox="0 0 32 40" width="${size}" height="${size*1.25}"><defs><radialGradient id="pg${size}" cx="40%" cy="55%" r="60%"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".35" stop-color="${color}"/><stop offset="1" stop-color="#5a0b1c"/></radialGradient></defs><rect x="12" y="2" width="8" height="5" rx="1.5" fill="#c79a5b"/><path d="M13 7h6v6.5c5 2 8 6.3 8 11.5a11 11 0 01-22 0c0-5.2 3-9.5 8-11.5z" fill="url(#pg${size})" stroke="#ffb3c1" stroke-width="1.2"/><ellipse cx="11.5" cy="22" rx="2.2" ry="4" fill="#fff" opacity=".35"/></svg>`; }
 const ICON = {
   status:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="7" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>',
   quest:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3 6 6 .9-4.5 4.3 1 6.3L12 16.8 6.5 19.5l1-6.3L3 8.9 9 8z"/></svg>',
   gates:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 21V9a7 7 0 0114 0v12"/><path d="M3 21h18M9 21v-6h6v6"/></svg>',
+  shop:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 8h14l-1.2 12H6.2z"/><path d="M9 8V6a3 3 0 016 0v2"/></svg>',
   log:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>',
   settings:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg>'
 };
@@ -536,11 +556,11 @@ function render(){
   }
   document.body.classList.remove('noNav');
   const p = S.p, r = rankIdx(p.level);
-  top.innerHTML = `<div class="logo">ASCEND</div><div class="pill">Lv ${p.level} · <b style="color:${RANK_COLORS[r]}">${RANKS[r]}</b>-Rank</div>`;
-  const questDot = S.quest && !S.quest.claimed;
-  nav.innerHTML = [['status','Status'],['quest','Quest'],['gates',S.workout?'In Gate':'Gates'],['log','Log'],['settings','Settings']]
+  top.innerHTML = `<div class="logo">ASCEND</div><div class="row" style="gap:6px"><div class="pill" style="color:var(--gold);border-color:#5a4a1f">${COIN} ${p.gold.toLocaleString()}</div><div class="pill">Lv ${p.level} · <b style="color:${RANK_COLORS[r]}">${RANKS[r]}</b></div></div>`;
+  const questDot = S.quest && !S.quest.claimed && !S.quest.skipped;
+  nav.innerHTML = [['status','Status'],['quest','Quest'],['gates',S.workout?'In Gate':'Gates'],['shop','Shop'],['log','Log'],['settings','Settings']]
     .map(([k,l]) => `<button data-a="tab" data-t="${k}" class="${tab===k?'on':''}">${ICON[k]}${k==='quest'&&questDot?'<span class="dot"></span>':''}${l}</button>`).join('');
-  const fn = {status:renderStatus, quest:renderQuest, gates:S.workout?renderWorkout:renderGates, log:renderLog, settings:renderSettings}[tab];
+  const fn = {status:renderStatus, quest:renderQuest, shop:renderShop, gates:S.workout?renderWorkout:renderGates, log:renderLog, settings:renderSettings}[tab];
   v.innerHTML = fn();
   tick();
 }
@@ -589,11 +609,11 @@ function renderStatus(){
   </div>
   <div class="panel">
     <div class="h">Today</div>
-    <div class="row between"><span>Daily Quest</span><b class="${q&&q.claimed?'done':''}">${q&&q.claimed?'Complete ✓':`${qDone}/4 tasks`}</b></div>
+    <div class="row between"><span>Daily Quest</span><b class="${q&&(q.claimed||q.skipped)?'done':''}">${q&&q.claimed?'Complete ✓':q&&q.skipped?'Skipped (Red Potion)':`${qDone}/4 tasks`}</b></div>
     <div class="row between mt"><span>Streak</span><b>${p.streak} day${p.streak===1?'':'s'} <span class="muted">(best ${p.best})</span></b></div>
     <div class="row mt" style="gap:8px">
-      ${q&&!q.claimed?`<button class="grow primary" data-a="tab" data-t="quest">Open Daily Quest</button>`:''}
-      <button class="grow ${q&&!q.claimed?'':'primary'}" data-a="tab" data-t="gates">${S.workout?'Return to Gate':'Enter a Gate'}</button>
+      ${q&&!q.claimed&&!q.skipped?`<button class="grow primary" data-a="tab" data-t="quest">Open Daily Quest</button>`:''}
+      <button class="grow ${q&&!q.claimed&&!q.skipped?'':'primary'}" data-a="tab" data-t="gates">${S.workout?'Return to Gate':'Enter a Gate'}</button>
     </div>
   </div>`;
 }
@@ -601,32 +621,34 @@ function renderStatus(){
 function renderQuest(){
   const q = S.quest, r = questReward();
   const d = parseDay(q.date).toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'});
-  const complete = questComplete(q);
+  const complete = questComplete(q), locked = q.claimed || q.skipped, pots = S.p.items.red || 0;
   return `
   <div class="panel sys">
     <div class="h">Daily Quest · ${d}</div>
     <p style="margin:0 0 6px;font-weight:700">Preparations to become powerful.</p>
-    ${q.claimed ? `<p class="done">Quest complete. A new quest arrives at midnight.</p>` :
+    ${q.claimed ? `<p class="done">Quest complete. A new quest arrives at midnight.</p>` : q.skipped ? `<p style="color:#ff8fa3">Skipped with a Red Potion. No penalty today. A new quest arrives at midnight.</p>` :
       `<p class="muted" style="margin:0">Time remaining: <b class="num" id="qtime" style="color:var(--text)"></b></p>`}
     <div class="mt">
     ${q.tasks.map(t => {
       const pct = Math.min(100, 100*t.done/t.target), ok = t.done >= t.target;
       const steps = isDist(t.unit) ? [[0.5,'+0.5'],[1,'+1']] : [[1,'+1'],[5,'+5'],[10,'+10']];
       return `<div class="task">
-        <div class="row between"><b>${t.name}</b><button class="sm num ${ok?'done':''}" data-a="qset" data-k="${t.k}" ${q.claimed?'disabled':''}>${t.done} / ${t.target}${isDist(t.unit)?' '+t.unit:''} ${ok?'✓':''}</button></div>
-        ${isDist(t.unit)&&!q.claimed?`<div class="chips" style="margin-top:8px"><button class="chip sm ${t.unit==='km'?'on':''}" data-a="setdist" data-u="km">Kilometers</button><button class="chip sm ${t.unit==='mi'?'on':''}" data-a="setdist" data-u="mi">Miles</button></div>`:''}
+        <div class="row between"><b>${t.name}</b><button class="sm num ${ok?'done':''}" data-a="qset" data-k="${t.k}" ${locked?'disabled':''}>${t.done} / ${t.target}${isDist(t.unit)?' '+t.unit:''} ${ok?'✓':''}</button></div>
+        ${isDist(t.unit)&&!locked?`<div class="chips" style="margin-top:8px"><button class="chip sm ${t.unit==='km'?'on':''}" data-a="setdist" data-u="km">Kilometers</button><button class="chip sm ${t.unit==='mi'?'on':''}" data-a="setdist" data-u="mi">Miles</button></div>`:''}
         <div class="bar ${ok?'good':''}" style="margin:8px 0"><i style="width:${pct}%"></i></div>
-        ${q.claimed?'':`<div class="row" style="gap:6px">${steps.map(([n,l]) => `<button class="sm grow" data-a="qadd" data-k="${t.k}" data-n="${n}">${l}</button>`).join('')}<button class="sm" data-a="qadd" data-k="${t.k}" data-n="${isDist(t.unit)?-0.5:-1}" aria-label="Undo">−</button></div>`}
+        ${locked?'':`<div class="row" style="gap:6px">${steps.map(([n,l]) => `<button class="sm grow" data-a="qadd" data-k="${t.k}" data-n="${n}">${l}</button>`).join('')}<button class="sm" data-a="qadd" data-k="${t.k}" data-n="${isDist(t.unit)?-0.5:-1}" aria-label="Undo">−</button></div>`}
       </div>`;}).join('')}
     </div>
   </div>
-  ${q.claimed ? '' : `
+  ${locked ? '' : `
   <div class="panel">
     <div class="row between"><span class="muted">Reward</span><b style="color:var(--gold)">+${r.xp} XP · +1 all stats</b></div>
     ${r.bonus?`<p class="muted" style="margin:6px 0 0">Includes +${Math.round(r.bonus*100)}% streak bonus.</p>`:''}
     <p class="muted" style="margin:6px 0 0">Warning: an unfinished quest at midnight costs ${Math.round(PENALTY_FRAC*100)}% of this level's XP and resets your streak.</p>
     <button class="full primary mt" data-a="claim" ${complete?'':'disabled'}>${complete?'Claim reward':'Complete all tasks to claim'}</button>
-  </div>`}`;
+  </div>
+  ${complete ? '' : `<div class="panel"><div class="row">${potionSVG('#ff4d6d',28)}<div class="grow"><b>Red Potion</b> <span class="muted">× ${pots}</span><div class="muted" style="font-size:12px">Skip today's quest with no penalty.</div></div>
+    ${pots ? `<button class="sm" style="border-color:#ff4d6d;color:#ff8fa3" data-a="usepotion">Use</button>` : `<button class="sm" data-a="tab" data-t="shop">Shop</button>`}</div></div>`}`}`;
 }
 
 function renderGates(){
@@ -647,7 +669,7 @@ function renderGates(){
     const g = GATE[d.rank], est = gateXP(d, 1);
     html += `
     <div class="panel">
-      <div class="row between"><div class="h" style="margin:0"><span style="color:${RANK_COLORS[RANKS.indexOf(d.rank)]}">${d.rank}-Rank</span> ${FOCUS[d.focus].label} Gate</div><b style="color:var(--gold)">+${est} XP</b></div>
+      <div class="row between"><div class="h" style="margin:0"><span style="color:${RANK_COLORS[RANKS.indexOf(d.rank)]}">${d.rank}-Rank</span> ${FOCUS[d.focus].label} Gate</div><b style="color:var(--gold)">+${est} XP · +${GATE_GOLD[d.rank]}g</b></div>
       <p class="muted" style="margin:6px 0 4px">${d.items.length} exercises · ${g.sets} sets each · ${S.settings.rest}s rest</p>
       ${d.items.map((it,i) => { const e = EXM[it.id]; return `<div class="exi"><div class="grow"><b>${e.name}</b><div class="muted">${g.sets} × ${amountText(e.unit,it.target)}</div></div>${EQ_TAG[e.eq]?`<span class="tag" style="color:var(--gold);border-color:#5a4a1f">${EQ_TAG[e.eq]}</span>`:''}<span class="tag">${e.group}</span><button class="sm" data-a="swap" data-i="${i}" aria-label="Swap exercise">⇄</button></div>`; }).join('')}
       ${d.items.some(it => EXM[it.id].eq !== 'bw' && EXM[it.id].unit === 'reps') ? `<p class="muted" style="font-size:12px;margin:10px 0 0">Weighted moves: pick a load you can lift for the target reps with 1–2 reps left in the tank. When that gets easy, add weight.</p>` : ''}
@@ -688,6 +710,24 @@ function renderWorkout(){
   <div class="row" style="gap:8px"><button class="grow" data-a="skipex">Skip exercise</button><button class="grow ${done===total?'primary':''}" data-a="finish">Finish Gate</button></div>`;
 }
 
+function renderShop(){
+  const p = S.p;
+  return `
+  <div class="panel sys">
+    <div class="row between"><div class="h" style="margin:0">Shop</div><b style="color:var(--gold);font-size:18px">${COIN} ${p.gold.toLocaleString()}</b></div>
+    <p class="muted" style="margin:8px 0 0;font-size:12px">Earn gold by clearing Gates (E ${GATE_GOLD.E} → S ${GATE_GOLD.S}), leveling up (${LEVEL_GOLD} per level) and reaching a new rank (${RANK_GOLD}).</p>
+  </div>
+  ${SHOP.map(it => { const own = p.items[it.id] || 0, can = p.gold >= it.price; return `
+  <div class="panel">
+    <div class="row" style="align-items:flex-start">
+      <div style="filter:drop-shadow(0 0 10px ${it.color}88)">${potionSVG(it.color,40)}</div>
+      <div class="grow"><b style="font-size:17px">${it.name}</b><div class="muted" style="font-size:13px;margin:4px 0">${it.desc}</div><div class="muted" style="font-size:12px">Owned: <b style="color:var(--text)">${own}</b></div></div>
+    </div>
+    <button class="full mt ${can?'primary':''}" data-a="buy" data-id="${it.id}" ${can?'':'disabled'}>${COIN} ${it.price} · ${can?'Buy':`Need ${it.price - p.gold} more gold`}</button>
+  </div>`; }).join('')}
+  <p class="muted center" style="font-size:12px">More items coming soon.</p>`;
+}
+
 function renderLog(){
   const p = S.p, c = S.counts;
   const day = t => new Date(t).toLocaleDateString(undefined, {month:'short', day:'numeric'}) + ' · ' + new Date(t).toLocaleTimeString(undefined, {hour:'numeric', minute:'2-digit'});
@@ -699,11 +739,13 @@ function renderLog(){
       <div><span class="muted">Quests done</span><b>${c.quests}</b></div>
       <div><span class="muted">Best streak</span><b>${p.best}</b></div>
       <div><span class="muted">Total XP</span><b>${p.totalXP.toLocaleString()}</b></div>
+      <div><span class="muted">Gold earned</span><b style="color:var(--gold)">${(p.goldEarned||0).toLocaleString()}</b></div>
+      <div><span class="muted">Potions used</span><b>${c.potions||0}</b></div>
     </div>
   </div>
   <div class="panel listlog">
     <div class="h">History</div>
-    ${S.logs.length ? S.logs.slice(0,150).map(l => `<div class="exi"><div class="grow"><div>${esc(l.text)}</div><div class="muted" style="font-size:12px">${day(l.t)}</div></div>${l.xp?`<span class="xp ${l.xp>0?'pos':'neg'}">${l.xp>0?'+':''}${l.xp} XP</span>`:''}</div>`).join('') : '<p class="muted">Nothing yet. Finish a Daily Quest or clear a Gate.</p>'}
+    ${S.logs.length ? S.logs.slice(0,150).map(l => `<div class="exi"><div class="grow"><div>${esc(l.text)}</div><div class="muted" style="font-size:12px">${day(l.t)}</div></div><div style="text-align:right">${l.xp?`<div class="xp ${l.xp>0?'pos':'neg'}">${l.xp>0?'+':''}${l.xp} XP</div>`:''}${l.gold?`<div class="xp" style="color:${l.gold>0?'var(--gold)':'#ff8fa3'}">${l.gold>0?'+':''}${l.gold}g</div>`:''}</div></div>`).join('') : '<p class="muted">Nothing yet. Finish a Daily Quest or clear a Gate.</p>'}
   </div>`;
 }
 
@@ -741,7 +783,7 @@ function renderSettings(){
     <input type="file" id="fileIn" accept="application/json,.json,text/plain" hidden>
     <button class="full danger mt" data-a="reset">Reset all progress</button>
   </div>
-  <p class="muted center" style="font-size:12px">Ascend v1.2 · works offline</p>`;
+  <p class="muted center" style="font-size:12px">Ascend v1.3 · works offline</p>`;
 }
 
 /* ================= ACTIONS ================= */
@@ -752,7 +794,7 @@ const A = {
   pickfit: d => { introFit = +d.i; document.querySelectorAll('#fitchips .chip').forEach((c,i) => c.classList.toggle('on', i === introFit)); },
   register: () => {
     const name = ($('#nm').value || '').trim() || 'Player';
-    S.p = {name, fit:introFit, level:1, xp:0, stats:{STR:10,AGI:10,VIT:10}, points:0, streak:0, best:0, totalXP:0, created:Date.now()};
+    S.p = {name, fit:introFit, level:1, xp:0, stats:{STR:10,AGI:10,VIT:10}, points:0, streak:0, best:0, totalXP:0, gold:0, goldEarned:0, items:{red:0}, created:Date.now()};
     S.quest = newQuest(todayStr());
     log('level', 'Became a Player', 0);
     save(); tab = 'status'; render();
@@ -770,6 +812,24 @@ const A = {
       btns:[{label:'Cancel'}, {label:'Save', primary:true, fn:v => { const n = parseFloat(v); if (!isNaN(n) && n >= 0){ t.done = Math.round(n*10)/10; save(); render(); } }}]});
   },
   claim: () => { claimQuest(false); save(); render(); },
+  buy: d => {
+    const it = SHOPM[d.id], p = S.p; if (!it || p.gold < it.price) return;
+    confirmBox('Buy ' + it.name + '?', `<p>${it.desc}</p><p>Cost: <b style="color:var(--gold)">${it.price} gold</b> · You have ${p.gold}</p>`, 'Buy', () => {
+      if (p.gold < it.price) return;
+      p.gold -= it.price; p.items[it.id] = (p.items[it.id] || 0) + 1;
+      log('shop', `Bought a ${it.name}`, 0, -it.price); save(); render();
+      modal({title:'Purchased', body:`<div class="center">${potionSVG(it.color,48)}<p><b>${it.name}</b> added to your items (you have ${p.items[it.id]}).</p></div>`});
+    });
+  },
+  usepotion: () => {
+    const q = S.quest, p = S.p;
+    if (!q || q.claimed || q.skipped || !(p.items.red > 0)) return;
+    confirmBox('Use a Red Potion?', `<p>Skip today's Daily Quest. You won't get the quest reward, but there's no penalty and your ${p.streak}-day streak is kept.</p>`, 'Drink potion', () => {
+      p.items.red--; q.skipped = true; S.counts.potions = (S.counts.potions || 0) + 1;
+      log('potion', 'Used a Red Potion to skip the Daily Quest', 0); save(); render();
+      modal({title:'System Notice', body:`<div class="center">${potionSVG('#ff4d6d',48)}<p>Daily Quest skipped. Rest up, Player.</p><p class="muted">Red Potions left: ${p.items.red}</p></div>`});
+    }, true);
+  },
   focus: d => { S.settings.focus = d.f; if (S.draft) generate(S.draft.rank); else { save(); render(); } },
   equip: d => { S.settings.equip = d.v; if (S.draft) generate(S.draft.rank); else { save(); render(); } },
   gen: d => generate(d.r),
@@ -793,7 +853,7 @@ const A = {
     const w = S.workout; const total = w.items.reduce((a,i) => a + i.sets, 0), done = w.items.reduce((a,i) => a + i.done, 0);
     if (done >= total){ finishGate(); return; }
     const pct = Math.round(100*done/total);
-    confirmBox('Leave Gate?', done ? `<p>You've completed ${done} of ${total} sets (${pct}%).</p><p>You'll earn <b style="color:var(--gold)">${gateXP(w, done/total)} XP</b> instead of ${gateXP(w,1)}.</p>` : '<p>No sets completed yet. Leaving now earns nothing.</p>', 'Leave', finishGate, true);
+    confirmBox('Leave Gate?', done ? `<p>You've completed ${done} of ${total} sets (${pct}%).</p><p>You'll earn <b style="color:var(--gold)">${gateXP(w, done/total)} XP</b> instead of ${gateXP(w,1)}, and no gold (gold is only for a full clear).</p>` : '<p>No sets completed yet. Leaving now earns nothing.</p>', 'Leave', finishGate, true);
   },
   rest: d => { S.settings.rest = +d.s; save(); render(); },
   setdist: d => {
