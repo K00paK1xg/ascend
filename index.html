@@ -141,6 +141,7 @@ nav#tabs .dot{position:absolute;margin-left:18px;width:8px;height:8px;border-rad
 .dyegrid button{padding:4px;display:flex;flex-direction:column;align-items:center;font-size:12px;border-radius:12px}
 .dyegrid button.on{border-color:var(--glow)}
 .mythtag{font-weight:800;background:linear-gradient(90deg,#ffd166,#7dd3fc,#f0abfc);-webkit-background-clip:text;background-clip:text;color:transparent}
+.updbar{position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:60;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:14px;background:#0b1630;border:1px solid var(--glow);box-shadow:0 0 18px #4fd1ff44;font-weight:700}
 .repbtn{font:inherit;font-size:inherit;color:var(--glow);background:none;border:0;border-bottom:1px dashed var(--glow);border-radius:0;padding:0}
 </style>
 </head>
@@ -218,6 +219,7 @@ const SHOP = [
    desc:'+30 seconds of rest between sets for one boss fight. Used up when the fight starts.', where:'Use it from a boss preview.'}
 ];
 // Bonus caps: all gear, sets, pets and rings together. Consumables are one-time and sit outside the cap.
+const APP_VERSION = '3.7.3';
 const XP_CAP = 30, GOLD_CAP = 40, REST_CAP = 40;
 const MYTHIC_LV = 100;
 const SHOPM = {}; SHOP.forEach(i => SHOPM[i.id] = i);
@@ -3635,7 +3637,8 @@ function renderSettings(){
     <input type="file" id="fileIn" accept="application/json,.json,text/plain" hidden>
     <button class="full danger mt" data-a="reset">Reset all progress</button>
   </div>
-  <p class="muted center" style="font-size:12px">Ascend v3.7.2 · works offline</p>`;
+  <button class="full mt" data-a="checkupdate">Check for updates</button>
+  <p class="muted center" style="font-size:12px">Ascend v${APP_VERSION} · works offline</p>`;
 }
 
 /* ================= ACTIONS ================= */
@@ -3736,6 +3739,7 @@ const A = {
     modal({title:t.name, body:`<label style="margin-top:0">Amount done${isDist(t.unit)?` (${t.unit==='mi'?'miles':'km'})`:''}</label><input id="mIn" type="number" inputmode="decimal" min="0" step="${isDist(t.unit)?'0.1':'1'}" value="${t.done}">`,
       btns:[{label:'Cancel'}, {label:'Save', primary:true, fn:v => { const n = parseFloat(v); if (!isNaN(n) && n >= 0){ t.done = Math.min(questCap(t), Math.round(n*10)/10); checkSecret(); save(); render(); } }}]});
   },
+  checkupdate: () => checkForUpdate(true),
   claim: () => { if (onVacation()) return; claimQuest(false); save(); render(); },
   buy: d => {
     const it = SHOPM[d.id], p = S.p; if (!it || p.gold < it.price) return;
@@ -3941,7 +3945,41 @@ if (S._keyNotice){ const n = S._keyNotice; delete S._keyNotice; save();
 setInterval(tick, 250);
 setInterval(() => { const before = S.quest && S.quest.date; rollover(); if (S.quest && S.quest.date !== before) render(); }, 30000);
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
-if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+/* ================= UPDATES ================= */
+// Phones keep the app in memory and GitHub caches files for a few minutes, so look for a newer version
+// whenever the app opens or comes back to the foreground, and offer a one-tap reload.
+let SWREG = null, UPDATE_SHOWN = false;
+if ('serviceWorker' in navigator) window.addEventListener('load', () => {
+  navigator.serviceWorker.register('sw.js', {updateViaCache:'none'}).then(r => { SWREG = r; }).catch(() => {});
+  setTimeout(checkForUpdate, 1500);
+});
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkForUpdate(); });
+async function latestVersion(){
+  const res = await fetch('./index.html?check=' + Date.now(), {cache:'no-store'});
+  const m = (await res.text()).match(/const APP_VERSION = '([^']+)'/);
+  return m ? m[1] : null;
+}
+async function checkForUpdate(manual){
+  try {
+    if (SWREG) SWREG.update().catch(() => {});
+    const v = await latestVersion();
+    if (v && v !== APP_VERSION) showUpdateBar(v);
+    else if (manual) modal({title:'Up to date', body:`<p>You have the latest version (v${APP_VERSION}).</p>`});
+  } catch(e){ if (manual) modal({title:'Offline', body:'<p>Couldn\'t reach the update server. Check your connection and try again.</p>'}); }
+}
+function showUpdateBar(v){
+  if (UPDATE_SHOWN) return; UPDATE_SHOWN = true;
+  const bar = document.createElement('div'); bar.className = 'updbar';
+  bar.innerHTML = `<span>Update available: v${esc(v)}</span><button class="sm primary" id="updGo">Update</button>`;
+  document.body.appendChild(bar);
+  bar.querySelector('#updGo').onclick = () => applyUpdate();
+}
+async function applyUpdate(){
+  if (S.workout && !confirm('You are in the middle of a workout. Your progress is saved. Update now?')) return;
+  try { const keys = await caches.keys(); await Promise.all(keys.map(k => caches.delete(k))); } catch(e){}
+  try { if (SWREG) await SWREG.update(); } catch(e){}
+  location.reload();
+}
 </script>
 </body>
 </html>
