@@ -85,6 +85,13 @@ nav#tabs .dot{position:absolute;margin-left:18px;width:8px;height:8px;border-rad
 .xp{font-weight:700;white-space:nowrap}
 .xp.pos{color:var(--good)} .xp.neg{color:var(--bad)}
 .kpi{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.gshead{display:flex;justify-content:space-between;align-items:baseline;margin:16px 0 6px;font-weight:700;font-size:14px}
+.gshead em,.gsn em{font-style:normal;color:var(--dim);font-weight:400}
+.gsrow{display:grid;grid-template-columns:112px 1fr 64px;align-items:center;gap:8px;padding:5px 0;font-size:14px}
+.gsrow.zero{opacity:.4}
+.gsbar{height:8px;border-radius:4px;background:#0b1730;display:flex;overflow:hidden}
+.gsbar i{display:block;height:100%}.gsbar .gsx{background:#334155}
+.gsn{text-align:right;font-variant-numeric:tabular-nums}
 .kpi div{background:#071020;border:1px solid var(--line);border-radius:10px;padding:10px}
 .kpi b{display:block;font-size:22px}
 .sw{width:34px;height:34px;border-radius:50%;padding:0;border:2px solid var(--line)}
@@ -219,7 +226,7 @@ const SHOP = [
    desc:'+30 seconds of rest between sets for one boss fight. Used up when the fight starts.', where:'Use it from a boss preview.'}
 ];
 // Bonus caps: all gear, sets, pets and rings together. Consumables are one-time and sit outside the cap.
-const APP_VERSION = '3.7.8';
+const APP_VERSION = '3.8.0';
 const XP_CAP = 30, GOLD_CAP = 40, REST_CAP = 40;
 const MYTHIC_LV = 100;
 const SHOPM = {}; SHOP.forEach(i => SHOPM[i.id] = i);
@@ -845,6 +852,7 @@ function finishGate(){
   S.counts.workouts++;
   const mins = Math.max(1, Math.round((Date.now() - w.started)/60000));
   const cleared = completion >= 1;
+  recordGate(w, cleared, mins);
   const gold = cleared && !w.practice ? addGold(gateGold(w.rank, w.items)) : 0;
   if (cleared && !w.practice) flawlessTick('g');
   const usedElixir = w.elixir && cleared && !w.practice && (p.items.elixir || 0) > 0;
@@ -1114,7 +1122,7 @@ function finishBoss(w, done, total){
   const p = S.p, D = bossAt(w.boss.lv), name = bossLabel(w.boss).replace(/^(S\+ )?The /, '$1');
   const mins = Math.max(1, Math.round((Date.now() - w.started)/60000));
   if (done < total){
-    if (done > 0){ log('boss', `Retreated from the ${name} (${Math.round(100*done/total)}%)`, 0); p.bossRetreated = true; }
+    if (done > 0){ log('boss', `Retreated from the ${name} (${Math.round(100*done/total)}%)`, 0); p.bossRetreated = true; recordGate(w, false, mins); }
     modal({title:'Retreat', body:`<div class="center">${bossSVG(D.id,110)}<p>The <b style="color:${D.color}">${name}</b> still stands.</p><p class="muted">You kept your ${w.boss.lv === SECRET_LV ? 'Crimson Key' : 'Boss Key'}. Rest up and challenge it again when you're ready.</p></div>`});
     save(); tab = 'gates'; render(); return;
   }
@@ -1122,6 +1130,7 @@ function finishBoss(w, done, total){
   else { const qi = p.bossQueue.indexOf(w.boss.lv); if (qi >= 0) p.bossQueue.splice(qi, 1); }
   p.bossKeys = p.bossQueue.length;
   S.counts.bosses = (S.counts.bosses || 0) + 1;
+  recordGate(w, true, mins);
   p.bossWins[D.id] = (p.bossWins[D.id] || 0) + 1;
   if (!p.bossRetreated && BOSS_LIST.every(b => p.bossWins[b.id])) setTimeout(() => grantSecret('valor', 'You defeated all twenty bosses without ever retreating.'), 0);
   w.items.forEach(i => { const grp = EXM[i.id].group, k = STAT_OF[grp]; p.stats[k] += 0.4; p.trained[k] += 0.4; if (grp === 'upper' || grp === 'lower') p.trainedUL[grp] += 0.4; });
@@ -3190,6 +3199,52 @@ const canRunRank = R => !!R && RANKS.indexOf(R) <= Math.min(5, rankIdx(S.p.level
 const unlockAt = R => RANKS[Math.max(0, RANKS.indexOf(R) - 1)];
 function defaultPlanItem(e){ if (e.custom) return {id:e.id, sets:e.sets || 3, target:e.base}; const R = RANKS[rankIdx(S.p.level)], it = makeItem(e, R); return {id:e.id, sets:it.sets, target:it.target}; }
 function syncPE(){ const el = $('#pname'); if (PE && el) PE.name = el.value.trim(); }
+// ---------- duplicate check for custom exercises ----------
+// Names are compared ignoring capitals, spaces, hyphens, punctuation, plurals and common gym shorthand,
+// so "push up", "Push-Ups" and "pushups" are all the same exercise.
+const EX_SYN = [[/\bdbs?\b/g,'dumbbell'],[/\bbbs?\b/g,'barbell'],[/\bkbs?\b/g,'kettlebell'],[/\bbw\b/g,'bodyweight'],[/\bbodyweight\b/g,''],
+  [/\bsl\b/g,'single leg'],[/\bone[\s-]*leg(ged)?\b/g,'single leg'],[/\bone[\s-]*arm(ed)?\b/g,'single arm'],[/\brdl\b/g,'romanian deadlift'],
+  [/\bohp\b/g,'overhead press'],[/\bmil(itary)?\s*press\b/g,'overhead press'],[/\bsit[\s-]*ups?\b/g,'situp'],[/\bpush[\s-]*ups?\b/g,'pushup'],
+  [/\bpull[\s-]*ups?\b/g,'pullup'],[/\bchin[\s-]*ups?\b/g,'chinup'],[/\bstep[\s-]*ups?\b/g,'stepup'],[/\bpress[\s-]*ups?\b/g,'pushup'],
+  [/\bw\/\b/g,'with'],[/&/g,'and'],[/\bext\b/g,'extension'],[/\binc\b/g,'incline'],[/\bdec\b/g,'decline']];
+function exKey(name){
+  let n = ' ' + String(name || '').toLowerCase().replace(/[’']/g, '') + ' ';
+  EX_SYN.forEach(([re, to]) => { n = n.replace(re, to); });
+  return n.replace(/[^a-z0-9]+/g, ' ').trim().split(/\s+/).filter(w => w && !['the','a','an','with','and','exercise'].includes(w))
+    .map(w => w.length <= 3 ? w : /(ss|ch|sh|x)es$/.test(w) ? w.slice(0, -2) : /[^s]s$/.test(w) ? w.slice(0, -1) : w)
+    .join('');
+}
+function editDist(a, b){
+  if (Math.abs(a.length - b.length) > 3) return 9;
+  let prev = Array.from({length: b.length + 1}, (_, i) => i);
+  for (let i = 1; i <= a.length; i++){
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j-1] + 1, prev[j-1] + (a[i-1] === b[j-1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[b.length];
+}
+// Returns {exact, close}: an exercise with the same name, or one whose name is only a typo or two away.
+function findDupEx(name, selfId){
+  const k = exKey(name); if (!k) return {};
+  // "Bench press" with no equipment named is probably the Library's "Barbell bench press"
+  const GEAR = /^(barbell|dumbbell|kettlebell|machine|cable|smith|band|banded)|(barbell|dumbbell|kettlebell|machine|cable|smith|band|banded)$/;
+  const bare = w => exKey(w).replace(/barbell|dumbbell|kettlebell|machine|cable|smith|banded|band/g, '');
+  const hasGear = n => bare(n) !== exKey(n), kb = bare(name);
+  let exact = null, close = null, best = 9;
+  Object.values(EXM).forEach(e => {
+    if (e.id === selfId) return;
+    const ek = exKey(e.name); if (!ek) return;
+    if (ek === k){ if (!exact || (exact.custom && !e.custom)) exact = e; return; }
+    const lim = Math.min(k.length, ek.length) >= 10 ? 2 : Math.min(k.length, ek.length) >= 6 ? 1 : 0;
+    const d = lim ? editDist(k, ek) : 9;
+    if (d <= lim && d < best){ best = d; close = e; }
+    else if (!close && !hasGear(name) && kb.length >= 5 && bare(e.name) === kb) close = e;
+  });
+  return {exact, close};
+}
+// Open the exercise the player already has: built-ins show their how-to, custom ones open in the editor.
+const openExisting = e => e.custom ? A.ceedit({id: e.id}) : A.howto({id: e.id});
 function readCE(){
   if (!CE) return;
   const v = id => { const el = $(id); return el ? el.value : null; };
@@ -3367,6 +3422,20 @@ const PLAN_ACTIONS = {
     if (!CE.name){ modal({title:'Name needed', body:'<p>Give your exercise a name.</p>'}); return; }
     if (!CE.m.length){ modal({title:'Pick a muscle', body:'<p>Choose at least one muscle group. The first one you pick is the main muscle.</p>'}); return; }
     CE.diff = clamp(CE.diff, 1, CUSTOM_MAX_DIFF);
+    const dup = findDupEx(CE.name, CE.id);
+    if (dup.exact){
+      const e = dup.exact;
+      modal({title:'Already in your Library', body:`<p><b>${esc(e.name)}</b> is already ${e.custom ? 'one of your custom exercises' : 'in the Library'}, so yours can't be saved under that name.</p><p class="muted">Use that one${e.custom ? ' (you can edit it)' : ''}, or give yours a different name if it really is a different variation.</p>`,
+        btns:[{label:'Rename'}, {label:e.custom ? 'Edit it' : 'Open it', primary:true, fn:() => openExisting(e)}]});
+      return;
+    }
+    if (dup.close && CE._dupOk !== CE.name){
+      const e = dup.close;
+      modal({title:`Did you mean ${esc(e.name)}?`, body:`<p>Your Library already has <b>${esc(e.name)}</b>, which looks a lot like <b>${esc(CE.name)}</b>.</p><p class="muted">Use the existing one, or save yours anyway if it's a different exercise.</p>`,
+        btns:[{label:'Save anyway', fn:() => { if (CE){ CE._dupOk = CE.name; A.cesave(); } }}, {label:e.custom ? 'Edit it' : 'Open it', primary:true, fn:() => openExisting(e)}]});
+      return;
+    }
+    delete CE._dupOk;
     S.customEx = S.customEx || [];
     if (!CE.id){ CE.id = 'c' + Date.now().toString(36); S.customEx.push(CE); }
     else { const i = S.customEx.findIndex(x => x.id === CE.id); if (i >= 0) S.customEx[i] = CE; else S.customEx.push(CE); }
@@ -3610,6 +3679,45 @@ function renderGates(){
 }
 
 // Picking a Reps mode resets every exercise (custom reps included) to that mode's default.
+// ---------- Gate records: how many Gates of each type and rank were cleared or exited early ----------
+const GT_TYPES = [['full','Full body'],['push','Push'],['pull','Pull'],['legs','Legs'],['muscle','Muscle groups'],['plan','My Plans'],['practice','Practice plans'],['boss','Boss battles']];
+const blankGStats = () => ({type:{}, rank:{}, mins:0, earlier:0});
+function gateTypeOf(w){
+  if (w.boss) return 'boss';
+  if (w.practice) return 'practice';
+  if (w.focus === 'plan') return 'plan';
+  return ['full','push','pull','legs'].includes(w.focus) ? w.focus : 'muscle';
+}
+function bumpGS(G, type, rank, cleared, mins){
+  const t = G.type[type] = G.type[type] || {c:0, x:0}; t[cleared ? 'c' : 'x']++;
+  if (rank && type !== 'practice' && type !== 'boss'){ const r = G.rank[rank] = G.rank[rank] || {c:0, x:0}; r[cleared ? 'c' : 'x']++; }
+  G.mins += Math.max(0, mins || 0);
+}
+function recordGate(w, cleared, mins){
+  try { S.gstats = S.gstats || blankGStats(); bumpGS(S.gstats, gateTypeOf(w), w.rank, cleared, mins); } catch(e){ console.log('gate record skipped', e); }
+}
+// Older saves: rebuild the records from the History log, and keep any older Gates the log no longer holds as "earlier".
+function migrateGateStats(st){
+  if (!st || !st.p || st.gstats) return;
+  const G = blankGStats(), mus = new Set(Object.values(MUSCLES)), split = {'Full body':'full', Push:'push', Pull:'pull', Legs:'legs'};
+  let regular = 0;
+  (st.logs || []).slice().reverse().forEach(l => {
+    const m = (l.text || '').match(/ · (\d+) min/), mins = m ? +m[1] : 0;
+    let g;
+    if (l.kind === 'gate' && (g = l.text.match(/^([EDCBAS])-Rank (.+) Gate (cleared|exited)/))){
+      const label = g[2], type = split[label] || (label.split(' + ').every(x => mus.has(x)) ? 'muscle' : 'plan');
+      bumpGS(G, type, g[1], g[3] === 'cleared', mins); regular++;
+    } else if (l.kind === 'gate' && (g = l.text.match(/^Practice: .* (finished|\(\d+%\)) · /))){
+      bumpGS(G, 'practice', null, g[1] === 'finished', mins); regular++;
+    } else if (l.kind === 'boss' && /^Retreated from/.test(l.text)) bumpGS(G, 'boss', null, false, 0);
+    else if (l.kind === 'boss' && /Defeated|defeated/.test(l.text)) bumpGS(G, 'boss', null, true, mins);
+  });
+  // bosses beaten before the log reached back that far
+  const bc = (st.counts && st.counts.bosses) || 0, bt = G.type.boss || {c:0, x:0};
+  if (bc > bt.c){ bt.c = bc; G.type.boss = bt; }
+  G.earlier = Math.max(0, ((st.counts && st.counts.workouts) || 0) - regular);
+  st.gstats = G;
+}
 function migrateRepsMode(st){ if (st && st.settings && !['auto','strength','muscle','endurance'].includes(st.settings.repsMode)) st.settings.repsMode = 'auto'; }
 // One boost per workout: Elixir (Gates) or Gold Charm / Smelling Salts (bosses). Reroll Scroll changes a boss's form.
 function boostRow(d){
@@ -3795,6 +3903,29 @@ function renderShop(){
   ${shopCat!=='items'?'<p class="muted center" style="font-size:12px">Previews show the item on your avatar.</p>':''}`;
 }
 
+function gateRecordsPanel(){
+  const G = S.gstats || blankGStats(), sum = o => Object.values(o).reduce((a, v) => ({c:a.c + v.c, x:a.x + v.x}), {c:0, x:0});
+  const tot = sum(G.type), all = tot.c + tot.x, h = Math.floor(G.mins / 60), mm = G.mins % 60;
+  const max = Math.max(1, ...Object.values(G.type).map(v => v.c + v.x), ...Object.values(G.rank).map(v => v.c + v.x));
+  const row = (label, v, color) => {
+    v = v || {c:0, x:0}; const n = v.c + v.x;
+    return `<div class="gsrow${n ? '' : ' zero'}"><span class="gsl">${label}</span><span class="gsbar"><i style="width:${100*v.c/max}%;background:${color}"></i><i class="gsx" style="width:${100*v.x/max}%"></i></span><span class="gsn"><b>${v.c}</b>${v.x ? `<em> +${v.x}</em>` : ''}</span></div>`;
+  };
+  return `<div class="panel sys">
+    <div class="h">Gate Records</div>
+    <div class="kpi">
+      <div><span class="muted">Gates cleared</span><b style="color:var(--gold)">${tot.c}</b></div>
+      <div><span class="muted">Exited early</span><b>${tot.x}</b></div>
+      <div><span class="muted">Clear rate</span><b>${all ? Math.round(100 * tot.c / all) + '%' : '—'}</b></div>
+      <div><span class="muted">Time in Gates</span><b>${h ? h + 'h ' : ''}${mm}m</b></div>
+    </div>
+    <div class="gshead"><span>By type</span><span class="muted">cleared <em>+ exited</em></span></div>
+    ${GT_TYPES.map(([k, l]) => row(l, G.type[k], k === 'boss' ? '#ff9f43' : k === 'practice' ? '#64748b' : 'var(--glow)')).join('')}
+    <div class="gshead"><span>By rank</span><span class="muted">Quick Gates and plans</span></div>
+    ${RANKS.map(r => row(r + '-Rank', G.rank[r], RANK_COLORS[RANKS.indexOf(r)])).join('')}
+    ${G.earlier ? `<p class="muted" style="font-size:12px;margin:10px 0 0">Plus ${G.earlier} earlier Gate${G.earlier > 1 ? 's' : ''} from before these records started (too old to sort by type).</p>` : ''}
+  </div>`;
+}
 function renderLog(){
   const p = S.p, c = S.counts;
   const day = t => new Date(t).toLocaleDateString(undefined, {month:'short', day:'numeric'}) + ' · ' + new Date(t).toLocaleTimeString(undefined, {hour:'numeric', minute:'2-digit'});
@@ -3812,6 +3943,7 @@ function renderLog(){
       <div><span class="muted">Boss Keys</span><b>🗝 ${p.bossQueue.length}</b></div>
     </div>
   </div>
+  ${gateRecordsPanel()}
   <div class="panel listlog">
     <div class="h">History</div>
     ${S.logs.length ? S.logs.slice(0,150).map(l => `<div class="exi"><div class="grow"><div>${esc(l.text)}</div><div class="muted" style="font-size:12px">${day(l.t)}</div></div><div style="text-align:right">${l.xp?`<div class="xp ${l.xp>0?'pos':'neg'}">${l.xp>0?'+':''}${l.xp} XP</div>`:''}${l.gold?`<div class="xp" style="color:${l.gold>0?'var(--gold)':'#ff8fa3'}">${l.gold>0?'+':''}${l.gold}g</div>`:''}</div></div>`).join('') : '<p class="muted">Nothing yet. Finish a Daily Quest or clear a Gate.</p>'}
@@ -4121,7 +4253,7 @@ function importSave(text){
     const s = JSON.parse(text);
     if (!s || !s.v || !s.p || typeof s.p.level !== 'number') throw new Error('bad');
     confirmBox('Import save?', `<p>Replace current progress with <b>${esc(s.p.name)}</b> — Lv ${s.p.level}?</p>`, 'Import', () => {
-      S = mergeSave(s); migrateBossQueue(S); migrateRepsMode(S); T = null; save(); rollover(); tab = 'status'; render();
+      S = mergeSave(s); migrateBossQueue(S); migrateRepsMode(S); try { migrateGateStats(S); } catch(e){} T = null; save(); rollover(); tab = 'status'; render();
       modal({title:'Imported', body:'<p>Save loaded.</p>'});
     });
   } catch(e){ modal({title:'Import failed', cls:'bad', body:"<p>That doesn't look like an Ascend save.</p>"}); }
@@ -4158,6 +4290,7 @@ document.addEventListener('visibilitychange', () => {
 /* ================= BOOT ================= */
 try { migrateBossQueue(S); } catch(e){ console.log('boss migration failed', e); }
 try { migrateRepsMode(S); } catch(e){}
+try { migrateGateStats(S); } catch(e){ console.log('gate records migration failed', e); }
 (S.customEx || []).forEach(c => { try { registerCustom(c); } catch(e){ console.log('custom exercise skipped', e); } });
 if (S.p && !S.p.physStage) S.p.physStage = physique();
 if (S.p && !Array.isArray(S.p.bossQueue)){ S.p.bossQueue = []; S.p.keysGranted = S.p.keysGranted || 0; }
