@@ -219,7 +219,7 @@ const SHOP = [
    desc:'+30 seconds of rest between sets for one boss fight. Used up when the fight starts.', where:'Use it from a boss preview.'}
 ];
 // Bonus caps: all gear, sets, pets and rings together. Consumables are one-time and sit outside the cap.
-const APP_VERSION = '3.7.4';
+const APP_VERSION = '3.7.8';
 const XP_CAP = 30, GOLD_CAP = 40, REST_CAP = 40;
 const MYTHIC_LV = 100;
 const SHOPM = {}; SHOP.forEach(i => SHOPM[i.id] = i);
@@ -2604,7 +2604,10 @@ function rowerP(o){
 function stairP(){
   const a = fr({H:[100,124], S:[104,74], F:[[118,170],[96,192]], k:[[1,0],[1,0]], W:[[118,112],[114,112]], e:[[-1,0.4],[-1,0.4]]});
   const b = fr({H:[100,124], S:[104,74], F:[[96,192],[118,170]], k:[[1,0],[1,0]], W:[[118,112],[114,112]], e:[[-1,0.4],[-1,0.4]]});
-  return D([a,b], {ms:650, pr:[{t:'stairs'}]});
+  // the stepping foot lifts over the edge of the step instead of sliding through it
+  const ma = fr({H:[100,124], S:[104,74], F:[[100,180],[106,160]], k:[[1,0],[1,0]], W:[[118,112],[114,112]], e:[[-1,0.4],[-1,0.4]], T:[[10,0],[9,-3]]});
+  const mb = fr({H:[100,124], S:[104,74], F:[[106,160],[100,180]], k:[[1,0],[1,0]], W:[[118,112],[114,112]], e:[[-1,0.4],[-1,0.4]], T:[[9,-3],[10,0]]});
+  return D([a,ma,b,mb], {loop:'cyc', ms:330, hold:0, pr:[{t:'stairs'}]});
 }
 function airBikeP(){
   const c = [118,174], r = 16;
@@ -2732,12 +2735,88 @@ function demoFrameAt(spec, ms){
   const a = spec.f[order[i]], b = spec.f[order[(i+1) % order.length]];
   let p = local < spec.hold ? 0 : (local - spec.hold) / spec.ms;
   p = p < .5 ? 2*p*p : 1 - Math.pow(-2*p + 2, 2)/2;
-  return {f: lerpDeep(a, b, p), phase: ms};
+  return {f: lerpDeep(a, b, p), phase: ms, a, b, p};
+}
+// Smooth limbs: interpolate each limb's joint angles between the two keyframes, then use the exact IK
+// solution only when it agrees with that smooth path. Knees and elbows can no longer snap to the other side.
+const angLerp = (x, y, p) => { let d = y - x; while (d > Math.PI) d -= 2*Math.PI; while (d < -Math.PI) d += 2*Math.PI; return x + d*p; };
+// Bend side of a limb: which way the knee/elbow points relative to the line from hip/shoulder to foot/hand.
+// Bend side of a limb: which way the knee/elbow points relative to the line from hip/shoulder to foot/hand.
+// A nearly straight limb has no real side, so it keeps the side of the keyframe before it.
+const LIMBS = [['F',0,'H',34,34,'k'], ['F',1,'H',34,34,'k'], ['W',0,'S',28,26,'e'], ['W',1,'S',28,26,'e']];
+function limbSide(fz, L){
+  const [key, idx, rk, l1, l2, hk] = L, root = fz[rk], end = fz[key][idx], [j, e] = ik(root, end, l1, l2, fz[hk][idx]);
+  if (Math.hypot(e[0]-root[0], e[1]-root[1]) >= (l1 + l2) * 0.96) return 0;
+  return Math.sign((j[0]-root[0])*(e[1]-root[1]) - (j[1]-root[1])*(e[0]-root[0])) || 1;
+}
+function demoSides(spec){
+  if (spec._sides) return spec._sides;
+  const n = spec.f.length, raw = spec.f.map(fz => LIMBS.map(L => limbSide(fz, L)));
+  // Knees only bend one way. Work out which way this figure's knees bend from its clearly bent poses
+  // (a mirrored figure, like someone lying face-up with their head on the right, bends the other way),
+  // then make every knee in the animation follow it, so nearly straight legs never hyperextend.
+  if (spec.view !== 'front'){
+    const side = spec.kneeSide || (MIRRORED_KNEES.includes(spec.id) ? -1 : 1);
+    raw.forEach(r => { r[0] = r[1] = side; });
+  }
+  // Soft-elbow exercises keep the elbows bent the same way the whole time (no straight-arm crossover).
+  if (spec.softArms) [2,3].forEach(l => { const sd = (raw.find(r => r[l]) || [])[l] || 1; raw.forEach(r => { r[l] = sd; }); });
+  const order = spec.loop === 'cyc' || n === 2 ? [...Array(n).keys()] : [...Array(n).keys()].concat([...Array(n-2).keys()].map(i => n-2-i));
+  const out = raw.map(r => r.slice());
+  for (let l = 0; l < 4; l++) for (let fi = 0; fi < n; fi++){
+    if (raw[fi][l]) continue;
+    const pos = order.indexOf(fi); let side = 0;
+    for (let k = 1; k <= order.length && !side; k++) side = raw[order[(pos - k + order.length*2) % order.length]][l];
+    out[fi][l] = side || 1;
+  }
+  return spec._sides = out;
+}
+const sideHint = (root, end, side) => [(end[1]-root[1])*side, -(end[0]-root[0])*side];
+function smoothLimb(fr, li, spec){
+  const [key, idx, rk, l1, l2] = LIMBS[li], {f, a, b, p} = fr, root = f[rk], tgt = f[key][idx];
+  const sides = demoSides(spec), sa = sides[spec.f.indexOf(a)][li], sb = sides[spec.f.indexOf(b)][li];
+  if (p <= 0) return ik(root, tgt, l1, l2, sideHint(root, tgt, sa));
+  if (p >= 1) return ik(root, tgt, l1, l2, sideHint(root, tgt, sb));
+  // The smooth path: each joint angle eased from one keyframe to the next.
+  const solve = (fz, sd) => { const r = fz[rk], e0 = fz[key][idx], [j, e] = ik(r, e0, l1, l2, sideHint(r, e0, sd)); return [Math.atan2(j[1]-r[1], j[0]-r[0]), Math.atan2(e[1]-j[1], e[0]-j[0])]; };
+  // Interpolate the upper segment's angle and the joint's bend angle separately, so a knee that bends one
+  // way at both keyframes keeps bending that way in between (never hyperextends).
+  const rel = q => { let d = q[1] - q[0]; while (d > Math.PI) d -= 2*Math.PI; while (d <= -Math.PI) d += 2*Math.PI; return d; };
+  const A = solve(a, sa), B = solve(b, sb), t1 = angLerp(A[0], B[0], p), t2 = t1 + rel(A) + (rel(B) - rel(A))*p;
+  const jj = [root[0] + l1*Math.cos(t1), root[1] + l1*Math.sin(t1)], fe = [jj[0] + l2*Math.cos(t2), jj[1] + l2*Math.sin(t2)];
+  if (sa !== sb){
+    // A planted hand or foot can't swing in an arc: keep it exactly in place and switch the joint over
+    // at the moment the limb is straightest (where both solutions meet).
+    const ta = a[key][idx], tb = b[key][idx];
+    if (Math.hypot(ta[0]-tb[0], ta[1]-tb[1]) < 3){
+      const key2 = spec.f.indexOf(a) + ':' + spec.f.indexOf(b) + ':' + li; spec._piv = spec._piv || {};
+      if (spec._piv[key2] == null){ let best = 0, bp = 0.5; for (let q = 0; q <= 20; q++){ const fz = lerpDeep(a, b, q/20), dd = Math.hypot(fz[key][idx][0]-fz[rk][0], fz[key][idx][1]-fz[rk][1]); if (dd > best){ best = dd; bp = q/20; } } spec._piv[key2] = bp; }
+      const [ja, ea] = ik(root, tgt, l1, l2, sideHint(root, tgt, sa)), [jb] = ik(root, tgt, l1, l2, sideHint(root, tgt, sb));
+      const u = clamp((p - spec._piv[key2] + 0.3) / 0.6, 0, 1), us = u*u*(3 - 2*u);   // short eased cross-over
+      return [[ja[0] + (jb[0]-ja[0])*us, ja[1] + (jb[1]-ja[1])*us], ea];
+    }
+    return [jj, fe];   // the joint swings to the other side: follow the smooth path
+  }
+  // Same side at both ends: land exactly on the target so hands and feet stay planted.
+  const [j1, e1] = ik(root, tgt, l1, l2, sideHint(root, tgt, sa));
+  // If the target path cuts close to the hip or shoulder (a leg swinging up, an arm sweeping overhead),
+  // exact IK would whip the joint around; ease over to the smooth arc there instead.
+  // (Only when the hand/foot starts and ends well away from the body; planted feet near the hips use exact IK.)
+  const L = l1 + l2, dA = Math.hypot(a[key][idx][0]-a[rk][0], a[key][idx][1]-a[rk][1]), dB = Math.hypot(b[key][idx][0]-b[rk][0], b[key][idx][1]-b[rk][1]);
+  const d = Math.hypot(tgt[0]-root[0], tgt[1]-root[1]), w = Math.min(dA, dB) < 0.5*L ? 1 : clamp((d - 0.22*L) / (0.2*L), 0, 1);
+  if (w >= 1) return [j1, e1];
+  return [[j1[0]*w + jj[0]*(1-w), j1[1]*w + jj[1]*(1-w)], [e1[0]*w + fe[0]*(1-w), e1[1]*w + fe[1]*(1-w)]];
 }
 function demoSVG(spec, ms){
-  const {f, phase} = demoFrameAt(spec, ms);
-  const [k0, a0] = ik(f.H, f.F[0], 34, 34, f.k[0]), [k1, a1] = ik(f.H, f.F[1], 34, 34, f.k[1]);
-  const [e0, w0] = ik(f.S, f.W[0], 28, 26, f.e[0]), [e1, w1] = ik(f.S, f.W[1], 28, 26, f.e[1]);
+  const FR = demoFrameAt(spec, ms), {f, phase} = FR;
+  let k0, a0, k1, a1, e0, w0, e1, w1;
+  if (spec.legacy){   // kept exactly as originally animated
+    [k0, a0] = ik(f.H, f.F[0], 34, 34, f.k[0]); [k1, a1] = ik(f.H, f.F[1], 34, 34, f.k[1]);
+    [e0, w0] = ik(f.S, f.W[0], 28, 26, f.e[0]); [e1, w1] = ik(f.S, f.W[1], 28, 26, f.e[1]);
+  } else {
+    [k0, a0] = smoothLimb(FR, 0, spec); [k1, a1] = smoothLimb(FR, 1, spec);
+    [e0, w0] = smoothLimb(FR, 2, spec); [e1, w1] = smoothLimb(FR, 3, spec);
+  }
   const dx = f.S[0]-f.H[0], dy = f.S[1]-f.H[1], dl = Math.hypot(dx, dy) || 1;
   const head = [f.S[0] + dx/dl*14, f.S[1] + dy/dl*14];
   const J = {W0:w0, W1:w1, Wm:[(w0[0]+w1[0])/2, (w0[1]+w1[1])/2], S:f.S, H:f.H, F0:a0, F1:a1};
@@ -2747,11 +2826,13 @@ function demoSVG(spec, ms){
   const NEAR = '#4fd1ff', FAR = '#2b6f95';
   let back = '', front = '';
   (spec.pr || []).forEach(p => { const s = propSVG(p, J, phase); if (['box','bar','wall','poly','rower','stairs','tread','bike','lm','trap'].includes(p.t)) back += s; else front += s; });
+  const keepFeet = spec.legacy || FEET_KEEP.includes(spec.id);
+  const T0 = keepFeet ? f.T[0] : footTs(spec, k0, a0, f.T[0], 0, ms), T1 = keepFeet ? f.T[1] : footTs(spec, k1, a1, f.T[1], 1, ms);
   const fig =
-    limb(f.H, k1, a1, FAR, 8) + foot(a1, f.T[1], FAR) + limb(f.S, e1, w1, FAR, 7) +
+    limb(f.H, k1, a1, FAR, 8) + foot(a1, T1, FAR) + limb(f.S, e1, w1, FAR, 7) +
     `<line x1="${f.H[0].toFixed(1)}" y1="${f.H[1].toFixed(1)}" x2="${f.S[0].toFixed(1)}" y2="${f.S[1].toFixed(1)}" stroke="${NEAR}" stroke-width="12" stroke-linecap="round"/>` +
     `<circle cx="${head[0].toFixed(1)}" cy="${head[1].toFixed(1)}" r="10" fill="#0b1324" stroke="${NEAR}" stroke-width="4"/>` +
-    limb(f.H, k0, a0, NEAR, 8) + foot(a0, f.T[0], NEAR) + limb(f.S, e0, w0, NEAR, 7);
+    limb(f.H, k0, a0, NEAR, 8) + foot(a0, T0, NEAR) + limb(f.S, e0, w0, NEAR, 7);
   return `<rect x="-20" y="200" width="240" height="14" fill="#0f1a30"/><line x1="-20" y1="200" x2="220" y2="200" stroke="#1d3557" stroke-width="2"/>${back}<g filter="url(#dglow)">${fig}</g>${front}`;
 }
 function propSVG(p, J, ms){
@@ -2782,9 +2863,132 @@ function propSVG(p, J, ms){
 }
 const DEMO_DEFS = '<defs><filter id="dglow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>';
 let DEMO_RUN = null;
+const DEMO_KEEP = ['mc', 'skate', 'jj'];
+// Figures drawn lying face-up with the head on the right are mirror images, so their knees bend the other way.
+const MIRRORED_KNEES = ['tablerow', 'uhrow', 'elevrow', 'archrow', 'onerow'];
+// ---------- feet ----------
+const FEET_KEEP = ['mc', 'skate', 'jj', 'butt'];   // left exactly as they are
+const FEET_ANCHORED = ['nordic'];   // ankles hooked under a pad
+// What a foot can stand on at x: the floor, the top of boxes/benches/steps, stairs, a treadmill belt.
+function surfaceAt(spec, x){
+  let y = 200;
+  if (spec.anchorFeet) return y;   // the box there holds the ankles down; it isn't stood on
+  (spec.pr || []).forEach(p => {
+    if (p.t === 'box' && x >= p.x - 1 && x <= p.x + p.w + 1) y = Math.min(y, p.y);
+    else if (p.t === 'stairs'){ if (x >= 80 && x < 106) y = Math.min(y, 192); else if (x >= 106 && x < 140) y = Math.min(y, 170); else if (x >= 140 && x <= 176) y = Math.min(y, 148); }
+    else if (p.t === 'tread'){ if (p.incline){ if (x >= 40 && x <= 180) y = Math.min(y, 200 - (x - 40) * 14/140); } else if (x >= 34 && x <= 184) y = Math.min(y, 198); }
+  });
+  return y;
+}
+// Keep feet from sinking into the floor or a box: lift the foot onto the surface, or lift the whole
+// figure when both feet are standing on the same raised surface (calf raises on a step).
+function fixFeet(spec, id){
+  if (FEET_KEEP.includes(id) || spec._feet) return spec;
+  spec._feet = true;
+  if (FEET_ANCHORED.includes(HOWMAP[id] || id)) spec.anchorFeet = true;
+  const needOf = f => f.F.map(F => { const n = F[1] - (surfaceAt(spec, F[0]) - 2); return n > 0.5 && n <= 14 ? n : 0; });
+  const raised = f => surfaceAt(spec, f.F[0][0]) < 200 && surfaceAt(spec, f.F[0][0]) === surfaceAt(spec, f.F[1][0]);
+  // standing on a raised step with both feet: lift the whole figure by one amount for every frame,
+  // so the movement itself (rising onto the toes) is kept
+  let lift = 0;
+  spec.f.forEach(f => { const n = needOf(f); if (n[0] && n[1] && raised(f)) lift = Math.max(lift, n[0], n[1]); });
+  spec.f = spec.f.map(f0 => {
+    const f = JSON.parse(JSON.stringify(f0));
+    const need = needOf(f);
+    if (lift && raised(f) && f.F.every(F => F[1] > surfaceAt(spec, F[0]) - 16)){
+      const d = lift;
+      ['H','S'].forEach(k => { f[k] = [f[k][0], f[k][1] - d]; });
+      f.F = f.F.map(F => [F[0], F[1] - d]); f.W = f.W.map(W => [W[0], W[1] - d]);
+    } else f.F = f.F.map((F, i) => need[i] > 0.5 ? [F[0], F[1] - need[i]] : F);
+    return f;
+  });
+  spec._sides = null;
+  return spec;
+}
+// Foot direction each frame: toes point forward from the shin. Near a surface the foot rests on it
+// (flat, or up on the toes when the heel is raised); in the air it keeps its pose within what an ankle can do.
+// Turn the foot smoothly from one frame to the next (no snapping between resting and lifted)
+function footTs(spec, knee, ankle, keyT, li, ms){
+  const U = footT(spec, knee, ankle, keyT, li);
+  const st = spec._fst || (spec._fst = []), p = st[li];
+  let ang = Math.atan2(U[1], U[0]), len = Math.hypot(U[0], U[1]);
+  if (p && ms > p.t && ms - p.t < 80){
+    let d = ang - p.ang; while (d > Math.PI) d -= 2*Math.PI; while (d < -Math.PI) d += 2*Math.PI;
+    const mx = 0.009 * (ms - p.t);   // about 8° per screen frame at most
+    if (Math.abs(d) > mx) ang = p.ang + Math.sign(d) * mx;
+  }
+  st[li] = {t: ms, ang};
+  return [Math.cos(ang) * len, Math.sin(ang) * len];
+}
+function footT(spec, knee, ankle, keyT, li){
+  if (spec.view === 'front'){   // seen from the front: feet just sit flat on whatever is under them
+    const sy = surfaceAt(spec, ankle[0]); return ankle[1] > sy - 8 ? [keyT[0], Math.max(0, Math.min(3, sy - 1 - ankle[1]))] : keyT;
+  }
+  const side = (demoSides(spec)[0] || [1])[li] || 1;
+  const sh = [ankle[0]-knee[0], ankle[1]-knee[1]], sl = Math.hypot(sh[0], sh[1]) || 1;
+  const d = [sh[0]/sl, sh[1]/sl];                                  // down the shin
+  const fw = side > 0 ? [d[1], -d[0]] : [-d[1], d[0]];             // the front of the shin (same way the knee points)
+  const kl = Math.max(9, Math.min(11, Math.hypot(keyT[0], keyT[1]) || 10));
+  const at = th => [kl*(Math.cos(th)*d[0] + Math.sin(th)*fw[0]), kl*(Math.cos(th)*d[1] + Math.sin(th)*fw[1])];
+  // angle of the foot from the shin: 90° = flat/neutral, smaller = toes pointed, a little over 90° = toes pulled up
+  const LO = 20*Math.PI/180, HI = 140*Math.PI/180;   // (up to 140° covers toes tucked under in a kneel or plank)
+  let th = Math.atan2(keyT[0]*fw[0] + keyT[1]*fw[1], keyT[0]*d[0] + keyT[1]*d[1]);
+  if (th > HI || th < -80*Math.PI/180) th = HI; else if (th < LO) th = LO;
+  // touching a surface: tilt the foot (within that range) so the toes rest on it — flat when the heel is down,
+  // up on the toes when the heel is raised
+  const sy = surfaceAt(spec, ankle[0]) - 1, dy = sy - ankle[1];
+  if (dy >= -1.5 && dy <= kl){
+    const K = at(th), ky = ankle[1] + K[1];
+    if (ky <= surfaceAt(spec, ankle[0] + K[0]) - 0.5 && ky >= sy - 2.5) return K;   // the drawn foot already rests on it
+    // of the ways the toes can rest on it, take the one closest to how the foot is drawn
+    const ka = Math.atan2(keyT[1], keyT[0]), gap = U => { let g = Math.abs(Math.atan2(U[1], U[0]) - ka); return g > Math.PI ? 2*Math.PI - g : g; };
+    let best = null, bg = 9;
+    for (let a = LO; a <= 170*Math.PI/180 + 1e-9; a += Math.PI/360){
+      const T = at(a), ty = ankle[1] + T[1];
+      if (Math.abs(ty - sy) < 0.6 && surfaceAt(spec, ankle[0] + T[0]) - 1 >= ty - 1 && gap(T) < bg){ best = T; bg = gap(T); }
+    }
+    if (best && bg < 1.2) return best;
+  }
+  const T = at(th);
+  if (ankle[1] + T[1] > surfaceAt(spec, ankle[0] + T[0]) - 1 && ankle[1] < sy){   // never through the floor
+    for (let a = th; a >= LO - 1e-9 && a <= HI + 1e-9; a += (th > Math.PI/2 ? -1 : 1) * Math.PI/180){
+      const U = at(a); if (ankle[1] + U[1] <= surfaceAt(spec, ankle[0] + U[0]) - 1) return U;
+    }
+  }
+  return T;
+}
+// Exercises whose instructions say not to lock out (or to keep a slight bend): the animation keeps that bend too.
+const SOFT_LEGS = ['legpress', 'lpcalf', 'hack', 'pogo', 'crow', 'rdl', 'slrdl', 'skierg', 'slidecurl'];
+const SOFT_ARMS = ['latraise', 'mpress', 'mchest', 'cfly'];
+function softenSpec(spec, id){
+  const key = HOWMAP[id] || id, legs = SOFT_LEGS.includes(key), arms = SOFT_ARMS.includes(key);
+  if (!legs && !arms) return spec;
+  spec.f = spec.f.map(f0 => {
+    const f = JSON.parse(JSON.stringify(f0));
+    if (legs){
+      const cap = 68 * 0.92; let drop = 0;
+      f.F.forEach((F, i) => {
+        const dx = F[0] - f.H[0], dy = F[1] - f.H[1], d = Math.hypot(dx, dy); if (d <= cap) return;
+        if (dy > 0.7*d) drop = Math.max(drop, (F[1] - Math.sqrt(cap*cap - dx*dx)) - f.H[1]);     // standing: sink the hips a little
+        else if (F[1] >= 188 && Math.abs(dy) < cap) f.F[i] = [f.H[0] + Math.sign(dx) * Math.sqrt(cap*cap - dy*dy), F[1]];   // foot on the floor: slide it in
+        else f.F[i] = [f.H[0] + dx/d*cap, f.H[1] + dy/d*cap];   // foot on a platform or in the air
+      });
+      if (drop > 0){ f.H = [f.H[0], f.H[1] + drop]; f.S = [f.S[0], f.S[1] + drop]; }
+    }
+    if (arms){
+      const cap = 54 * 0.9;
+      f.W = f.W.map(W => { const dx = W[0] - f.S[0], dy = W[1] - f.S[1], d = Math.hypot(dx, dy); return d > cap ? [f.S[0] + dx/d*cap, f.S[1] + dy/d*cap] : W; });
+    }
+    return f;
+  });
+  spec._sides = null; spec.softArms = arms;
+  return spec;
+}   // the player likes these exactly as they are
 function startDemo(id){
   const make = DEMO[id]; if (!make) return;
-  const run = DEMO_RUN = {spec: make(), t0: null, id};
+  const run = DEMO_RUN = {spec: fixFeet(softenSpec(make(), id), id), t0: null, id};
+  run.spec.id = id;
+  if (DEMO_KEEP.includes(id)) run.spec.legacy = true;
   const loop = now => {
     const el = document.getElementById('demo');
     if (!el || DEMO_RUN !== run) return;
