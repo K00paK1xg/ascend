@@ -100,6 +100,8 @@ nav#tabs .dot{position:absolute;margin-left:18px;width:8px;height:8px;border-rad
 .locked{opacity:.55}
 .scrollchips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;-webkit-overflow-scrolling:touch}
 .scrollchips .chip{flex:none}
+.catgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.catgrid .chip{padding:8px 2px;font-size:min(13px,3.6vw);text-align:center;justify-content:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .steps{padding-left:22px;margin:8px 0 0}
 .steps li{margin-bottom:7px;line-height:1.4}
 .howbtn{border-color:#2b6f95;color:var(--glow)}
@@ -3510,7 +3512,7 @@ function renderAvatar(){
   <div class="avsticky">
     <div class="row between" style="margin-bottom:8px"><button class="sm" data-a="tab" data-t="status">‹ Done</button><b>Customize Avatar</b><button class="sm" data-a="avrandom">Shuffle</button></div>
     <div class="avstage" style="height:250px;overflow:hidden" data-a="avpoke">${stageBG(av)}${avatarSVG(av,250,{anim:true})}</div>
-    <div class="scrollchips mt">${[['body','Body'],['hair','Hair'],['face','Face'],['outfit','Clothes'],['gear','Gear'],['title','Title'],['scene','Scene']].map(([k,l]) => `<button class="chip ${avCat===k?'on':''}" data-a="avcat" data-c="${k}">${l}</button>`).join('')}</div>
+    <div class="catgrid mt">${[['body','Body'],['hair','Hair'],['face','Face'],['outfit','Clothes'],['gear','Gear'],['title','Title'],['scene','Scene']].map(([k,l]) => `<button class="chip ${avCat===k?'on':''}" data-a="avcat" data-c="${k}">${l}</button>`).join('')}</div>
   </div>
   <div class="panel mt">${body}</div>
   <p class="muted center" style="font-size:12px">Changes save automatically.</p>`;
@@ -3562,7 +3564,7 @@ function renderShop(){
     <div class="row between"><div class="h" style="margin:0">Shop</div><b style="color:var(--gold);font-size:18px">${COIN} ${p.gold.toLocaleString()}</b></div>
     <p class="muted" style="margin:8px 0 0;font-size:12px">Earn gold by clearing Gates (E ${GATE_GOLD.E} → S ${GATE_GOLD.S}), leveling up (${LEVEL_GOLD} per level) and reaching a new rank (${RANK_GOLD}). Better gear unlocks as your rank rises. ⚔ Weapons cut boss reps · 🛡 Armor adds boss rest and softens quest penalties · ✦ Capes, auras and headgear boost XP and gold. Bonuses count while equipped.</p>
   </div>
-  <div class="scrollchips" style="margin-bottom:12px">${cats.map(([k,l]) => `<button class="chip ${shopCat===k?'on':''}" data-a="shopcat" data-c="${k}">${l}</button>`).join('')}</div>
+  <div class="catgrid" style="margin-bottom:12px">${cats.map(([k,l]) => `<button class="chip ${shopCat===k?'on':''}" data-a="shopcat" data-c="${k}">${l}</button>`).join('')}</div>
   ${list}
   ${shopCat!=='items'?'<p class="muted center" style="font-size:12px">Previews show the item on your avatar.</p>':''}`;
 }
@@ -3633,7 +3635,7 @@ function renderSettings(){
     <input type="file" id="fileIn" accept="application/json,.json,text/plain" hidden>
     <button class="full danger mt" data-a="reset">Reset all progress</button>
   </div>
-  <p class="muted center" style="font-size:12px">Ascend v3.7.1 · works offline</p>`;
+  <p class="muted center" style="font-size:12px">Ascend v3.7.2 · works offline</p>`;
 }
 
 /* ================= ACTIONS ================= */
