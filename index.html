@@ -89,7 +89,9 @@ nav#tabs .dot{position:absolute;margin-left:18px;width:8px;height:8px;border-rad
 .kpi b{display:block;font-size:22px}
 .sw{width:34px;height:34px;border-radius:50%;padding:0;border:2px solid var(--line)}
 .sw.on{border-color:var(--glow);box-shadow:0 0 0 2px var(--glow)}
-.avstage{display:flex;justify-content:center;align-items:flex-end;background:radial-gradient(60% 70% at 50% 60%,#16305e 0%,#0a1222 75%);border-radius:12px;border:1px solid var(--line)}
+.scenebg{position:absolute;inset:0;width:100%;height:100%;z-index:0}
+.avstage>svg:not(.scenebg),.avstage>div{position:relative;z-index:1}
+.avstage{position:relative;display:flex;justify-content:center;align-items:flex-end;background:radial-gradient(60% 70% at 50% 60%,#16305e 0%,#0a1222 75%);border-radius:12px;border:1px solid var(--line)}
 .avsticky{position:sticky;top:0;z-index:3;padding-top:6px;background:var(--bg)}
 .optgroup{margin-bottom:14px}
 .optgroup>.muted{display:block;margin-bottom:8px}
@@ -130,6 +132,12 @@ nav#tabs .dot{position:absolute;margin-left:18px;width:8px;height:8px;border-rad
 .exi .sm{flex:none}
 .mbox.secret{border-color:#ff2d55;box-shadow:0 0 40px #ff2d5555}
 .qminus{color:#ff8fa3;border-color:#5b1f2a}
+.scenegrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.scenebtn{padding:4px;display:flex;flex-direction:column;gap:4px;font-size:12px;border-radius:12px}
+.scenebtn.on{border-color:var(--glow);box-shadow:0 0 10px #4fd1ff44}
+.dyegrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.dyegrid button{padding:4px;display:flex;flex-direction:column;align-items:center;font-size:12px;border-radius:12px}
+.dyegrid button.on{border-color:var(--glow)}
 .repbtn{font:inherit;font-size:inherit;color:var(--glow);background:none;border:0;border-bottom:1px dashed var(--glow);border-radius:0;padding:0}
 </style>
 </head>
@@ -194,9 +202,30 @@ const LEVEL_GOLD = 100;   // gold per level gained
 const RANK_GOLD = 500;    // bonus gold per new rank reached
 const SHOP = [
   {id:'red', name:'Red Potion', price:250, color:'#ff4d6d',
-   desc:"Skip today's Daily Quest. No penalty, and your streak is kept (it just doesn't grow that day)."}
+   desc:"Skip today's Daily Quest. No penalty, and your streak is kept (it just doesn't grow that day).", where:'Use it on the Quest page.'},
+  {id:'blue', name:'Blue Potion', price:600, color:'#3b82f6',
+   desc:'Restores your most recent broken streak, within 7 days of losing it. The lost XP stays lost.', where:'Use it on the Quest page after a streak breaks.'},
+  {id:'elixir', name:'Elixir of Focus', price:300, color:'#a855f7',
+   desc:'+25% XP from one Gate. Only used up when you fully clear the Gate.', where:'Use it from a Gate preview.'},
+  {id:'charm', name:'Gold Charm', price:200, color:'#ffd166',
+   desc:'Double gold from one boss win. Only used up when you win.', where:'Use it from a boss preview.'},
+  {id:'scroll', name:'Reroll Scroll', price:150, color:'#e7d3a8',
+   desc:"Change a boss's form (Crushing, Swift or Unbreakable) before the fight.", where:'Use it from a boss preview.'},
+  {id:'salts', name:'Smelling Salts', price:100, color:'#67e8f9',
+   desc:'+30 seconds of rest between sets for one boss fight. Used up when the fight starts.', where:'Use it from a boss preview.'}
 ];
+// Bonus caps: all gear, sets, pets and rings together. Consumables are one-time and sit outside the cap.
+const XP_CAP = 30, GOLD_CAP = 40, REST_CAP = 40;
 const SHOPM = {}; SHOP.forEach(i => SHOPM[i.id] = i);
+function itemSVG(id, size){
+  const it = SHOPM[id] || {color:'#fff'};
+  if (id === 'red' || id === 'blue' || id === 'elixir') return potionSVG(it.color, size, {red:'#5a0b1c', blue:'#0b1f5a', elixir:'#2e0b5a'}[id]);
+  const h = size*1.25;
+  if (id === 'charm') return `<svg viewBox="0 0 32 40" width="${size}" height="${h}"><circle cx="16" cy="22" r="12" fill="#e8b830" stroke="#8a6410" stroke-width="1.6"/><circle cx="16" cy="22" r="8.5" fill="none" stroke="#fff2c4" stroke-width="1.2" opacity=".7"/>${[0,90,180,270].map(a => `<ellipse cx="16" cy="17.5" rx="2.6" ry="4" fill="#3ee08f" transform="rotate(${a} 16 22)"/>`).join('')}<circle cx="16" cy="22" r="1.6" fill="#8a6410"/><path d="M16,4 L16,10" stroke="#c79a5b" stroke-width="2"/><circle cx="16" cy="4" r="2.4" fill="none" stroke="#c79a5b" stroke-width="1.6"/></svg>`;
+  if (id === 'scroll') return `<svg viewBox="0 0 32 40" width="${size}" height="${h}"><rect x="7" y="8" width="18" height="24" fill="#e7d3a8" stroke="#8a6a3a" stroke-width="1.3"/><rect x="5" y="5" width="22" height="5" rx="2.5" fill="#c9a96e" stroke="#8a6a3a"/><rect x="5" y="30" width="22" height="5" rx="2.5" fill="#c9a96e" stroke="#8a6a3a"/><path d="M11,15 h10 M11,19 h8 M11,23 h10" stroke="#8a6a3a" stroke-width="1.2"/><path d="M19,22 a4,4 0 1 1 -1,-4 l1,-2 l1,4 l-4,0 l2,-1" fill="none" stroke="#7c3aed" stroke-width="1.4"/></svg>`;
+  if (id === 'salts') return `<svg viewBox="0 0 32 40" width="${size}" height="${h}"><rect x="9" y="6" width="14" height="5" rx="1.5" fill="#94a3b8" stroke="#475569"/><path d="M8,12 h16 v20 a3,3 0 0 1 -3,3 h-10 a3,3 0 0 1 -3,-3 Z" fill="#cffafe" fill-opacity=".35" stroke="#67e8f9" stroke-width="1.4"/><path d="M11,31 l3,-7 l3,5 l2,-6 l3,8 Z" fill="#e0f7ff" stroke="#67e8f9" stroke-width=".8"/><path d="M12,4 q2,-3 4,0 q2,-3 4,0" stroke="#67e8f9" stroke-width="1.2" fill="none" opacity=".7"/></svg>`;
+  return potionSVG(it.color, size);
+}
 const QUEST_XP_FRAC = 0.35;   // share of the current level's requirement
 const PENALTY_FRAC = 0.25;    // XP lost per missed Daily Quest
 
@@ -524,7 +553,7 @@ function newQuest(date){
   ]};
 }
 const questComplete = q => q.tasks.every(t => t.done >= t.target);
-function questReward(){ const p = S.p; const bonus = Math.min(0.5, p.streak*0.05); return {xp:Math.round(xpNeeded(p.level)*QUEST_XP_FRAC*(1+bonus)), bonus}; }
+function questReward(){ const p = S.p; const bonus = Math.min(0.5, p.streak*0.05), ring = gearFX().qxp; return {xp:Math.round(xpNeeded(p.level)*QUEST_XP_FRAC*(1+bonus)*(1+ring/100)), bonus, ring}; }
 // Hidden challenge (once per player): double every Daily Quest task to earn the single Crimson Key. Never hinted at beforehand.
 // Quest counters max out at 2x the target until the key is found, then at the target itself.
 const questCap = t => (S.p && S.p.secretFound ? 1 : 2) * t.target;
@@ -541,6 +570,7 @@ function checkSecret(){
     <p class="muted" style="font-size:13px">Something noticed. <b style="color:var(--text)">${B.name}</b> now waits in the Gates tab. This chance comes only once.</p></div>`,
     btns:[{label:'Later'}, {label:'Go to Gates', primary:true, fn:() => { tab = 'gates'; gatesView = 'quick'; render(); }}]});
 }
+function blueAvailable(){ const p = S.p; return p && p.lostStreak > 0 && p.lostStreakOn && daysBetween(p.lostStreakOn, todayStr()) <= 7; }
 function claimQuest(silent){
   const q = S.quest; if (!q || q.claimed || !questComplete(q)) return;
   const p = S.p, r = questReward();
@@ -602,6 +632,7 @@ function rollover(){
     const fullPen = xpNeeded(S.p.level) * PENALTY_FRAC * missed, armorPen = gearFX().pen;
     const lost = loseXP(fullPen * (1 - armorPen/100)), blocked = armorPen ? Math.round(Math.min(fullPen, S.p.xp + lost) * armorPen/100) : 0;
     const hadStreak = S.p.streak;
+    if (hadStreak > 0){ S.p.lostStreak = hadStreak; S.p.lostStreakOn = today; }
     S.p.streak = 0; S.counts.missed += missed;
     log('penalty', `Missed ${missed} Daily Quest${missed>1?'s':''}`, -lost);
     modal({title:'Penalty', cls:'bad', body:`<p>You failed to complete <b>${missed}</b> Daily Quest${missed>1?'s':''}.</p><p><b style="color:var(--bad)">−${lost} XP</b>${hadStreak?` · ${hadStreak}-day streak lost`:''}</p>${blocked?`<p>🛡 Your armor blocked <b style="color:var(--good)">${blocked} XP</b>.</p>`:''}<p class="muted">Levels are never lost, only progress toward the next one.</p>`});
@@ -717,7 +748,7 @@ function gateXP(w, completion){
   const pr = rankIdx(S.p.level), gr = RANKS.indexOf(w.rank);
   const below = Math.max(0, pr - gr);
   const mult = Math.max(0.25, 1 - 0.35*below);
-  return Math.round(xpNeeded(S.p.level) * GATE[w.rank].xp * mult * completion * workFactor(w) * (1 + gearFX().xp/100));
+  return Math.round(xpNeeded(S.p.level) * GATE[w.rank].xp * mult * completion * workFactor(w) * (1 + gearFX().xp/100) * (w.elixir && completion >= 1 ? 1.25 : 1));
 }
 function startGate(warm){
   const d = S.draft; if (!d || onVacation()) return;
@@ -725,7 +756,9 @@ function startGate(warm){
   const dmg = d.boss ? bossDmg(d.boss.stat) : 0;
   S.workout = {rank:d.rank, focus:d.focus, muscles:d.muscles || null, planName:d.planName || null, practice:!!d.practice || (!d.boss && workFactor(d) === 0), idx:0, started:Date.now(), boss:d.boss || null, dmg,
     items: d.boss ? d.items.map(it => Object.assign({}, it, {target: applyDmg(it, dmg)})) : d.items,
-    rest: d.boss ? bossRest() + gearFX().rest : S.settings.rest, warm: warm ? {i:0} : null};
+    rest: d.boss ? bossRest() + gearFX().rest + (d.salts ? 30 : 0) : S.settings.rest, warm: warm ? {i:0} : null,
+    elixir: !d.boss && !!d.elixir && (S.p.items.elixir || 0) > 0, charm: !!d.boss && !!d.charm && (S.p.items.charm || 0) > 0};
+  if (d.boss && d.salts && (S.p.items.salts || 0) > 0){ S.p.items.salts--; log('potion', 'Used Smelling Salts (+30s boss rest)', 0); }
   S.draft = null; T = null;
   if (warm) startWarmStep();
   save(); keepAwake(true); render(); window.scrollTo(0,0);
@@ -762,13 +795,15 @@ function finishGate(){
   const mins = Math.max(1, Math.round((Date.now() - w.started)/60000));
   const cleared = completion >= 1;
   const gold = cleared && !w.practice ? addGold(gateGold(w.rank, w.items)) : 0;
+  const usedElixir = w.elixir && cleared && !w.practice && (p.items.elixir || 0) > 0;
+  if (usedElixir){ p.items.elixir--; }
   if (w.practice){
     log('gate', `Practice: ${focusOf(w.focus, w.muscles, w.planName).label} ${cleared ? 'finished' : `(${Math.round(completion*100)}%)`} · ${mins} min`, 0, 0);
     modal({title:'Practice Complete', body:`<div class="center"><p style="font-size:18px;margin:6px 0">${esc(focusOf(w.focus, w.muscles, w.planName).label)}</p><p>${done}/${total} sets · ${mins} min</p><p class="muted">Practice plans count toward your stats and physique. Build the plan up to E-Rank standard to earn XP and gold.</p></div>`});
     save(); tab = 'status'; render(); return;
   }
   log('gate', `${w.rank}-Rank ${focusOf(w.focus, w.muscles, w.planName).label} Gate ${cleared?'cleared':`exited (${Math.round(completion*100)}%)`} · ${mins} min`, xp, gold);
-  modal({title:cleared?'Gate Cleared':'Gate Exited', cls:cleared?'gold':'', body:`<div class="center"><div class="big" style="color:var(--gold)">+${xp} XP</div>${cleared?`<p style="color:var(--gold);font-weight:700;font-size:18px">+${gold} gold</p>`:'<p class="muted">No gold: Gates only pay gold when fully cleared.</p>'}<p>${w.rank}-Rank · ${focusOf(w.focus, w.muscles, w.planName).label} · ${mins} min</p><p class="muted">${done}/${total} sets completed</p></div>`});
+  modal({title:cleared?'Gate Cleared':'Gate Exited', cls:cleared?'gold':'', body:`<div class="center"><div class="big" style="color:var(--gold)">+${xp} XP</div>${usedElixir ? '<p style="color:#c084fc;margin:2px 0">Elixir of Focus: +25% XP</p>' : ''}${cleared?`<p style="color:var(--gold);font-weight:700;font-size:18px">+${gold} gold</p>`:'<p class="muted">No gold: Gates only pay gold when fully cleared.</p>'}<p>${w.rank}-Rank · ${focusOf(w.focus, w.muscles, w.planName).label} · ${mins} min</p><p class="muted">${done}/${total} sets completed</p></div>`});
   addXP(xp);
   save(); tab = 'status'; render();
 }
@@ -1037,7 +1072,8 @@ function finishBoss(w, done, total){
   p.bossWins[D.id] = (p.bossWins[D.id] || 0) + 1;
   w.items.forEach(i => { const grp = EXM[i.id].group, k = STAT_OF[grp]; p.stats[k] += 0.4; p.trained[k] += 0.4; if (grp === 'upper' || grp === 'lower') p.trainedUL[grp] += 0.4; });
   p.stats[w.boss.stat] += 3; p.trained[w.boss.stat] += 3; if (w.boss.stat === 'STR'){ p.trainedUL.upper += 1.5; p.trainedUL.lower += 1.5; }
-  const r = bossRewards(w.boss.lv), gold = addGold(r.gold);
+  const usedCharm = w.charm && (p.items.charm || 0) > 0; if (usedCharm) p.items.charm--;
+  const r = bossRewards(w.boss.lv), gold = addGold(r.gold * (usedCharm ? 2 : 1));
   let drop = '';
   const g = D.drop && !w.boss.rematch ? GEARM[D.drop] : null;
   if (g && !p.owned[g.id]){
@@ -1049,7 +1085,7 @@ function finishBoss(w, done, total){
   const finale = D.final && !w.boss.rematch;
   modal({title: finale ? 'The Abyss Falls' : D.secret ? 'Limit Broken' : 'Victory!', cls:'gold', body:`<div class="center">${bossSVG(D.id,96)}
     <p style="font-size:18px;margin:6px 0">${finale ? 'You have defeated the final boss.<br><b style="color:'+D.color+'">You have Ascended.</b>' : `The <b style="color:${D.color}">${name}</b> has fallen.`}</p>
-    <div class="big" style="color:var(--gold)">+${r.xp} XP</div><p style="color:var(--gold);font-weight:700;font-size:18px;margin:6px 0">+${gold} gold</p>
+    <div class="big" style="color:var(--gold)">+${r.xp} XP</div><p style="color:var(--gold);font-weight:700;font-size:18px;margin:6px 0">+${gold} gold${usedCharm ? ' <span style="font-size:13px">(Gold Charm ×2)</span>' : ''}</p>
     <p style="margin:4px 0"><b>+3 ${w.boss.stat}</b> <span class="muted">· weakness strengthened</span></p>
     <p class="muted" style="margin:4px 0">Title earned: <b style="color:var(--text)">${D.title}</b> · ${mins} min</p>${drop}
     ${finale ? '<p class="muted" style="font-size:13px">Every 5 levels from now on brings a rematch with a past boss.</p>' : ''}</div>`});
@@ -1059,7 +1095,7 @@ function finishBoss(w, done, total){
 function codexPanel(){
   const p = S.p, beaten = BOSS_LIST.filter(b => (p.bossWins||{})[b.id]).length;
   return `<div class="panel">
-    <div class="row between"><div class="h" style="margin:0">Boss Codex</div><span class="muted num">${beaten} / ${BOSS_LIST.length} defeated</span></div>
+    <div class="row between"><div class="h" style="margin:0">Boss Codex</div><span class="muted num">${beaten} / ${BOSS_LIST.length} defeated${p.secretFound ? ` <span style="color:#ff2d55">+ ${(p.bossWins||{}).warden ? 1 : 0} / 1 secret</span>` : ''}</span></div>
     <div class="codex mt">${BOSS_LIST.map(b => { const won = (p.bossWins||{})[b.id], seen = won || p.keysGranted >= b.lv;
       return `<button class="cx ${won?'won':seen?'seen':'locked'}" data-a="codex" data-id="${b.id}" aria-label="${seen?b.name:'Unknown boss'}">${bossSVG(b.id,46)}<span>${b.lv}</span></button>`; }).join('')}${p.secretFound ? `<button class="cx ${(p.bossWins||{}).warden?'won':''}" style="border-color:#5b0f1c" data-a="codex" data-id="warden" aria-label="${SECRET_BOSS.name}">${bossSVG('warden',46)}<span style="color:#ff2d55">???</span></button>` : ''}</div>
   </div>`;
@@ -1071,23 +1107,144 @@ const GEAR_FX = {
   // weapons: dmg = % fewer reps / shorter holds in boss fights only (never sets, never the final phase)
   dagger:{dmg:4}, sword:{dmg:5}, axe:{dmg:8}, spear:{dmg:10}, katana:{dmg:12}, great:{dmg:15}, vblade:{dmg:20},
   hammer:{dmg:15, form:{STR:7}}, sovend:{dmg:25},
+  mace:{dmg:6, form:{VIT:5}}, twin:{dmg:8, form:{AGI:6}}, halberd:{dmg:10, form:{STR:6}}, scythe:{dmg:12, form:{VIT:7}}, stormlance:{dmg:16, form:{AGI:8}},
   // armor: rest = extra seconds of rest in boss fights, pen = % less XP lost for a missed Daily Quest
   leather:{rest:5, pen:10}, chain:{rest:8, pen:20}, steel:{rest:10, pen:30}, knight:{rest:12, pen:35}, dragon:{rest:15, pen:40}, void:{rest:20, pen:50},
+  padded:{rest:3, pen:15}, scale:{rest:10, pen:15}, ranger:{rest:14, pen:22}, samurai:{rest:16, pen:30}, frost:{rest:12, pen:45}, solar:{rest:25, pen:40},
   // fortune: % bonus XP / gold from Gates and bosses
   headband:{xp:3}, circlet:{xp:6}, crown:{xp:10},
   crimson:{gold:5}, royal:{gold:8}, vcloak:{gold:10, xp:4},
   azure:{xp:5}, violet:{xp:8}, golden:{gold:12, xp:4},
+  // shields: boss rest + quest penalty protection
+  buckler:{rest:3, pen:5}, round:{rest:5, pen:8}, kite:{rest:7, pen:12}, tower:{rest:12, pen:10}, aegis:{rest:12, pen:15}, voidward:{rest:15, pen:18},
+  // rings: Daily Quest XP; amulets: boss XP and mixed small perks
+  copper:{qxp:3}, silver:{qxp:5}, sapphire:{qxp:6, gold:2}, ruby:{qxp:8, xp:2}, emeraldring:{qxp:10, gold:4}, sovring:{qxp:12, xp:3},
+  tooth:{bossxp:3}, lucky:{gold:4}, sun:{bossxp:6, rest:3}, moon:{pen:10, xp:2}, phoenixamu:{bossxp:8, gold:4}, starheart:{bossxp:10, xp:4},
+  // pets: tiny bonuses (count toward the caps)
+  slime:{xp:1}, chick:{gold:2}, pup:{bossxp:3}, turtle:{pen:5}, fox:{xp:2, qxp:2}, owl:{gold:3, xp:1},
+  golemling:{rest:4, bossxp:3}, spiritwolf:{xp:3, qxp:2}, wyvern:{bossxp:5, gold:2}, phoenix:{xp:3, gold:3}, voiddragon:{xp:4, bossxp:4}, stag:{qxp:5, gold:4},
+  bandana:{gold:3}, leathercap:{xp:4}, hood:{gold:4, pen:5}, helm:{xp:3, pen:10}, kabuto:{xp:5, pen:15}, laurel:{gold:8}, dragonhelm:{xp:6, pen:20}, diadem:{xp:9}, halo:{xp:8, gold:6},
+  traveler:{gold:3}, tattered:{xp:2}, forest:{xp:4}, sky:{gold:4, xp:2}, shadow:{xp:6}, emerald:{xp:7}, phoenix:{gold:10, xp:3}, frostcape:{xp:9}, solarcape:{gold:6, xp:8},
+  mist:{xp:2}, spark:{gold:3}, verdant:{xp:3}, ember:{gold:4}, rose:{gold:6}, storm:{xp:6, gold:2}, jade:{gold:8}, bloodmoon:{gold:10, xp:2}, abyss:{xp:10, gold:2},
   // boss drops: unique mixes
   wolfpelt:{gold:8, xp:4, form:{AGI:6}}, serpent:{xp:8, rest:5}, horns:{xp:6, pen:10}, wings:{gold:10, xp:5, form:{VIT:5}}, hellfire:{xp:6, bossxp:10}, limit:{xp:8, gold:8, bossxp:5}
 };
+/* ================= TITLES (cosmetic) ================= */
+// Earned titles the player can show under their name. Secret ones stay hidden until earned.
+function titleList(){
+  const p = S.p, c = S.counts || {}, r = rankIdx(p.level), w = p.bossWins || {};
+  const L = TITLES.map((t, i) => ({id:'rank'+i, name:t, how:`Reach ${RANKS[i]}-Rank`, got: r >= i, color:RANK_COLORS[i]}));
+  [[7,'Disciplined'],[30,'Iron Will'],[100,'Unyielding']].forEach(([n,t]) => L.push({id:'streak'+n, name:t, how:`${n}-day quest streak`, got:(p.best||0) >= n, color:'#ffd166'}));
+  [[10,'Gate Runner'],[50,'Gate Breaker'],[200,'Gate Conqueror']].forEach(([n,t]) => L.push({id:'gates'+n, name:t, how:`Clear ${n} Gates`, got:(c.workouts||0) >= n, color:'#4fd1ff'}));
+  [[30,'Daily Devotee'],[100,'Quest Master']].forEach(([n,t]) => L.push({id:'quests'+n, name:t, how:`Complete ${n} Daily Quests`, got:(c.quests||0) >= n, color:'#3ee08f'}));
+  L.push({id:'rich', name:'Treasure Hunter', how:'Earn 10,000 gold in total', got:(p.goldEarned||0) >= 10000, color:'#e8b830'});
+  BOSS_LIST.forEach(b => L.push({id:'boss_'+b.id, name:b.title, how:`Defeat the ${b.name}`, got:!!w[b.id], color:b.color, boss:true}));
+  L.push({id:'allbosses', name:'Boss Hunter', how:'Defeat all 20 bosses', got:BOSS_LIST.every(b => w[b.id]), color:'#ff9f43'});
+  if (w.warden) L.push({id:'boss_warden', name:SECRET_BOSS.title, how:'???', got:true, color:SECRET_BOSS.color, secret:true});
+  return L;
+}
+function currentTitle(){
+  const L = titleList(), pick = S.p.title && L.find(t => t.id === S.p.title && t.got);
+  if (pick) return pick;
+  const r = rankIdx(S.p.level); return L[r];
+}
+
+/* ================= DYES (cosmetic) ================= */
+const DYE_PRICE = 150;
+const DYES = [['ember','Ember',{hue:40}],['verdant','Verdant',{hue:120}],['tide','Tide',{hue:180}],['royal','Royal',{hue:240}],['rose','Rose',{hue:300}],
+  ['shadow','Shadow',{sat:.15, slope:.55}],['frost','Frost',{sat:.25, slope:1.15, icept:.12}],['gilded','Gilded',{gild:true}]];
+const DYEM = {}; DYES.forEach(([id,name,f]) => DYEM[id] = {id, name, f});
+const DYE_SLOTS = ['armor','weapon','shield','cape','aura','head','pet'];
+function dyeFilter(fid, d){
+  const f = DYEM[d] && DYEM[d].f; if (!f) return '';
+  let body = '';
+  if (f.hue) body = `<feColorMatrix type="hueRotate" values="${f.hue}"/>`;
+  else if (f.gild) body = `<feColorMatrix type="matrix" values=".5 .45 .1 0 .08  .42 .38 .08 0 .05  .16 .14 .04 0 0  0 0 0 1 0"/>`;
+  else body = `<feColorMatrix type="saturate" values="${f.sat}"/><feComponentTransfer><feFuncR type="linear" slope="${f.slope}" intercept="${f.icept||0}"/><feFuncG type="linear" slope="${f.slope}" intercept="${f.icept||0}"/><feFuncB type="linear" slope="${f.slope}" intercept="${(f.icept||0) + (f.icept ? .05 : 0)}"/></feComponentTransfer>`;
+  return `<filter id="${fid}" color-interpolation-filters="sRGB">${body}</filter>`;
+}
+
+/* ================= SCENES (profile backgrounds, cosmetic) ================= */
+const SCENES = [
+  {id:'gate', name:'Dungeon Gate', rank:'E', price:200}, {id:'city', name:'City at Night', rank:'D', price:400},
+  {id:'forest', name:'Forest Shrine', rank:'C', price:700}, {id:'peak', name:'Frozen Peak', rank:'B', price:1000},
+  {id:'volcano', name:'Volcano', rank:'A', price:1500}, {id:'throne', name:'Throne Hall', rank:'S', price:2500},
+  {id:'abyss', name:'The Abyss', rank:'BOSS', price:0, how:'Defeat the final boss', boss:'sovereign'},
+  {id:'crimson', name:'Crimson Moon', rank:'BOSS', price:0, how:'???', boss:'warden', secret:true}
+];
+const SCENEM = {}; SCENES.forEach(x => SCENEM[x.id] = x);
+function sceneOwned(id){ const x = SCENEM[id], p = S.p; if (!x) return false; if (x.boss) return !!(p.bossWins || {})[x.boss]; return !!(p.scenes || {})[id]; }
+function sceneSVG(id){
+  if (!SCENEM[id]) return '';
+  const k = 'sc' + (++AVU), W = 200, H = 240;
+  const stars = n => Array.from({length:n}, (_,i) => `<circle cx="${(i*53)%W}" cy="${(i*37)%110}" r="${i%3 ? .8 : 1.3}" fill="#fff" opacity="${.4 + (i%4)*.15}"/>`).join('');
+  const lg = (a, b) => `<linearGradient id="${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`;
+  const art = {
+    gate: `<defs>${lg('#0b1020','#151a2e')}<radialGradient id="${k}p" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#7dd3fc"/><stop offset=".6" stop-color="#2563eb" stop-opacity=".7"/><stop offset="1" stop-color="#1e3a8a" stop-opacity="0"/></radialGradient></defs><rect width="${W}" height="${H}" fill="url(#${k})"/>
+      ${Array.from({length:6}, (_,r) => Array.from({length:5}, (_,c) => `<rect x="${c*44 - (r%2)*22}" y="${r*38}" width="42" height="36" fill="#1c2238" stroke="#0b0f1a" stroke-width="2"/>`).join('')).join('')}
+      <path d="M40,240 L40,90 Q100,20 160,90 L160,240 Z" fill="#05070d"/><ellipse cx="100" cy="150" rx="52" ry="80" fill="url(#${k}p)"><animate attributeName="ry" values="76;82;76" dur="3s" repeatCount="indefinite"/></ellipse><path d="M36,240 L36,88 Q100,12 164,88 L164,240" fill="none" stroke="#3b4566" stroke-width="8"/>`,
+    city: `<defs>${lg('#0a0f2a','#1e1b4b')}</defs><rect width="${W}" height="${H}" fill="url(#${k})"/>${stars(24)}<circle cx="158" cy="38" r="16" fill="#fef9c3"/><circle cx="152" cy="34" r="16" fill="#0f1433"/>
+      ${[[0,120,28],[26,90,22],[46,140,30],[74,70,26],[98,110,24],[120,60,30],[148,100,24],[170,130,30]].map(([x,y,w]) => `<rect x="${x}" y="${y}" width="${w}" height="${H-y}" fill="#0b1024"/>` + Array.from({length:Math.floor((H-y)/14)}, (_,r) => Array.from({length:Math.floor(w/9)}, (_,c) => (r*7+c*3+x)%5 < 2 ? `<rect x="${x+3+c*9}" y="${y+6+r*14}" width="4" height="6" fill="#fbbf24" opacity=".8"/>` : '').join('')).join('')).join('')}`,
+    forest: `<defs>${lg('#0c2a1f','#06140f')}</defs><rect width="${W}" height="${H}" fill="url(#${k})"/><circle cx="100" cy="70" r="40" fill="#bbf7d0" opacity=".12"/>
+      ${[[10,60],[40,40],[160,45],[188,65]].map(([x,y]) => `<path d="M${x},240 L${x},${y+40} M${x-24},${y+70} L${x},${y} L${x+24},${y+70} Z" fill="#05140c" stroke="#05140c" stroke-width="6"/>`).join('')}
+      <path d="M58,120 H142 M64,132 H136 M70,120 V240 M130,120 V240" stroke="#9b1c1c" stroke-width="7"/><path d="M52,114 Q100,104 148,114" stroke="#7f1d1d" stroke-width="7" fill="none"/>
+      <rect y="200" width="${W}" height="40" fill="#4ade80" opacity=".08"/>`,
+    peak: `<defs>${lg('#0a1a33','#1e3a5f')}</defs><rect width="${W}" height="${H}" fill="url(#${k})"/>${stars(18)}
+      <path d="M0,60 Q60,30 100,60 T200,50" stroke="#34d399" stroke-width="10" fill="none" opacity=".35"/><path d="M0,80 Q70,50 120,80 T200,70" stroke="#a78bfa" stroke-width="8" fill="none" opacity=".25"/>
+      <path d="M-10,240 L50,110 L80,150 L120,80 L170,160 L210,120 L210,240 Z" fill="#cbd5e1"/><path d="M50,110 L62,136 L44,130 Z M120,80 L136,112 L112,104 Z" fill="#fff"/><path d="M-10,240 L40,170 L90,210 L140,160 L210,220 L210,240 Z" fill="#94a3b8"/>`,
+    volcano: `<defs>${lg('#2a0a05','#120402')}</defs><rect width="${W}" height="${H}" fill="url(#${k})"/><circle cx="100" cy="70" r="60" fill="#ff4500" opacity=".12"/>
+      <path d="M10,240 L80,100 L120,100 L190,240 Z" fill="#1c0a06"/><path d="M82,100 L118,100 L112,112 L88,112 Z" fill="#ff6a00"/><path d="M98,112 Q90,150 100,180 Q108,200 96,240 M110,112 Q120,160 114,240" stroke="#ff6a00" stroke-width="4" fill="none" opacity=".85"/>
+      <path d="M100,96 Q80,60 96,30 Q110,50 104,20" stroke="#78716c" stroke-width="10" fill="none" opacity=".4" stroke-linecap="round"/>${[30,60,140,170].map((x,i) => `<circle cx="${x}" cy="230" r="2" fill="#ffb020"><animate attributeName="cy" values="235;120" dur="${3+i*.6}s" repeatCount="indefinite"/><animate attributeName="opacity" values="1;0" dur="${3+i*.6}s" repeatCount="indefinite"/></circle>`).join('')}`,
+    throne: `<defs>${lg('#140a26','#07040f')}</defs><rect width="${W}" height="${H}" fill="url(#${k})"/>
+      ${[20,56,144,180].map(x => `<rect x="${x-9}" y="20" width="18" height="220" fill="#1f1236" stroke="#b26bff" stroke-width="1" opacity=".9"/><path d="M${x-12},20 H${x+12}" stroke="#b26bff" stroke-width="3"/>`).join('')}
+      <path d="M70,240 L70,110 L82,70 L100,90 L118,70 L130,110 L130,240 Z" fill="#2a1a4a" stroke="#ffd166" stroke-width="2"/><rect x="60" y="226" width="80" height="14" fill="#7c3aed" opacity=".5"/><path d="M90,230 L110,230" stroke="#ffd166"/>`,
+    abyss: `<defs><radialGradient id="${k}" cx="50%" cy="45%" r="70%"><stop offset="0" stop-color="#3b0764"/><stop offset=".6" stop-color="#12001f"/><stop offset="1" stop-color="#000"/></radialGradient></defs><rect width="${W}" height="${H}" fill="url(#${k})"/>
+      <g opacity=".6"><animateTransform attributeName="transform" type="rotate" from="0 100 110" to="360 100 110" dur="40s" repeatCount="indefinite"/>${[30,55,80,105].map(r => `<circle cx="100" cy="110" r="${r}" fill="none" stroke="#b026ff" stroke-width="1.2" stroke-dasharray="${r/3} ${r/5}"/>`).join('')}</g>
+      ${[[40,60],[160,70],[60,180],[150,190]].map(([x,y]) => `<ellipse cx="${x}" cy="${y}" rx="4" ry="2" fill="#ff1f4b"><animate attributeName="ry" values="2;.2;2" dur="4s" begin="${x%3}s" repeatCount="indefinite"/></ellipse>`).join('')}`,
+    crimson: `<defs>${lg('#1a0509','#050102')}</defs><rect width="${W}" height="${H}" fill="url(#${k})"/>${stars(14)}<circle cx="100" cy="70" r="40" fill="#ff2d55" opacity=".85"/><circle cx="100" cy="70" r="54" fill="#ff2d55" opacity=".15"/>
+      <path d="M0,150 Q50,130 100,160 T200,140 M0,175 Q60,160 110,185 T200,170" stroke="#5b0f1c" stroke-width="4" fill="none" stroke-dasharray="7 4"/><rect y="210" width="${W}" height="30" fill="#0a0203"/>`
+  }[id];
+  return `<svg class="scenebg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${art}</svg>`;
+}
+const stageBG = av => av && av.scene && SCENEM[av.scene] ? sceneSVG(av.scene) : '';
+
+/* ================= GEAR SETS ================= */
+// Wear several pieces of a set for a bonus. Set bonuses count toward the same caps as gear.
+const GEAR_SETS = [
+  {id:'wanderer', name:"Wanderer's Kit", color:'#d1a676', pieces:['padded','sword','traveler','bandana'], tiers:[[2,{gold:2}],[4,{gold:3, xp:3}]]},
+  {id:'hunter',   name:'Forest Hunter',  color:'#4ade80', pieces:['hood','forest','ranger','verdant'], tiers:[[2,{gold:3}],[4,{xp:4, rest:5}]]},
+  {id:'ironguard',name:'Iron Guard',     color:'#cbd5e1', pieces:['steel','helm','kite','spear'], tiers:[[2,{pen:8}],[4,{pen:8, rest:8, bossxp:4}]]},
+  {id:'samurai',  name:'Samurai',        color:'#ef4444', pieces:['samurai','kabuto','katana'], tiers:[[2,{xp:3}],[3,{xp:5, form:{AGI:5}}]]},
+  {id:'royal',    name:'Royal Knight',   color:'#e0b040', pieces:['knight','royal','circlet','tower'], tiers:[[2,{gold:4}],[4,{gold:6, xp:4}]]},
+  {id:'dragonborn',name:'Dragonborn',    color:'#f97316', pieces:['dragon','dragonhelm','aegis','phoenix'], tiers:[[2,{bossxp:4}],[4,{bossxp:6, xp:4, form:{STR:5}}]]},
+  {id:'frost',    name:'Frostbound',     color:'#67e8f9', pieces:['frost','frostcape','diadem','moon'], tiers:[[2,{pen:10}],[4,{pen:10, xp:5, rest:8}]]},
+  {id:'abyssal',  name:'Abyssal',        color:'#b26bff', pieces:['void','vblade','vcloak','abyss','voidward'], tiers:[[3,{xp:4}],[5,{xp:6, gold:4, dmg:5}]]},
+  {id:'solar',    name:'Solar',          color:'#ffd166', pieces:['solar','solarcape','halo','golden','sovring'], tiers:[[3,{gold:5}],[5,{gold:6, xp:6, rest:5}]]}
+];
+const SET_OF = {}; GEAR_SETS.forEach(st => st.pieces.forEach(id => SET_OF[id] = st));
+// Sets worn by an avatar. checkOwned: only count gear the player owns (previews skip this).
+function setStatus(av, checkOwned){
+  const p = S.p;
+  return GEAR_SETS.map(st => {
+    const worn = st.pieces.filter(id => { const g = GEARM[id]; return g && av[g.slot] === id && (!checkOwned || (p && p.owned && p.owned[id])); }).length;
+    let tier = null; st.tiers.forEach(t => { if (worn >= t[0]) tier = t; });
+    return {set:st, worn, tier, full: worn === st.pieces.length};
+  });
+}
 function gearFX(){
-  const p = S.p, av = (p && p.avatar) || {}, fx = {dmg:0, form:{STR:0,AGI:0,VIT:0}, rest:0, pen:0, xp:0, gold:0, bossxp:0};
-  ['armor','weapon','cape','aura','head'].forEach(slot => {
+  const p = S.p, av = (p && p.avatar) || {}, fx = {dmg:0, form:{STR:0,AGI:0,VIT:0}, rest:0, pen:0, xp:0, gold:0, bossxp:0, qxp:0};
+  SLOT_KEYS.forEach(slot => {
     const id = av[slot], e = id && p.owned && p.owned[id] && GEAR_FX[id]; if (!e) return;
-    ['dmg','rest','pen','xp','gold','bossxp'].forEach(k => fx[k] += e[k] || 0);
+    ['dmg','rest','pen','xp','gold','bossxp','qxp'].forEach(k => fx[k] += e[k] || 0);
     if (e.form) for (const k in e.form) fx.form[k] += e.form[k];
   });
+  setStatus(av, true).forEach(ss => { if (!ss.tier) return; const e = ss.tier[1];
+    ['dmg','rest','pen','xp','gold','bossxp','qxp'].forEach(k => fx[k] += e[k] || 0);
+    if (e.form) for (const k in e.form) fx.form[k] += e.form[k]; });
   fx.pen = Math.min(60, fx.pen);
+  fx.rawxp = Math.max(fx.xp + fx.bossxp, fx.qxp); fx.rawgold = fx.gold; fx.rawrest = fx.rest;
+  fx.qxp = Math.min(XP_CAP, fx.qxp); fx.rest = Math.min(REST_CAP, fx.rest);
+  fx.xp = Math.min(XP_CAP, fx.xp); fx.bossxp = Math.min(fx.bossxp, XP_CAP - fx.xp); fx.gold = Math.min(GOLD_CAP, fx.gold);
   return fx;
 }
 function bossDmg(stat){ const fx = gearFX(); return Math.min(30, fx.dmg + (fx.form[stat] || 0)); }
@@ -1097,6 +1254,7 @@ function fxLines(e){
   if (e.form) for (const k in e.form) if (e.form[k]) out.push(`⚔ extra −${e.form[k]}% vs ${FOCUS_FORM[k].label} bosses`);
   if (e.rest) out.push(`🛡 +${e.rest}s boss rest`);
   if (e.pen) out.push(`🛡 −${e.pen}% quest penalty`);
+  if (e.qxp) out.push(`✦ +${e.qxp}% Daily Quest XP`);
   if (e.xp) out.push(`✦ +${e.xp}% XP`);
   if (e.bossxp) out.push(`✦ +${e.bossxp}% boss XP`);
   if (e.gold) out.push(`◉ +${e.gold}% gold`);
@@ -1109,11 +1267,23 @@ function applyDmg(it, pct){
   return ex.unit === 'sec' ? Math.max(10, Math.round(t/5)*5) : Math.max(3, Math.round(t));
 }
 const gateGold = (rank, items) => Math.round(GATE_GOLD[rank] * (items ? workFactor({rank, items}) : 1) * (1 + gearFX().gold/100));
+function setsPanel(full){
+  const av = S.p.avatar, st = setStatus(av, true);
+  const shown = full ? st : st.filter(x => x.worn > 0);
+  if (!shown.length) return '';
+  return `<div class="${full ? 'panel' : ''}" style="${full ? '' : 'margin-top:10px'}">${full ? '<div class="h">Gear Sets</div><p class="muted" style="font-size:12px;margin:-4px 0 8px">Wear pieces of the same set for a bonus. Set bonuses count toward the caps.</p>' : '<div class="muted" style="font-size:12px;margin-bottom:4px">Sets</div>'}
+    ${shown.map(x => { const S0 = x.set; return `<div style="border:1px solid ${x.tier ? S0.color + '88' : 'var(--line)'};border-radius:10px;padding:8px 10px;margin-bottom:6px;${x.full ? `box-shadow:0 0 12px ${S0.color}33` : ''}">
+      <div class="row between"><b style="color:${S0.color}">${S0.name}</b><span class="muted num" style="font-size:12px">${x.worn} / ${S0.pieces.length} worn</span></div>
+      ${full ? `<div class="muted" style="font-size:12px;margin:3px 0">${S0.pieces.map(id => { const g = GEARM[id], o = S.p.owned[id], w = av[g.slot] === id; return `<span style="color:${w ? S0.color : o ? 'var(--text)' : 'var(--dim)'}">${w ? '✓ ' : ''}${g.name} <span class="muted">(${g.rank})</span></span>`; }).join(' · ')}</div>` : ''}
+      ${S0.tiers.map(t => `<div style="font-size:12px;${x.worn >= t[0] ? 'color:var(--glow)' : 'color:var(--dim)'}">${t[0]} pieces: ${fxLines(t[1]).join(' · ')}${t[0] === S0.pieces.length ? ' · set glow' : ''}</div>`).join('')}</div>`; }).join('')}</div>`;
+}
 function powerPanel(){
   const fx = gearFX(), lines = fxLines(fx);
   return `<div class="panel"><div class="row between"><div class="h" style="margin:0">Power</div><button class="sm" data-a="tab" data-t="shop">Gear</button></div>
     ${lines.length ? `<div class="chips mt">${lines.map(l => `<span class="tag" style="text-transform:none;letter-spacing:0;font-size:12.5px;color:var(--text);padding:5px 8px">${l}</span>`).join('')}</div>`
-    : `<p class="muted" style="margin:8px 0 0">No gear bonuses yet. Weapons weaken bosses, armor protects you, and capes, auras and headgear boost your rewards.</p>`}</div>`;
+    : `<p class="muted" style="margin:8px 0 0">No gear bonuses yet. Weapons weaken bosses, armor protects you, and capes, auras and headgear boost your rewards.</p>`}
+    ${setsPanel(false)}
+    <p class="muted" style="font-size:12px;margin:8px 0 0">Bonus caps: +${XP_CAP}% XP (each source) · +${GOLD_CAP}% gold · −30% boss reps · +${REST_CAP}s boss rest · −60% quest penalty.${fx.rawxp > XP_CAP || fx.rawgold > GOLD_CAP || fx.rawrest > REST_CAP ? ` <b style="color:#ff9f43">You've hit a cap; extra bonus is wasted.</b>` : ''}</p></div>`;
 }
 
 /* ================= WARM-UP ================= */
@@ -1204,7 +1374,7 @@ function checkPhysique(){
   const ups = PHYS_AREAS.filter(([k]) => now[k] > prev[k]);
   if (!ups.length) return;
   PHYS_CHECKING = true; save(); PHYS_CHECKING = false;
-  modal({title:'Physique Evolved', cls:'gold', body:`<div class="center"><div class="avstage" style="height:190px;overflow:hidden;margin-bottom:10px">${avatarSVG(S.p.avatar,190)}</div>
+  modal({title:'Physique Evolved', cls:'gold', body:`<div class="center"><div class="avstage" style="height:190px;overflow:hidden;margin-bottom:10px">${stageBG(S.p.avatar)}${avatarSVG(S.p.avatar,190)}</div>
     ${ups.map(([k,label]) => `<p style="margin:4px 0"><b>${label}</b> → <b style="color:var(--gold)">${PHYS_NAMES[now[k]]}</b></p>`).join('')}
     <p class="muted" style="font-size:13px">Your training is showing.</p></div>`});
 }
@@ -1241,23 +1411,106 @@ const AV_OPTS = {
   bottom:[['pants','Pants'],['joggers','Joggers'],['shorts','Shorts']]
 };
 const GEAR = [
-  // slot, id, name, rank needed, price
-  ['armor','leather','Leather Armor','E',200], ['armor','chain','Chainmail','D',400], ['armor','steel','Steel Plate','C',700],
-  ['armor','knight',"Knight's Plate",'B',1100], ['armor','dragon','Dragonscale Armor','A',1700], ['armor','void','Abyssal Plate','S',2600],
-  ['weapon','dagger','Iron Dagger','E',120], ['weapon','sword','Short Sword','E',250], ['weapon','axe','Battle Axe','D',400],
-  ['weapon','spear','War Spear','C',650], ['weapon','katana','Katana','B',1000], ['weapon','great','Greatsword','A',1500], ['weapon','vblade','Abyssal Blade','S',2400],
-  ['cape','crimson','Crimson Cape','D',350], ['cape','royal','Royal Cape','B',900], ['cape','vcloak','Abyssal Cloak','S',2200],
-  ['aura','azure','Azure Aura','C',700], ['aura','violet','Violet Aura','A',1500], ['aura','golden','Golden Aura','S',2500],
+  // slot, id, name, rank needed, price  (two choices per rank in every slot)
+  ['armor','leather','Leather Armor','E',200], ['armor','padded','Padded Gambeson','E',240],
+  ['armor','chain','Chainmail','D',400], ['armor','scale','Bronze Scale Mail','D',450],
+  ['armor','steel','Steel Plate','C',700], ['armor','ranger',"Ranger's Leathers",'C',750],
+  ['armor','knight',"Knight's Plate",'B',1100], ['armor','samurai','Samurai Armor','B',1150],
+  ['armor','dragon','Dragonscale Armor','A',1700], ['armor','frost','Frostguard Plate','A',1750],
+  ['armor','void','Abyssal Plate','S',2600], ['armor','solar','Solar Plate','S',2700],
+  ['weapon','dagger','Iron Dagger','E',120], ['weapon','sword','Short Sword','E',250],
+  ['weapon','axe','Battle Axe','D',400], ['weapon','mace','Iron Mace','D',420],
+  ['weapon','spear','War Spear','C',650], ['weapon','twin','Twin Daggers','C',680],
+  ['weapon','katana','Katana','B',1000], ['weapon','halberd','Halberd','B',1050],
+  ['weapon','great','Greatsword','A',1500], ['weapon','scythe','Reaper Scythe','A',1550],
+  ['weapon','vblade','Abyssal Blade','S',2400], ['weapon','stormlance','Storm Lance','S',2450],
+  ['cape','traveler',"Traveler's Cloak",'E',150], ['cape','tattered','Tattered Cloak','E',150],
+  ['cape','crimson','Crimson Cape','D',350], ['cape','forest','Forest Cloak','D',350],
+  ['cape','sky','Sky Mantle','C',600], ['cape','shadow','Shadow Cloak','C',650],
+  ['cape','royal','Royal Cape','B',900], ['cape','emerald','Emerald Mantle','B',950],
+  ['cape','phoenix','Phoenix Cape','A',1500], ['cape','frostcape','Frost Mantle','A',1500],
+  ['cape','vcloak','Abyssal Cloak','S',2200], ['cape','solarcape','Solar Mantle','S',2300],
+  ['aura','mist','Mist Aura','E',200], ['aura','spark','Spark Aura','E',220],
+  ['aura','verdant','Verdant Aura','D',400], ['aura','ember','Ember Aura','D',420],
+  ['aura','azure','Azure Aura','C',700], ['aura','rose','Rose Aura','C',720],
+  ['aura','storm','Storm Aura','B',1100], ['aura','jade','Jade Aura','B',1100],
+  ['aura','violet','Violet Aura','A',1500], ['aura','bloodmoon','Blood Moon Aura','A',1600],
+  ['aura','golden','Golden Aura','S',2500], ['aura','abyss','Abyssal Aura','S',2600],
+  ['head','headband','Headband','E',100], ['head','bandana','Bandana','E',110],
+  ['head','leathercap','Leather Cap','D',300], ['head','hood',"Hunter's Hood",'D',350],
+  ['head','circlet','Gold Circlet','C',600], ['head','helm','Steel Helm','C',650],
+  ['head','kabuto','Kabuto Helmet','B',1000], ['head','laurel','Laurel Wreath','B',950],
+  ['head','dragonhelm','Dragon Helm','A',1600], ['head','diadem','Moon Diadem','A',1500],
+  ['head','crown','Sovereign Crown','S',2000], ['head','halo','Radiant Halo','S',2200],
+  ['shield','buckler','Wooden Buckler','E',150], ['shield','round','Iron Round Shield','D',380], ['shield','kite','Kite Shield','C',680],
+  ['shield','tower','Tower Shield','B',1050], ['shield','aegis','Dragon Aegis','A',1600], ['shield','voidward','Abyssal Ward','S',2400],
+  ['ring','copper','Copper Ring','E',150], ['ring','silver','Silver Ring','D',350], ['ring','sapphire','Sapphire Ring','C',650],
+  ['ring','ruby','Ruby Ring','B',1000], ['ring','emeraldring','Emerald Ring','A',1500], ['ring','sovring','Ring of the Ascended','S',2300],
+  ['amulet','tooth','Wolf-Tooth Charm','E',150], ['amulet','lucky','Lucky Coin Pendant','D',350], ['amulet','sun','Sun Amulet','C',650],
+  ['amulet','moon','Moon Amulet','B',1000], ['amulet','phoenixamu','Phoenix Feather','A',1500], ['amulet','starheart','Starheart Amulet','S',2300],
+  ['pet','slime','Pocket Slime','E',300], ['pet','chick','Ember Chick','E',300],
+  ['pet','pup','Shadow Pup','D',600], ['pet','turtle','Moss Turtle','D',600],
+  ['pet','fox','Storm Fox','C',1000], ['pet','owl','Crystal Owl','C',1000],
+  ['pet','golemling','Golemling','B',1500], ['pet','spiritwolf','Spirit Wolf','B',1500],
+  ['pet','wyvern','Wyvern Hatchling','A',2200], ['pet','phoenix','Phoenix','A',2200],
+  ['pet','voiddragon','Void Dragon','S',3200], ['pet','stag','Celestial Stag','S',3200],
+  // boss drops
   ['weapon','hammer','Golem Hammer','BOSS',0], ['cape','wolfpelt','Stormwolf Pelt','BOSS',0], ['aura','serpent','Serpent Aura','BOSS',0],
-  ['head','horns','Bone Horns','BOSS',0], ['cape','wings','Wyvern Wings','BOSS',0], ['aura','hellfire','Hellfire Aura','BOSS',0], ['weapon','sovend',"Sovereign's End",'BOSS',0],
-  ['head','headband','Headband','E',100], ['head','circlet','Gold Circlet','C',600], ['head','crown','Sovereign Crown','S',2000]
+  ['head','horns','Bone Horns','BOSS',0], ['cape','wings','Wyvern Wings','BOSS',0], ['aura','hellfire','Hellfire Aura','BOSS',0], ['weapon','sovend',"Sovereign's End",'BOSS',0]
 ].map(([slot,id,name,rank,price]) => ({slot,id,name,rank,price}));
 GEAR.push({slot:'aura', id:'limit', name:'Limit Breaker Aura', rank:'BOSS', price:0, secret:true});
 const GEARM = {}; GEAR.forEach(g => GEARM[g.id] = g);
-const SLOTS = [['armor','Armor'],['weapon','Weapons'],['cape','Capes'],['aura','Auras'],['head','Headgear']];
+const SLOTS = [['armor','Armor'],['weapon','Weapons'],['shield','Shields'],['cape','Capes'],['aura','Auras'],['head','Headgear'],['ring','Rings'],['amulet','Amulets'],['pet','Pets']];
+const SLOT_KEYS = SLOTS.map(x => x[0]);
+// Small trinkets: shown as an icon in the Shop (too small to read on the avatar preview).
+const TRINKET = {copper:['#b87333','#b87333'], silver:['#cbd5e1','#e2e8f0'], sapphire:['#cbd5e1','#2563eb'], ruby:['#e0b040','#dc2626'], emeraldring:['#e0b040','#10b981'], sovring:['#f5e6b8','#b026ff'],
+  tooth:['#7c5a3a','#f5f5f4'], lucky:['#b87333','#e8b830'], sun:['#e0b040','#fb923c'], moon:['#cbd5e1','#e0f2fe'], phoenixamu:['#e0b040','#ea580c'], starheart:['#f5e6b8','#7dd3fc']};
+/* ================= PETS (look stronger with each rank) ================= */
+// Drawn in a 60x60 box, ground at y=58. Higher-rank pets are drawn bigger, glow more and move more.
+const PET_SCALE = {E:1, D:1.08, C:1.16, B:1.24, A:1.32, S:1.42};
+function petArt(id, k){
+  const glow = `filter="url(#${k}g)"`, bob = (a, d) => `<animateTransform attributeName="transform" type="translate" values="0,0;0,${-a};0,0" dur="${d}s" repeatCount="indefinite"/>`;
+  const eye = (x, y, c, r) => `<circle cx="${x}" cy="${y}" r="${r||2.4}" fill="${c||'#0b0f1a'}"/><circle cx="${x+.8}" cy="${y-.8}" r=".8" fill="#fff"/>`;
+  switch (id){
+    case 'slime': return `<ellipse cx="30" cy="58" rx="18" ry="3" fill="#000" opacity=".3"/><g>${bob(2,1.6)}<path d="M12,57 Q8,36 30,30 Q52,36 48,57 Z" fill="#38bdf8" stroke="#0c4a6e" stroke-width="2"/><ellipse cx="22" cy="38" rx="4" ry="2.4" fill="#fff" opacity=".5"/>${eye(24,46)}${eye(36,46)}<path d="M27,51 Q30,53 33,51" stroke="#0c4a6e" stroke-width="1.5" fill="none"/></g>`;
+    case 'chick': return `<ellipse cx="30" cy="58" rx="14" ry="2.5" fill="#000" opacity=".3"/><g>${bob(1.5,1.2)}<path d="M26,56 l-2,2 M34,56 l2,2" stroke="#f59e0b" stroke-width="2"/><circle cx="30" cy="44" r="13" fill="#fb923c" stroke="#9a3412" stroke-width="2"/><path d="M19,44 Q14,40 18,50 Z" fill="#f97316"/><path d="M30,31 Q27,24 30,20 Q33,25 32,31" fill="#facc15" stroke="#ef4444" stroke-width="1"/>${eye(34,41,null,2)}<path d="M41,44 L47,46 L41,48 Z" fill="#facc15" stroke="#9a3412" stroke-width=".8"/></g>`;
+    case 'pup': return `<ellipse cx="30" cy="58" rx="20" ry="3" fill="#000" opacity=".3"/><path d="M14,44 Q4,40 6,30" stroke="#1f2937" stroke-width="5" fill="none" stroke-linecap="round"/><ellipse cx="26" cy="46" rx="14" ry="9" fill="#1f2937" stroke="#030712" stroke-width="1.6"/><path d="M18,52 V58 M24,53 V58 M32,53 V58 M38,52 V58" stroke="#1f2937" stroke-width="4" stroke-linecap="round"/><circle cx="40" cy="36" r="10" fill="#1f2937" stroke="#030712" stroke-width="1.6"/><path d="M33,30 L34,20 L40,27 Z M42,27 L48,20 L48,31 Z" fill="#1f2937" stroke="#030712" stroke-width="1.2"/><ellipse cx="48" cy="39" rx="4" ry="3" fill="#374151"/><circle cx="51" cy="38" r="1.3" fill="#000"/><circle cx="38" cy="34" r="1.8" fill="#7dd3fc" ${glow}/><circle cx="44" cy="34" r="1.8" fill="#7dd3fc" ${glow}/>`;
+    case 'turtle': return `<ellipse cx="30" cy="58" rx="22" ry="3" fill="#000" opacity=".3"/><path d="M10,55 V58 M20,56 V58 M40,56 V58 M50,55 V58" stroke="#65a30d" stroke-width="5" stroke-linecap="round"/><circle cx="52" cy="46" r="6" fill="#84cc16" stroke="#3f6212" stroke-width="1.4"/>${eye(54,45,null,1.5)}<path d="M8,56 Q8,30 30,28 Q52,30 52,56 Z" fill="#4d7c0f" stroke="#1a2e05" stroke-width="2"/><path d="M22,36 L30,32 L38,36 L38,46 L30,50 L22,46 Z M22,36 L12,42 M38,36 L48,42 M22,46 L14,54 M38,46 L46,54 M30,50 V56" stroke="#a3e635" stroke-width="1.4" fill="none"/><path d="M16,32 Q22,24 28,30 Q34,22 42,30" stroke="#22c55e" stroke-width="3" fill="none" stroke-linecap="round"/>`;
+    case 'fox': return `<ellipse cx="30" cy="58" rx="20" ry="3" fill="#000" opacity=".3"/><path d="M16,46 Q-2,40 4,20 Q10,32 18,36" fill="#e0f2fe" stroke="#38bdf8" stroke-width="2" ${glow}><animateTransform attributeName="transform" type="rotate" values="0 16 46;-8 16 46;0 16 46" dur="1.4s" repeatCount="indefinite"/></path><path d="M6,24 L10,30 L7,31 L11,38" stroke="#fde047" stroke-width="1.8" fill="none" ${glow}/><ellipse cx="28" cy="46" rx="13" ry="8" fill="#93c5fd" stroke="#1e3a8a" stroke-width="1.6"/><path d="M20,52 V58 M26,53 V58 M32,53 V58 M37,52 V58" stroke="#93c5fd" stroke-width="3.5" stroke-linecap="round"/><path d="M34,42 Q36,28 44,28 Q54,30 54,38 L46,42 Z" fill="#93c5fd" stroke="#1e3a8a" stroke-width="1.6"/><path d="M38,30 L38,18 L44,27 Z M46,28 L52,18 L51,31 Z" fill="#93c5fd" stroke="#1e3a8a" stroke-width="1.2"/><path d="M46,38 L56,38 L48,42 Z" fill="#e0f2fe"/><circle cx="45" cy="33" r="1.8" fill="#fde047" ${glow}/>`;
+    case 'owl': return `<ellipse cx="30" cy="58" rx="12" ry="2.5" fill="#000" opacity=".25"/><g>${bob(4,2)}<path d="M14,36 Q4,32 6,22 Q12,30 18,30 Z M46,36 Q56,32 54,22 Q48,30 42,30 Z" fill="#67e8f9" opacity=".85" ${glow}><animate attributeName="opacity" values=".6;1;.6" dur="1.2s" repeatCount="indefinite"/></path><ellipse cx="30" cy="36" rx="14" ry="16" fill="#475569" stroke="#0f172a" stroke-width="1.8"/><ellipse cx="30" cy="40" rx="8" ry="10" fill="#94a3b8"/><path d="M18,22 L20,14 L25,21 M42,22 L40,14 L35,21" fill="#475569" stroke="#0f172a" stroke-width="1.2"/><circle cx="24" cy="30" r="5.5" fill="#cffafe" stroke="#0f172a"/><circle cx="36" cy="30" r="5.5" fill="#cffafe" stroke="#0f172a"/><circle cx="24" cy="30" r="2.6" fill="#0891b2" ${glow}/><circle cx="36" cy="30" r="2.6" fill="#0891b2" ${glow}/><path d="M28,35 L30,39 L32,35 Z" fill="#f59e0b"/>${[[24,46],[30,48],[36,46]].map(([x,y]) => `<path d="M${x-2},${y} L${x},${y+4} L${x+2},${y} Z" fill="#a5f3fc" ${glow}/>`).join('')}</g>`;
+    case 'golemling': return `<ellipse cx="30" cy="58" rx="20" ry="3" fill="#000" opacity=".35"/><path d="M18,48 L16,58 H24 L24,50 Z M42,48 L44,58 H36 L36,50 Z" fill="#57534e" stroke="#1c1917" stroke-width="1.6"/><path d="M12,30 L18,22 L42,22 L48,30 L46,50 L14,50 Z" fill="#78716c" stroke="#1c1917" stroke-width="2"/><path d="M6,30 L12,28 L14,44 L8,46 Z M54,30 L48,28 L46,44 L52,46 Z" fill="#57534e" stroke="#1c1917" stroke-width="1.6"/><rect x="20" y="10" width="20" height="14" rx="3" fill="#78716c" stroke="#1c1917" stroke-width="1.8"/><rect x="23" y="15" width="5" height="3" fill="#ff9f43" ${glow}/><rect x="32" y="15" width="5" height="3" fill="#ff9f43" ${glow}/><circle cx="30" cy="36" r="5" fill="#ff9f43" ${glow}><animate attributeName="r" values="4.5;5.8;4.5" dur="1.6s" repeatCount="indefinite"/></circle><path d="M18,28 L24,34 M42,28 L36,34 M20,46 L26,42 M40,46 L34,42" stroke="#ff9f43" stroke-width="1.2" opacity=".8" ${glow}/>`;
+    case 'spiritwolf': { const F = `fill="#bae6fd" fill-opacity=".6" stroke="#38bdf8" stroke-width="1.8" ${glow}`;
+      return `<ellipse cx="30" cy="58" rx="22" ry="3" fill="#38bdf8" opacity=".35" ${glow}/><g>${bob(1,2.2)}<path d="M12,44 Q0,40 2,26 Q8,36 16,38" ${F}><animateTransform attributeName="transform" type="rotate" values="0 14 42;-10 14 42;0 14 42" dur="1.6s" repeatCount="indefinite"/></path>
+      <path d="M17,49 L15,58 M23,50 L22,58 M35,50 L36,58 M41,48 L43,58" stroke="#7dd3fc" stroke-width="4" stroke-linecap="round" opacity=".85"/><ellipse cx="28" cy="44" rx="15" ry="8.5" ${F}/>
+      <path d="M38,40 Q40,26 48,26 Q58,28 58,36 L50,40 Z" ${F}/><path d="M42,29 L42,16 L48,26 Z M50,27 L56,15 L55,31 Z" ${F}/><path d="M57,35 L60,35" stroke="#e0f2fe" stroke-width="2"/><path d="M47,31 l3,0" stroke="#e0f2fe" stroke-width="2.4" stroke-linecap="round" ${glow}/>
+      ${[16,28,40].map((x,i) => `<path d="M${x},36 q3,-7 0,-13" stroke="#7dd3fc" stroke-width="1.8" fill="none" ${glow}><animate attributeName="opacity" values="0;1;0" dur="1.8s" begin="${i*.6}s" repeatCount="indefinite"/></path>`).join('')}</g>`; }
+    case 'wyvern': return `<ellipse cx="30" cy="58" rx="16" ry="2.5" fill="#000" opacity=".25"/><g>${bob(4,1.4)}<g><animateTransform attributeName="transform" type="rotate" values="0 26 30;-14 26 30;0 26 30" dur=".7s" repeatCount="indefinite"/><path d="M26,30 Q10,8 0,14 Q6,20 4,26 Q12,24 12,32 Q20,28 24,36 Z" fill="#7f1d1d" stroke="#fbbf24" stroke-width="1.4" stroke-linejoin="round"/></g><path d="M18,40 Q6,46 2,40 Q8,52 20,46" fill="#b91c1c" stroke="#450a0a" stroke-width="1.4"/><ellipse cx="28" cy="40" rx="12" ry="9" fill="#b91c1c" stroke="#450a0a" stroke-width="1.8"/><path d="M24,44 Q28,50 34,46" stroke="#fca5a5" stroke-width="3" fill="none"/><path d="M34,36 Q36,22 46,22 Q56,24 54,32 L44,36 Z" fill="#b91c1c" stroke="#450a0a" stroke-width="1.8"/><path d="M42,24 L38,14 L46,22 M48,23 L50,12 L52,24" stroke="#fbbf24" stroke-width="2" fill="none"/><circle cx="47" cy="28" r="2" fill="#fde047" ${glow}/><path d="M24,48 V54 M32,48 V54" stroke="#7f1d1d" stroke-width="3" stroke-linecap="round"/></g>`;
+    case 'phoenix': return `<ellipse cx="30" cy="58" rx="14" ry="2.5" fill="#ff4500" opacity=".3" ${glow}/><g>${bob(5,1.8)}<path d="M18,40 Q4,52 8,60 Q14,50 20,48 Q16,58 24,62 Q24,52 28,46" fill="#f97316" opacity=".85" ${glow}><animate attributeName="d" values="M18,40 Q4,52 8,60 Q14,50 20,48 Q16,58 24,62 Q24,52 28,46;M18,40 Q2,48 6,58 Q14,52 20,48 Q18,60 26,60 Q24,52 28,46;M18,40 Q4,52 8,60 Q14,50 20,48 Q16,58 24,62 Q24,52 28,46" dur=".9s" repeatCount="indefinite"/></path><g><animateTransform attributeName="transform" type="rotate" values="0 28 32;-18 28 32;0 28 32" dur=".8s" repeatCount="indefinite"/><path d="M28,32 Q14,10 2,12 Q10,20 8,26 Q16,24 16,32 Q22,28 26,38 Z" fill="#fb923c" stroke="#fde047" stroke-width="1.4" ${glow}/></g><ellipse cx="30" cy="38" rx="10" ry="8" fill="#ea580c" stroke="#fde047" stroke-width="1.4" ${glow}/><circle cx="40" cy="28" r="7" fill="#f97316" stroke="#fde047" stroke-width="1.4"/><path d="M38,22 Q36,12 42,8 Q42,16 44,22" fill="#fde047" ${glow}/><path d="M46,28 L52,30 L46,32 Z" fill="#fde047"/><circle cx="42" cy="27" r="1.6" fill="#fff" ${glow}/></g>`;
+    case 'voiddragon': return `<ellipse cx="30" cy="58" rx="22" ry="3" fill="#b026ff" opacity=".35" ${glow}/><g>${bob(3,1.8)}${[[6,50],[52,44],[14,20],[50,14]].map(([x,y],i) => `<circle cx="${x}" cy="${y}" r="1.4" fill="#e9d5ff" ${glow}><animate attributeName="opacity" values="0;1;0" dur="2s" begin="${i*.5}s" repeatCount="indefinite"/></circle>`).join('')}<g><animateTransform attributeName="transform" type="rotate" values="0 24 30;-12 24 30;0 24 30" dur="1s" repeatCount="indefinite"/><path d="M24,30 Q6,2 -6,8 Q2,16 -2,24 Q8,22 8,32 Q16,28 20,38 Z" fill="#1d1236" stroke="#b26bff" stroke-width="1.6" ${glow}/><path d="M24,30 L-4,14 M22,32 L6,28" stroke="#7c3aed" stroke-width="1.2"/></g><path d="M16,44 Q0,50 -2,40 Q2,56 18,50" fill="#2a1a4a" stroke="#b26bff" stroke-width="1.4"/><ellipse cx="28" cy="42" rx="13" ry="10" fill="#2a1a4a" stroke="#0d0820" stroke-width="2"/><path d="M22,48 Q28,54 36,48" stroke="#b26bff" stroke-width="2" fill="none" ${glow}/><path d="M34,36 Q36,20 48,20 Q60,22 58,32 L46,38 Z" fill="#2a1a4a" stroke="#0d0820" stroke-width="2"/><path d="M42,22 L36,8 L46,18 M50,20 L54,6 L55,22" stroke="#b26bff" stroke-width="2.2" fill="none" ${glow}/><path d="M48,27 l5,0" stroke="#e879f9" stroke-width="2.6" stroke-linecap="round" ${glow}/><path d="M22,52 V57 M32,52 V57" stroke="#2a1a4a" stroke-width="3.5" stroke-linecap="round"/></g>`;
+    case 'stag': return `<ellipse cx="30" cy="58" rx="22" ry="3" fill="#ffd166" opacity=".35" ${glow}/><circle cx="38" cy="22" r="20" fill="#fff7d6" opacity=".18"/>${[[8,14],[54,10],[4,40],[58,38],[30,4]].map(([x,y],i) => `<path d="M${x},${y-3} L${x+1},${y-1} L${x+3},${y} L${x+1},${y+1} L${x},${y+3} L${x-1},${y+1} L${x-3},${y} L${x-1},${y-1} Z" fill="#fff7d6" ${glow}><animate attributeName="opacity" values="0;1;0" dur="2.4s" begin="${i*.45}s" repeatCount="indefinite"/></path>`).join('')}<path d="M14,44 Q12,36 22,34 L40,34 Q46,36 44,44 L42,48 L16,48 Z" fill="#fefce8" stroke="#ca8a04" stroke-width="1.6"/><path d="M18,48 L16,58 M24,48 L24,58 M36,48 L37,58 M41,47 L43,58" stroke="#fefce8" stroke-width="3" stroke-linecap="round"/><path d="M18,48 L16,58 M24,48 L24,58 M36,48 L37,58 M41,47 L43,58" stroke="#ca8a04" stroke-width=".8" stroke-linecap="round"/><path d="M38,36 Q40,24 44,22 Q50,22 50,28 L46,36 Z" fill="#fefce8" stroke="#ca8a04" stroke-width="1.6"/><path d="M44,22 Q40,10 34,6 M40,14 L34,12 M44,22 Q52,10 58,8 M50,14 L56,16" stroke="#ffd166" stroke-width="2" fill="none" stroke-linecap="round" ${glow}/>${[[34,6],[58,8],[34,12],[56,16]].map(([x,y]) => `<circle cx="${x}" cy="${y}" r="1.6" fill="#fff" ${glow}/>`).join('')}<circle cx="46" cy="26" r="1.5" fill="#ca8a04"/><path d="M14,40 q-4,-2 -2,-6" stroke="#fefce8" stroke-width="3" fill="none" stroke-linecap="round"/>`;
+  }
+  return '';
+}
+const PET_RANK = id => (GEARM[id] || {}).rank || 'E';
+function petSVG(id, size){
+  const k = 'pt' + (++AVU);
+  return `<svg viewBox="-8 -8 76 72" width="${size}" height="${size}"><defs><filter id="${k}g" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="1.4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>${petArt(id, k)}</svg>`;
+}
+function trinketSVG(id, size){
+  const [band, gem] = TRINKET[id] || ['#ccc','#fff'], g = GEARM[id], k = 'tk' + (++AVU);
+  const glow = `<filter id="${k}" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="1.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`;
+  if (g && g.slot === 'ring') return `<svg viewBox="0 0 40 40" width="${size}" height="${size}"><defs>${glow}</defs><ellipse cx="20" cy="25" rx="12" ry="10" fill="none" stroke="${band}" stroke-width="4"/><ellipse cx="20" cy="25" rx="12" ry="10" fill="none" stroke="#fff" stroke-width="1" opacity=".35"/>${id === 'copper' || id === 'silver' ? `<rect x="15" y="11" width="10" height="6" rx="2" fill="${band}" stroke="${shade(band,-.4)}"/>` : `<path d="M20,6 L27,13 L20,20 L13,13 Z" fill="${gem}" stroke="${band}" stroke-width="1.6" ${['sovring','emeraldring'].includes(id) ? `filter="url(#${k})"` : ''}/><path d="M17,11 L20,8 L23,11" stroke="#fff" stroke-width="1" fill="none" opacity=".7"/>`}</svg>`;
+  return `<svg viewBox="0 0 40 40" width="${size}" height="${size}"><defs>${glow}</defs><path d="M8,4 Q20,22 32,4" stroke="${band}" stroke-width="1.8" fill="none" stroke-dasharray="2 1.5"/>${
+    id === 'tooth' ? `<path d="M16,18 Q20,40 24,18 Z" fill="${gem}" stroke="#a8a29e" stroke-width="1.2"/><rect x="15" y="15" width="10" height="4" rx="1.5" fill="${band}"/>`
+    : id === 'lucky' ? `<circle cx="20" cy="27" r="9" fill="${gem}" stroke="#8a6410" stroke-width="1.4"/><path d="M20,21 v12 M17,24 h6 M17,30 h6" stroke="#8a6410" stroke-width="1.2"/>`
+    : id === 'sun' ? `<circle cx="20" cy="27" r="6" fill="${gem}" stroke="${band}" stroke-width="1.4" filter="url(#${k})"/>${Array.from({length:8}, (_,i) => { const a = i*Math.PI/4; return `<path d="M${(20+Math.cos(a)*8).toFixed(1)},${(27+Math.sin(a)*8).toFixed(1)} L${(20+Math.cos(a)*11.5).toFixed(1)},${(27+Math.sin(a)*11.5).toFixed(1)}" stroke="${band}" stroke-width="1.8"/>`; }).join('')}`
+    : id === 'moon' ? `<path d="M24,18 A9,9 0 1 0 24,36 A7,7 0 1 1 24,18 Z" fill="${gem}" stroke="#94a3b8" stroke-width="1.2" filter="url(#${k})"/>`
+    : id === 'phoenixamu' ? `<path d="M20,16 Q30,26 22,38 Q20,30 14,32 Q20,26 20,16 Z" fill="${gem}" stroke="#fbbf24" stroke-width="1.2" filter="url(#${k})"/><path d="M20,18 Q22,28 20,36" stroke="#fbbf24" stroke-width="1"/>`
+    : `<path d="M20,15 L23,23 L31,24 L25,29 L27,37 L20,33 L13,37 L15,29 L9,24 L17,23 Z" fill="${gem}" stroke="${band}" stroke-width="1.2" filter="url(#${k})"/><circle cx="20" cy="27" r="2.5" fill="#fff"/>`}</svg>`;
+}
 function defaultAvatar(g){
   return {g, skin:2, hair:g==='f'?'long':'short', hairC:1, eyes:'round', eyeC:1, brows:'normal', nose:'small', mouth:'smile', mark:'none',
-    fh:'none', acc:'none', top:'tee', topC:3, pantsC:0, bottom:'pants', shoeC:0, armor:null, weapon:null, cape:null, aura:null, head:null};
+    fh:'none', acc:'none', top:'tee', topC:3, pantsC:0, bottom:'pants', shoeC:0, armor:null, weapon:null, cape:null, aura:null, head:null, shield:null, ring:null, amulet:null, pet:null};
 }
 function shade(hex, amt){
   const n = parseInt(hex.slice(1), 16), ch = [n>>16, n>>8&255, n&255];
@@ -1270,7 +1523,13 @@ const ARMOR_STYLE = {
   steel:  {base:'#d9e0e8', dark:'#7d8996', trim:'#a8b3bf', metal:true, paul:'round', bracer:true, greave:true, faulds:true, ridge:true},
   knight: {base:'#d9e0e8', dark:'#7d8996', trim:'#e0b040', metal:true, paul:'round', bracer:true, greave:true, faulds:true, tabard:'#1d4ed8'},
   dragon: {base:'#a11d1d', dark:'#560d0d', trim:'#e0a526', paul:'spike', bracer:true, greave:true, faulds:true, pattern:'scale'},
-  void:   {base:'#2a1a4a', dark:'#0d0820', trim:'#b26bff', metal:true, paul:'spike', bracer:true, greave:true, faulds:true, glow:true}
+  void:   {base:'#2a1a4a', dark:'#0d0820', trim:'#b26bff', metal:true, paul:'spike', bracer:true, greave:true, faulds:true, glow:true},
+  padded: {base:'#cdb88e', dark:'#7d6a45', trim:'#5a4a2f', paul:'small', stitch:true, pattern:'quilt'},
+  scale:  {base:'#b07a3a', dark:'#6b4520', trim:'#e0b040', paul:'round', pattern:'scale', bracer:true},
+  ranger: {base:'#3f5a2e', dark:'#22331a', trim:'#a3b86c', paul:'small', stitch:true, bracer:true, sash:'#7c5a3a'},
+  samurai:{base:'#9b1c1c', dark:'#3b0a0a', trim:'#e0b040', paul:'round', bracer:true, greave:true, faulds:true, pattern:'lamellar'},
+  frost:  {base:'#bfe6f5', dark:'#4a8bab', trim:'#e0f7ff', metal:true, paul:'spike', bracer:true, greave:true, faulds:true, ridge:true, glow:true, core:'#e0f7ff', gc:'#67e8f9'},
+  solar:  {base:'#f5e6b8', dark:'#a07a1a', trim:'#ffd166', metal:true, paul:'spike', bracer:true, greave:true, faulds:true, glow:true, core:'#fff7d6', tabard:'#fffaf0'}
 };
 let AVU = 0;
 const mirror = s => `<g transform="translate(200,0) scale(-1,1)">${s}</g>`;
@@ -1298,9 +1557,12 @@ function avatarSVG(av, h){
 
   // ---- aura ----
   if (av.aura){
-    const col = {azure:'#4fd1ff', violet:'#b26bff', golden:'#ffd166', serpent:'#3ee08f', hellfire:'#ff4500', limit:'#ff2d55'}[av.aura];
+    const col = {azure:'#4fd1ff', violet:'#b26bff', golden:'#ffd166', serpent:'#3ee08f', hellfire:'#ff4500', limit:'#ff2d55', mist:'#cbd5e1', spark:'#fde047', verdant:'#4ade80', ember:'#fb923c', rose:'#f472b6', storm:'#60a5fa', jade:'#10b981', bloodmoon:'#dc2626', abyss:'#7c3aed'}[av.aura] || '#ffffff';
     defs.push(`<radialGradient id="${u}au" cx="50%" cy="55%" r="50%"><stop offset="0" stop-color="${col}" stop-opacity=".75"/><stop offset=".55" stop-color="${col}" stop-opacity=".28"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></radialGradient>`);
     aura = `<ellipse cx="100" cy="165" rx="118" ry="150" fill="url(#${u}au)"><animate attributeName="opacity" values=".65;1;.65" dur="2.6s" repeatCount="indefinite"/></ellipse>`;
+    if (av.aura === 'storm') aura += `<path d="M20,60 L34,96 L24,100 L40,140 M180,50 L164,92 L176,96 L158,140" stroke="#bfdbfe" stroke-width="3" fill="none" stroke-linejoin="round"><animate attributeName="opacity" values="0;1;0;0;0;1;0" dur="2.4s" repeatCount="indefinite"/></path>`;
+    if (av.aura === 'bloodmoon') aura += `<circle cx="168" cy="44" r="20" fill="#7f1d1d" opacity=".6"/><circle cx="168" cy="44" r="20" fill="none" stroke="#dc2626" stroke-width="2" opacity=".8"/>`;
+    if (av.aura === 'abyss') aura += `<ellipse cx="100" cy="280" rx="84" ry="14" fill="#1e1036" stroke="#a855f7" stroke-width="2" opacity=".85"><animate attributeName="rx" values="78;88;78" dur="2s" repeatCount="indefinite"/></ellipse>`;
     if (av.aura === 'hellfire') aura += `<path d="M10,290 Q16,240 30,262 Q30,214 52,248 Q58,200 76,238 L124,238 Q142,200 148,248 Q170,214 170,262 Q184,240 190,290 Z" fill="#ff4500" opacity=".75"><animate attributeName="opacity" values=".55;.85;.55" dur="1.1s" repeatCount="indefinite"/></path><path d="M30,292 Q40,256 52,272 Q60,240 74,266 L126,266 Q140,240 148,272 Q160,256 170,292 Z" fill="#ffb020" opacity=".7"/>`;
     for (let i = 0; i < 6; i++){
       const x = 30 + i*28, d = (2 + i%3*0.7).toFixed(1);
@@ -1312,10 +1574,17 @@ function avatarSVG(av, h){
     const wg = `<path d="M${100-sw+8},146 Q${100-sw-40},80 ${100-sw-86},96 Q${100-sw-70},112 ${100-sw-76},128 Q${100-sw-56},124 ${100-sw-58},146 Q${100-sw-38},138 ${100-sw-34},162 Q${100-sw-16},150 ${100-sw+4},172 Z" fill="#7f1d1d" stroke="#450a0a" stroke-width="2.5" stroke-linejoin="round"/><path d="M${100-sw+8},146 L${100-sw-76},128 M${100-sw+8},150 L${100-sw-58},146 M${100-sw+8},156 L${100-sw-34},162" stroke="#450a0a" stroke-width="2"/>`;
     capeB = wg + mirror(wg);
   } else if (av.cape){
-    const C = {crimson:['#b91c1c','#7f1010','#7f1010'], royal:['#1e3a8a','#122458','#e0b040'], vcloak:['#170d2b','#07040f','#b26bff'], wolfpelt:['#64748b','#334155','#7dd3fc']}[av.cape];
+    const C = {crimson:['#b91c1c','#7f1010','#7f1010'], royal:['#1e3a8a','#122458','#e0b040'], vcloak:['#170d2b','#07040f','#b26bff'], wolfpelt:['#64748b','#334155','#7dd3fc'],
+      traveler:['#7c5a3a','#4e3822','#3a2a18'], tattered:['#57534e','#3f3b37','#292524'], forest:['#166534','#0f3d21','#a3b86c'], sky:['#38bdf8','#0c6a96','#e0f2fe'],
+      shadow:['#111827','#030712','#4b5563'], emerald:['#047857','#064e3b','#e0b040'], phoenix:['#ea580c','#9a3412','#fbbf24'], frostcape:['#a5f3fc','#0e7490','#ecfeff'], solarcape:['#fde68a','#b45309','#fff7d6']}[av.cape] || ['#444','#222','#666'];
     const cp = `M${100-sw+2},138 Q100,130 ${100+sw-2},138 L${100+sw+24},270 Q100,284 ${100-sw-24},270 Z`;
     capeB = `<path d="${cp}" fill="${C[0]}" stroke="${C[2]}" stroke-width="3"/><path d="M100,150 L100,276 M${100-18},150 L${100-34},272 M${100+18},150 L${100+34},272" stroke="${C[1]}" stroke-width="3" opacity=".6"/>`;
     if (av.cape === 'wolfpelt') capeB += `<path d="M${100-sw-6},150 L${100-sw-14},160 L${100-sw-4},166 L${100-sw-16},180 M${100+sw+6},150 L${100+sw+14},160 L${100+sw+4},166 L${100+sw+16},180" stroke="#7dd3fc" stroke-width="2.5" fill="none" filter="url(#${u}gl)"/><path d="M${100-sw-22},266 l6,-10 l6,10 l6,-10 l6,10 M${100+sw-8},266 l6,-10 l6,10 l6,-10 l6,10" stroke="#94a3b8" stroke-width="2" fill="none"/>`;
+    if (av.cape === 'tattered' || av.cape === 'shadow') capeB += `<path d="M${100-sw-24},270 l10,-14 l8,12 l10,-16 l9,14 l10,-12 l9,14 l10,-16 l8,12 l10,-14 l${2*sw+48-84},${16}" fill="#0a0e1a" stroke="none"/>`;
+    if (av.cape === 'traveler') capeB += `<path d="M${100-sw},146 Q100,160 ${100+sw},146" stroke="#d1a676" stroke-width="3" fill="none"/>`;
+    if (['phoenix','frostcape','solarcape','sky'].includes(av.cape)) capeB += `<path d="${cp}" fill="none" stroke="${C[2]}" stroke-width="2" opacity=".85" filter="url(#${u}gl)"/>`;
+    if (av.cape === 'phoenix') capeB += `<path d="M${100-sw-20},262 Q${100-sw-10},236 ${100-sw},252 Q100,220 ${100+sw},252 Q${100+sw+10},236 ${100+sw+20},262" fill="#fbbf24" opacity=".7" filter="url(#${u}gl)"/>`;
+    if (av.cape === 'solarcape') capeB += `<circle cx="100" cy="210" r="16" fill="none" stroke="#fff7d6" stroke-width="2.5" filter="url(#${u}gl)"/>`;
     if (av.cape === 'vcloak') capeB += `<path d="${cp}" fill="none" stroke="#b26bff" stroke-width="2" opacity=".8" filter="url(#${u}gl)"/>`;
   }
   // ---- hair (back) ----
@@ -1418,6 +1687,8 @@ function avatarSVG(av, h){
       fill = `url(#${u}am)`;
     }
     if (A.pattern === 'chain') defs.push(`<pattern id="${u}pt" width="6" height="5" patternUnits="userSpaceOnUse"><circle cx="3" cy="2.5" r="2.1" fill="none" stroke="${A.dark}" stroke-width="1"/></pattern>`);
+    if (A.pattern === 'quilt') defs.push(`<pattern id="${u}pt" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0,0 L0,9 M0,0 L9,0" stroke="${A.dark}" stroke-width="1" opacity=".6"/></pattern>`);
+    if (A.pattern === 'lamellar') defs.push(`<pattern id="${u}pt" width="8" height="7" patternUnits="userSpaceOnUse"><path d="M0,6.5 L8,6.5" stroke="${A.trim}" stroke-width="1.2"/><path d="M4,0 L4,6.5" stroke="${A.dark}" stroke-width="1"/></pattern>`);
     if (A.pattern === 'scale') defs.push(`<pattern id="${u}pt" width="10" height="8" patternUnits="userSpaceOnUse"><path d="M0,0 Q5,9 10,0" fill="none" stroke="${A.dark}" stroke-width="1.4"/><path d="M-5,4 Q0,13 5,4 M5,4 Q10,13 15,4" fill="none" stroke="${shade(A.base,.2)}" stroke-width="1"/></pattern>`);
     const cp = `M${100-sw-2},140 Q100,127 ${100+sw+2},140 L${100+ww+4},184 L${100+ww+3},199 L${100-ww-3},199 L${100-ww-4},184 Z`;
     armBody += `<path d="${cp}" fill="${fill}" stroke="${OL}" stroke-width="1.8"/>`;
@@ -1426,7 +1697,8 @@ function avatarSVG(av, h){
     if (A.ridge) armBody += `<path d="M100,146 L100,196" stroke="${A.dark}" stroke-width="2"/><path d="M${100-ww+2},160 Q100,170 ${100+ww-2},160" fill="none" stroke="${A.dark}" stroke-width="1.5"/>`;
     if (A.stitch) armBody += `<path d="M${100-ww+3},150 L${100-ww+1},194 M${100+ww-3},150 L${100+ww-1},194 M100,148 L100,194" stroke="${A.trim}" stroke-width="1.3" stroke-dasharray="3 3"/>`;
     if (A.tabard) armBody += `<path d="M88,146 L112,146 L112,236 L100,244 L88,236 Z" fill="${A.tabard}" stroke="${A.trim}" stroke-width="2"/><path d="M100,166 L107,178 L100,190 L93,178 Z" fill="${A.trim}"/>`;
-    if (A.glow) armBody += `<path d="M${100-ww+2},150 L100,180 L${100+ww-2},150" fill="none" stroke="${A.trim}" stroke-width="2.2" filter="url(#${u}gl)"/><circle cx="100" cy="164" r="5" fill="#e9d5ff" stroke="${A.trim}" stroke-width="2" filter="url(#${u}gl)"/>`;
+    if (A.sash) armBody += `<path d="M${100-ww+2},146 L${100+ww-2},194 L${100+ww-2},186 L${100-ww+8},146 Z" fill="${A.sash}" stroke="${OL}" stroke-width="1.2"/>`;
+    if (A.glow) armBody += `<path d="M${100-ww+2},150 L100,180 L${100+ww-2},150" fill="none" stroke="${A.gc || A.trim}" stroke-width="2.2" filter="url(#${u}gl)"/><circle cx="100" cy="164" r="5" fill="${A.core || '#e9d5ff'}" stroke="${A.gc || A.trim}" stroke-width="2" filter="url(#${u}gl)"/>`;
     armBody += `<rect x="${100-hw-1}" y="196" width="${2*hw+2}" height="9" rx="2" fill="${A.dark}" stroke="${OL}"/><rect x="95" y="195" width="10" height="11" rx="2" fill="${A.trim}"/>`;
     if (A.faulds){
       const fl = `<path d="M${100-hw+1},205 L97,205 L96,226 L${100-hw+4},223 Z" fill="${fill}" stroke="${OL}" stroke-width="1.4"/><path d="M${100-hw+2},214 L96.5,215" stroke="${A.trim}" stroke-width="1.4"/>`;
@@ -1439,7 +1711,7 @@ function avatarSVG(av, h){
     else {
       if (A.paul === 'spike') pl += `<path d="M${x-10},140 L${x-20},116 L${x-2},134 Z" fill="${A.dark}" stroke="${A.trim}" stroke-width="1.3"/><path d="M${x+1},134 L${x-2},112 L${x+10},132 Z" fill="${A.dark}" stroke="${A.trim}" stroke-width="1.3"/>`;
       pl += `<path d="M${x-17},155 Q${x-18},128 ${x+4},129 Q${x+16},133 ${x+14},152 Q${x-2},160 ${x-17},155Z" fill="${fill}" stroke="${OL}" stroke-width="1.8"/><path d="M${x-15},150 Q${x-2},156 ${x+12},148" fill="none" stroke="${A.trim}" stroke-width="2.2"/>`;
-      if (A.glow) pl += `<path d="M${x-12},143 Q${x},137 ${x+10},141" fill="none" stroke="${A.trim}" stroke-width="1.6" filter="url(#${u}gl)"/>`;
+      if (A.glow) pl += `<path d="M${x-12},143 Q${x},137 ${x+10},141" fill="none" stroke="${A.gc || A.trim}" stroke-width="1.6" filter="url(#${u}gl)"/>`;
     }
     let br = '';
     if (A.bracer) br = `<path d="M${el[0]+1},${el[1]+4} Q${el[0]-2},${el[1]+14} ${wr[0]+0.5},${wr[1]-3}" fill="none" stroke="${OL}" stroke-width="${armW+7}" stroke-linecap="round"/><path d="M${el[0]+1},${el[1]+4} Q${el[0]-2},${el[1]+14} ${wr[0]+0.5},${wr[1]-3}" fill="none" stroke="${A.metal?A.base:A.base}" stroke-width="${armW+4}" stroke-linecap="round"/><path d="M${el[0]-7},${el[1]+6} L${el[0]+8},${el[1]+4}" stroke="${A.trim}" stroke-width="2"/>`;
@@ -1464,6 +1736,11 @@ function avatarSVG(av, h){
       great:  `<rect x="-3.5" y="-10" width="7" height="36" rx="2" fill="${W}"/><circle cy="28" r="5.5" fill="${G}"/><path d="M-22,-16 L22,-16 L18,-9 L-18,-9 Z" fill="${G}" stroke="${OL}"/><path d="M-9,-16 L-9,-124 L0,-142 L9,-124 L9,-16 Z" fill="${ST}" stroke="${OL}" stroke-width="1.5"/><path d="M0,-20 L0,-124" stroke="#8b96a3" stroke-width="2"/>`,
       hammer: `<rect x="-3.5" y="-112" width="7" height="140" rx="3" fill="#3f2a1a" stroke="${OL}"/><rect x="-26" y="-138" width="52" height="30" rx="5" fill="#5b6370" stroke="#20242c" stroke-width="2"/><rect x="-26" y="-128" width="52" height="6" fill="#3b4250"/><path d="M-6,-132 L0,-124 L6,-132 L0,-114 Z" fill="#ff9f43" filter="url(#${u}gl)"/>`,
       sovend: `<rect x="-4" y="-10" width="8" height="36" rx="2" fill="#12001f"/><circle cy="28" r="6" fill="#ff1f4b" filter="url(#${u}gl)"/><path d="M-26,-14 Q-12,-26 0,-16 Q12,-26 26,-14 L18,-8 Q0,-16 -18,-8 Z" fill="#05000a" stroke="#b026ff" stroke-width="1.5"/><ellipse cy="-14" rx="4" ry="2.6" fill="#ff1f4b" filter="url(#${u}gl)"/><path d="M-10,-18 L-12,-120 L-4,-132 L0,-158 L4,-132 L12,-120 L10,-18 Z" fill="#05000a" stroke="#ff1f4b" stroke-width="2.2" filter="url(#${u}gl)"/><path d="M0,-24 L0,-140" stroke="#b026ff" stroke-width="2" filter="url(#${u}gl)"/>`,
+      mace:   `<rect x="-3" y="-60" width="6" height="86" rx="2.5" fill="${W}" stroke="${OL}"/><circle cy="22" r="4" fill="#5b6370"/><path d="M0,-92 L5,-82 L16,-84 L11,-74 L20,-66 L9,-62 L10,-50 L0,-56 L-10,-50 L-9,-62 L-20,-66 L-11,-74 L-16,-84 L-5,-82 Z" fill="#5b6370" stroke="${OL}" stroke-width="1.5"/><circle cy="-69" r="11" fill="${ST}" stroke="${OL}" stroke-width="1.5"/>`,
+      twin:   `<g transform="rotate(-14)"><rect x="-2.5" y="-6" width="5" height="18" rx="2" fill="#1f1f27"/><rect x="-8" y="-10" width="16" height="4" rx="2" fill="#7dd3fc"/><path d="M-4,-10 L0,-62 L4,-10 Z" fill="${ST}" stroke="${OL}"/></g><g transform="translate(10,4) rotate(16)"><rect x="-2.5" y="-6" width="5" height="18" rx="2" fill="#1f1f27"/><rect x="-8" y="-10" width="16" height="4" rx="2" fill="#7dd3fc"/><path d="M-4,-10 L0,-62 L4,-10 Z" fill="${ST}" stroke="${OL}"/></g>`,
+      halberd:`<rect x="-2.5" y="-160" width="5" height="194" rx="2.5" fill="${W}" stroke="${OL}"/><path d="M-6,-158 L0,-190 L6,-158 Z" fill="${ST}" stroke="${OL}"/><path d="M3,-150 Q34,-150 38,-122 Q30,-118 3,-122 Z" fill="${ST}" stroke="${OL}" stroke-width="1.5"/><path d="M-3,-146 L-18,-138 L-3,-130 Z" fill="${ST}" stroke="${OL}"/><rect x="-5" y="-120" width="10" height="5" fill="${G}"/>`,
+      scythe: `<path d="M-2.5,34 Q-6,-60 -2,-150" stroke="${OL}" stroke-width="8" fill="none" stroke-linecap="round"/><path d="M-2.5,34 Q-6,-60 -2,-150" stroke="#2b2118" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M-2,-150 Q-40,-168 -84,-128 Q-46,-146 -4,-134 Z" fill="#cbd5e1" stroke="${OL}" stroke-width="1.5"/><path d="M-10,-146 Q-46,-152 -76,-132" stroke="#7c3aed" stroke-width="1.5" fill="none" filter="url(#${u}gl)"/><rect x="-7" y="-80" width="10" height="5" rx="2" fill="#7c3aed"/>`,
+      stormlance:`<rect x="-3" y="-150" width="6" height="186" rx="3" fill="#1e3a5f" stroke="${OL}"/><path d="M-3,-120 L3,-116 M-3,-90 L3,-86 M-3,-60 L3,-56" stroke="#7dd3fc" stroke-width="1.5"/><path d="M-14,-148 L14,-148 L8,-140 L-8,-140 Z" fill="#e0b040" stroke="${OL}"/><path d="M-8,-150 L0,-200 L8,-150 Z" fill="#e0f2fe" stroke="#38bdf8" stroke-width="2" filter="url(#${u}gl)"/><path d="M-12,-170 L-4,-162 L-10,-156 L0,-146 M12,-176 L5,-166 L11,-160 L2,-150" stroke="#7dd3fc" stroke-width="1.8" fill="none" filter="url(#${u}gl)"/>`,
       vblade: `<rect x="-3.5" y="-10" width="7" height="32" rx="2" fill="#1a1030"/><circle cy="24" r="5" fill="#b26bff" filter="url(#${u}gl)"/><path d="M-18,-12 Q0,-22 18,-12 L12,-8 Q0,-14 -12,-8 Z" fill="#2a1a4a" stroke="#b26bff" stroke-width="1.2"/><path d="M-7,-14 L-9,-118 L0,-146 L9,-118 L7,-14 Z" fill="#1d1236" stroke="#b26bff" stroke-width="2" filter="url(#${u}gl)"/><path d="M0,-20 L0,-128" stroke="#e9d5ff" stroke-width="1.5" opacity=".9"/>`
     }[av.weapon] || '';
     weapon = `<g transform="translate(${wr[0]},${wr[1]+5}) rotate(-16)">${draw}</g>`;
@@ -1565,10 +1842,55 @@ function avatarSVG(av, h){
   if (av.head === 'horns') headg = `<path d="M70,52 Q52,40 50,14 Q62,28 78,40 Z" fill="#e7e5d8" stroke="#57534e" stroke-width="1.8" stroke-linejoin="round"/><path d="M130,52 Q148,40 150,14 Q138,28 122,40 Z" fill="#e7e5d8" stroke="#57534e" stroke-width="1.8" stroke-linejoin="round"/><path d="M58,30 L64,34 M60,22 L65,26 M142,30 L136,34 M140,22 L135,26" stroke="#a8a29e" stroke-width="1.5"/>`;
   if (av.head === 'headband') headg = `<path d="M63,71 Q100,56 137,71 L137,79 Q100,64 63,79 Z" fill="#d62839" stroke="${OL}" stroke-width="1.2"/><path d="M136,74 Q148,80 150,94 M136,76 Q146,86 144,100" stroke="#d62839" stroke-width="4" fill="none" stroke-linecap="round"/>`;
   if (av.head === 'circlet') headg = `<path d="M64,67 Q100,54 136,67 L136,72 Q100,59 64,72 Z" fill="#e0b040" stroke="${OL}"/><path d="M100,52 L105,59 L100,66 L95,59 Z" fill="#4fd1ff" stroke="#e0b040" stroke-width="1.5"/>`;
+  if (av.head === 'bandana') headg = `<path d="M62,76 Q58,36 100,34 Q142,36 138,76 Q100,60 62,76 Z" fill="#2563eb" stroke="${OL}" stroke-width="1.3"/><circle cx="84" cy="50" r="2" fill="#fff"/><circle cx="104" cy="44" r="2" fill="#fff"/><circle cx="120" cy="54" r="2" fill="#fff"/><path d="M137,68 L152,62 L148,74 L158,80 L142,80 Z" fill="#2563eb" stroke="${OL}" stroke-width="1.2"/>`;
+  if (av.head === 'leathercap') headg = `<path d="M62,72 Q60,32 100,30 Q140,32 138,72 Q100,58 62,72 Z" fill="#8b5a2b" stroke="${OL}" stroke-width="1.5"/><path d="M62,72 Q100,58 138,72 L140,77 Q100,64 60,77 Z" fill="#5a3718" stroke="${OL}"/><path d="M100,32 L100,62" stroke="#d1a676" stroke-width="1.3" stroke-dasharray="3 3"/>`;
+  if (av.head === 'hood') headg = `<path d="M52,128 Q42,46 100,26 Q158,46 148,128 Q144,100 138,82 Q128,52 100,50 Q72,52 62,82 Q56,100 52,128 Z" fill="#3f5a2e" stroke="${OL}" stroke-width="1.8"/><path d="M100,26 Q118,22 126,10 Q122,30 112,32" fill="#3f5a2e" stroke="${OL}" stroke-width="1.5"/><path d="M66,82 Q78,56 100,54 Q122,56 134,82" stroke="#22331a" stroke-width="2" fill="none"/>`;
+  if (av.head === 'helm') headg = `<path d="M61,80 Q59,30 100,28 Q141,30 139,80 L132,80 Q130,58 100,56 Q70,58 68,80 Z" fill="url(#${u}hm)" stroke="${OL}" stroke-width="1.6"/><path d="M62,62 Q100,48 138,62" stroke="#5b6470" stroke-width="3" fill="none"/><rect x="97" y="56" width="6" height="34" rx="2" fill="url(#${u}hm)" stroke="${OL}"/>`;
+  if (av.head === 'kabuto') headg = `<path d="M60,78 Q58,32 100,30 Q142,32 140,78 L132,78 Q128,56 100,54 Q72,56 68,78 Z" fill="#3b0a0a" stroke="${OL}" stroke-width="1.6"/><path d="M56,70 Q50,92 58,104 L68,84 Z M144,70 Q150,92 142,104 L132,84 Z" fill="#9b1c1c" stroke="${OL}" stroke-width="1.4"/><path d="M62,66 Q100,52 138,66" stroke="#e0b040" stroke-width="2.5" fill="none"/><path d="M100,38 Q78,30 70,6 Q88,22 100,26 Q112,22 130,6 Q122,30 100,38 Z" fill="#e0b040" stroke="#8a6410" stroke-width="1.3"/>`;
+  if (av.head === 'laurel') headg = `<path d="M66,70 Q100,52 134,70" stroke="#4d7c0f" stroke-width="2" fill="none"/>${[[70,66,-40],[78,61,-30],[87,58,-18],[113,58,18],[122,61,30],[130,66,40]].map(([x,y,r]) => `<ellipse cx="${x}" cy="${y}" rx="6" ry="3" transform="rotate(${r} ${x} ${y})" fill="#84cc16" stroke="#3f6212" stroke-width="1"/><ellipse cx="${x}" cy="${y+5}" rx="5.5" ry="2.6" transform="rotate(${-r} ${x} ${y+5})" fill="#65a30d" stroke="#3f6212" stroke-width="1"/>`).join('')}`;
+  if (av.head === 'dragonhelm') headg = `<path d="M70,50 Q48,40 40,12 Q60,30 78,38 Z M130,50 Q152,40 160,12 Q140,30 122,38 Z" fill="#1c1917" stroke="#e0a526" stroke-width="1.6" stroke-linejoin="round"/><path d="M60,80 Q58,30 100,28 Q142,30 140,80 L132,80 Q128,56 100,54 Q72,56 68,80 Z" fill="#a11d1d" stroke="${OL}" stroke-width="1.6"/><path d="M66,62 Q100,46 134,62" stroke="#e0a526" stroke-width="2.5" fill="none"/><path d="M100,30 L106,44 L100,56 L94,44 Z" fill="#e0a526" stroke="${OL}"/>`;
+  if (av.head === 'diadem') headg = `<path d="M64,68 Q100,55 136,68 L136,72 Q100,60 64,72 Z" fill="#e2e8f0" stroke="${OL}"/><path d="M106,44 A10,10 0 1 0 106,64 A7,7 0 1 1 106,44 Z" fill="#e0f2fe" stroke="#94a3b8" stroke-width="1.2" filter="url(#${u}gl)"/>`;
+  if (av.head === 'halo') headg = `<ellipse cx="100" cy="20" rx="30" ry="7" fill="none" stroke="#ffd166" stroke-width="5" filter="url(#${u}gl)"><animate attributeName="cy" values="20;16;20" dur="3s" repeatCount="indefinite"/></ellipse>`;
   if (av.head === 'crown') headg = `<path d="M73,46 L77,22 L89,35 L100,15 L111,35 L123,22 L127,46 Q100,39 73,46 Z" fill="#e8b830" stroke="#8a6410" stroke-width="1.5" stroke-linejoin="round"/><circle cx="100" cy="35" r="3.5" fill="#c0392b"/><circle cx="85" cy="40" r="2.5" fill="#4fd1ff"/><circle cx="115" cy="40" r="2.5" fill="#4fd1ff"/>`;
 
+  if (av.head === 'helm') defs.push(`<linearGradient id="${u}hm" x1="0" x2="1"><stop offset="0" stop-color="#7d8996"/><stop offset=".4" stop-color="#eef2f6"/><stop offset="1" stop-color="#7d8996"/></linearGradient>`);
+  // ---- full-set glow ----
+  let setGlow = '';
+  const fullSet = setStatus(av, false).find(x => x.full);
+  if (fullSet){
+    const c = fullSet.set.color;
+    setGlow = `<ellipse cx="100" cy="282" rx="70" ry="11" fill="none" stroke="${c}" stroke-width="2.5" opacity=".8" filter="url(#${u}gl)"><animate attributeName="opacity" values=".5;.95;.5" dur="2.4s" repeatCount="indefinite"/></ellipse>` +
+      [40,70,130,160].map((x,i) => `<path d="M${x},280 l3,-6 l3,6 l-3,6 Z" fill="${c}" filter="url(#${u}gl)"><animateTransform attributeName="transform" type="translate" values="0,0;0,-${120+i*20}" dur="${2.6+i*0.5}s" begin="${i*0.6}s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;1;0" dur="${2.6+i*0.5}s" begin="${i*0.6}s" repeatCount="indefinite"/></path>`).join('');
+  }
+  // ---- shield (character's left arm = viewer's right), ring, amulet ----
+  let shieldS = '', ringS = '', amuS = '';
+  if (av.shield){
+    const cx = 100 + sw + 12, cy = 190;
+    shieldS = `<g transform="translate(${cx},${cy})">` + ({
+      buckler: `<circle r="19" fill="#8b5a2b" stroke="${OL}" stroke-width="2"/><circle r="19" fill="none" stroke="#5a3718" stroke-width="3" stroke-dasharray="1 7"/><circle r="6" fill="#9aa5b1" stroke="${OL}"/>`,
+      round: `<circle r="24" fill="#5b6370" stroke="${OL}" stroke-width="2"/><circle r="20" fill="#7d8996"/><circle r="24" fill="none" stroke="#cbd5e1" stroke-width="2.5"/><circle r="7" fill="#cbd5e1" stroke="${OL}"/>`,
+      kite: `<path d="M0,-30 Q22,-28 22,-8 Q20,20 0,40 Q-20,20 -22,-8 Q-22,-28 0,-30 Z" fill="#e2e8f0" stroke="${OL}" stroke-width="2"/><path d="M0,-26 Q17,-24 17,-8 Q15,16 0,32 Q-15,16 -17,-8 Q-17,-24 0,-26 Z" fill="#1d4ed8"/><path d="M0,-20 L0,24 M-12,-4 L12,-4" stroke="#e0b040" stroke-width="4"/>`,
+      tower: `<rect x="-22" y="-36" width="44" height="74" rx="6" fill="#7c5a3a" stroke="${OL}" stroke-width="2"/><rect x="-22" y="-36" width="44" height="74" rx="6" fill="none" stroke="#9aa5b1" stroke-width="3.5"/><path d="M-22,-10 H22 M-22,14 H22" stroke="#9aa5b1" stroke-width="3"/><circle r="5" fill="#cbd5e1" stroke="${OL}"/>`,
+      aegis: `<path d="M-24,-30 H24 Q26,8 0,40 Q-26,8 -24,-30 Z" fill="#a11d1d" stroke="#e0a526" stroke-width="3"/><path d="M0,-20 Q10,-14 8,-2 Q14,4 6,10 Q8,20 0,26 Q-8,20 -6,10 Q-14,4 -8,-2 Q-10,-14 0,-20 Z" fill="#e0a526"/><circle cy="0" r="2.5" fill="#a11d1d"/>`,
+      voidward: `<path d="M0,-40 L12,-26 L26,-28 L22,-10 L30,2 L20,12 L22,30 L6,28 L0,42 L-6,28 L-22,30 L-20,12 L-30,2 L-22,-10 L-26,-28 L-12,-26 Z" fill="#1d1236" stroke="#b26bff" stroke-width="2.2" filter="url(#${u}gl)"/><circle r="9" fill="#e9d5ff" stroke="#b26bff" stroke-width="2" filter="url(#${u}gl)"/>`
+    }[av.shield] || '') + `</g>`;
+  }
+  if (av.ring && TRINKET[av.ring]) ringS = `<circle cx="${wr[0]+2}" cy="${wr[1]+3}" r="3" fill="${TRINKET[av.ring][1]}" stroke="${TRINKET[av.ring][0]}" stroke-width="1.4" ${['sovring','emeraldring','ruby','sapphire'].includes(av.ring) ? `filter="url(#${u}gl)"` : ''}/>`;
+  if (av.amulet && TRINKET[av.amulet]){
+    const [band, gem] = TRINKET[av.amulet], fancy = ['sun','moon','phoenixamu','starheart'].includes(av.amulet);
+    amuS = `<path d="M86,130 Q100,154 114,130" stroke="${band}" stroke-width="1.8" fill="none"/><circle cx="100" cy="150" r="${fancy ? 6 : 5}" fill="${gem}" stroke="${band}" stroke-width="1.6" ${fancy ? `filter="url(#${u}gl)"` : ''}/>`;
+  }
   defs.push(`<filter id="${u}gl" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`);
-  return `<svg viewBox="-30 0 260 300" height="${h}" width="${Math.round(h*260/300)}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Player avatar"><defs>${defs.join('')}</defs>${aura}${capeB}${hairB}${neck}${legs}${armLegs}${torso}${armBody}${arms}${armArms}${weapon}${hands}${head}${face}${hairF}${headg}</svg>`;
+  let petS = '';
+  if (av.pet){
+    const k = u + 'pet', sc = PET_SCALE[PET_RANK(av.pet)] || 1;
+    defs.push(`<filter id="${k}g" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="1.4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`);
+    petS = `<g transform="translate(${226 - 60*sc},${286 - 58*sc}) scale(${sc})">${petArt(av.pet, k)}</g>`;
+  }
+  const dy = (slot, str) => { const gid = av[slot], d = gid && av.dyes && av.dyes[gid]; if (!str || !d || !DYEM[d]) return str; const fid = `${u}dy${slot}`; if (!defs.some(x => x.includes(`id="${fid}"`))) defs.push(dyeFilter(fid, d)); return `<g filter="url(#${fid})">${str}</g>`; };
+  aura = dy('aura', aura); capeB = dy('cape', capeB); armLegs = dy('armor', armLegs); armBody = dy('armor', armBody); armArms = dy('armor', armArms);
+  weapon = dy('weapon', weapon); shieldS = dy('shield', shieldS); headg = dy('head', headg); petS = dy('pet', petS);
+  return `<svg viewBox="-30 0 260 300" height="${h}" width="${Math.round(h*260/300)}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Player avatar"><defs>${defs.join('')}</defs>${aura}${setGlow}${capeB}${hairB}${neck}${legs}${armLegs}${torso}${armBody}${amuS}${arms}${armArms}${weapon}${hands}${ringS}${shieldS}${head}${face}${hairF}${headg}${petS}</svg>`;
 }
 
 /* ================= EXERCISE DEMOS (animated diagrams) ================= */
@@ -2685,7 +3007,7 @@ function confirmBox(title, body, okLabel, fn, danger){
 
 /* ================= ICONS ================= */
 const COIN = '<svg viewBox="0 0 16 16" width="13" height="13" style="vertical-align:-2px"><circle cx="8" cy="8" r="7" fill="#ffd166" stroke="#b8860b" stroke-width="1.5"/><circle cx="8" cy="8" r="3.6" fill="none" stroke="#b8860b" stroke-width="1.2"/></svg>';
-function potionSVG(color, size){ return `<svg viewBox="0 0 32 40" width="${size}" height="${size*1.25}"><defs><radialGradient id="pg${size}" cx="40%" cy="55%" r="60%"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".35" stop-color="${color}"/><stop offset="1" stop-color="#5a0b1c"/></radialGradient></defs><rect x="12" y="2" width="8" height="5" rx="1.5" fill="#c79a5b"/><path d="M13 7h6v6.5c5 2 8 6.3 8 11.5a11 11 0 01-22 0c0-5.2 3-9.5 8-11.5z" fill="url(#pg${size})" stroke="#ffb3c1" stroke-width="1.2"/><ellipse cx="11.5" cy="22" rx="2.2" ry="4" fill="#fff" opacity=".35"/></svg>`; }
+function potionSVG(color, size, dark){ const gid = 'pg' + (++AVU); return `<svg viewBox="0 0 32 40" width="${size}" height="${size*1.25}"><defs><radialGradient id="${gid}" cx="40%" cy="55%" r="60%"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".35" stop-color="${color}"/><stop offset="1" stop-color="${dark || '#5a0b1c'}"/></radialGradient></defs><rect x="12" y="2" width="8" height="5" rx="1.5" fill="#c79a5b"/><path d="M13 7h6v6.5c5 2 8 6.3 8 11.5a11 11 0 01-22 0c0-5.2 3-9.5 8-11.5z" fill="url(#${gid})" stroke="${shade(color,.45)}" stroke-width="1.2"/><ellipse cx="11.5" cy="22" rx="2.2" ry="4" fill="#fff" opacity=".35"/></svg>`; }
 const ICON = {
   status:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="7" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>',
   quest:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3 6 6 .9-4.5 4.3 1 6.3L12 16.8 6.5 19.5l1-6.3L3 8.9 9 8z"/></svg>',
@@ -2709,7 +3031,16 @@ function render(){
   nav.innerHTML = [['status','Status'],['quest','Quest'],['gates',S.workout?'In Gate':'Gates'],['shop','Shop'],['log','Log'],['settings','Settings']]
     .map(([k,l]) => `<button data-a="tab" data-t="${k}" class="${tab===k||(tab==='avatar'&&k==='status')?'on':''}">${ICON[k]}${k==='quest'&&questDot?'<span class="dot"></span>':''}${l}</button>`).join('');
   const fn = {status:renderStatus, avatar:renderAvatar, quest:renderQuest, shop:renderShop, gates:S.workout?renderWorkout:renderGates, log:renderLog, settings:renderSettings}[tab];
+  // Keep horizontal chip rows (Shop tabs, Library filters...) where the player left them across re-renders.
+  const keep = {}; v.querySelectorAll('.scrollchips').forEach((el, i) => keep[i] = el.scrollLeft);
+  const sameView = render.last === tab; render.last = tab;
   v.innerHTML = fn();
+  v.querySelectorAll('.scrollchips').forEach((el, i) => {
+    if (sameView && keep[i] != null) el.scrollLeft = keep[i];
+    const on = el.querySelector('.chip.on');
+    if (on){ const l = on.offsetLeft - el.offsetLeft, r = l + on.offsetWidth;
+      if (l < el.scrollLeft) el.scrollLeft = l - 8; else if (r > el.scrollLeft + el.clientWidth) el.scrollLeft = r - el.clientWidth + 8; }
+  });
   tick();
 }
 
@@ -2746,11 +3077,11 @@ function renderStatus(){
     <div class="h">Status</div>
     <div class="row" style="align-items:stretch;gap:12px">
       <div style="flex:none;display:flex;flex-direction:column;gap:6px">
-        <div class="avstage" style="width:136px;height:160px;overflow:hidden" data-a="tab" data-t="avatar">${avatarSVG(p.avatar,158)}</div>
+        <div class="avstage" style="width:136px;height:160px;overflow:hidden" data-a="tab" data-t="avatar">${stageBG(p.avatar)}${avatarSVG(p.avatar,158)}</div>
         <button class="sm" data-a="tab" data-t="avatar">Customize</button>
       </div>
       <div class="grow" style="display:flex;flex-direction:column;justify-content:space-between;min-width:0">
-        <div class="row between" style="align-items:flex-start"><div style="min-width:0"><div class="muted">Player</div><div style="font-size:20px;font-weight:700;overflow:hidden;text-overflow:ellipsis">${esc(p.name)}</div><div class="muted">Title: <b style="color:var(--text)">${TITLES[r]}</b></div></div><div class="rank" style="color:${RANK_COLORS[r]};width:40px;height:40px;font-size:21px">${RANKS[r]}</div></div>
+        <div class="row between" style="align-items:flex-start"><div style="min-width:0"><div class="muted">Player</div><div style="font-size:20px;font-weight:700;overflow:hidden;text-overflow:ellipsis">${esc(p.name)}</div><div class="muted">Title: <b style="color:${currentTitle().color}">${currentTitle().name}</b></div></div><div class="rank" style="color:${RANK_COLORS[r]};width:40px;height:40px;font-size:21px">${RANKS[r]}</div></div>
         <div><div class="muted">Level</div><div class="lv">${p.level}</div></div>
       </div>
     </div>
@@ -2801,14 +3132,16 @@ function renderQuest(){
       </div>`;}).join('')}
     </div>
   </div>
+  ${blueAvailable() ? `<div class="panel" style="border-color:#1e3a8a"><div class="row">${itemSVG('blue',28)}<div class="grow"><b>Lost streak: ${S.p.lostStreak} days</b> <span class="muted">· Blue Potion × ${S.p.items.blue || 0}</span><div class="muted" style="font-size:12px">A Blue Potion restores it. ${7 - daysBetween(S.p.lostStreakOn, todayStr())} day${7 - daysBetween(S.p.lostStreakOn, todayStr()) === 1 ? '' : 's'} left to use one.</div></div>
+    ${(S.p.items.blue || 0) ? `<button class="sm" style="border-color:#3b82f6;color:#93c5fd" data-a="usebluepot">Use</button>` : `<button class="sm" data-a="gotoshop" data-c="items">Shop</button>`}</div></div>` : ''}
   ${locked ? '' : `
   <div class="panel">
     <div class="row between"><span class="muted">Reward</span><b style="color:var(--gold)">+${r.xp} XP · +1 all stats</b></div>
-    ${r.bonus?`<p class="muted" style="margin:6px 0 0">Includes +${Math.round(r.bonus*100)}% streak bonus.</p>`:''}
+    ${r.bonus || r.ring ? `<p class="muted" style="margin:6px 0 0">Includes ${[r.bonus ? `+${Math.round(r.bonus*100)}% streak bonus` : '', r.ring ? `+${r.ring}% from your ring` : ''].filter(Boolean).join(' and ')}.</p>` : ''}
     ${vac ? '' : `<p class="muted" style="margin:6px 0 0">Warning: an unfinished quest at midnight costs ${Math.round(PENALTY_FRAC*100*(1 - gearFX().pen/100))}% of this level's XP${gearFX().pen?` (armor −${gearFX().pen}%)`:''} and resets your streak.</p>`}
     <button class="full primary mt" data-a="claim" ${complete?'':'disabled'}>${complete?'Claim reward':'Complete all tasks to claim'}</button>
   </div>
-  ${complete ? '' : `<div class="panel"><div class="row">${potionSVG('#ff4d6d',28)}<div class="grow"><b>Red Potion</b> <span class="muted">× ${pots}</span><div class="muted" style="font-size:12px">Skip today's quest with no penalty.</div></div>
+  ${complete ? '' : `<div class="panel"><div class="row">${itemSVG('red',28)}<div class="grow"><b>Red Potion</b> <span class="muted">× ${pots}</span><div class="muted" style="font-size:12px">Skip today's quest with no penalty.</div></div>
     ${pots ? `<button class="sm" style="border-color:#ff4d6d;color:#ff8fa3" data-a="usepotion">Use</button>` : `<button class="sm" data-a="tab" data-t="shop">Shop</button>`}</div></div>`}`}`;
 }
 
@@ -2853,8 +3186,9 @@ function renderGates(){
       <div class="row" style="gap:12px">${bossSVG(B.id,96)}<div class="grow"><div class="h" style="margin:0;color:${B.color}">${B.secret ? 'Secret Boss · Crimson Key' : `${d.boss.rematch ? 'Rematch' : B.final ? 'Final Boss' : `Boss ${BOSS_IDX[B.id]+1} of ${BOSS_LIST.length}`} · Lv ${d.boss.lv}`}</div><b style="font-size:19px">${bossLabel(d.boss)}</b>
         <div class="muted" style="font-size:12px"><b style="color:var(--text)">${F.label} form</b> · targets your weakest stat, ${d.boss.stat} · ${d.boss.splus?'S+':d.rank+'-Rank'}</div></div></div>
       <p class="muted" style="font-size:13px;margin:10px 0">${B.blurb}</p>
-      <div class="kpi" style="margin-bottom:10px"><div><span class="muted">Rules</span><b style="font-size:14px;font-weight:600">${g0.sets} sets each · ${bossRest() + gearFX().rest}s rest · ${d.items.find(x=>x.fin)?.target||60}s final phase</b></div>
-        <div><span class="muted">Rewards</span><b style="font-size:14px;font-weight:600;color:var(--gold)">+${r.xp} XP · +${r.gold}g · +3 ${d.boss.stat}</b></div></div>
+      <div class="kpi" style="margin-bottom:10px"><div><span class="muted">Rules</span><b style="font-size:14px;font-weight:600">${g0.sets} sets each · ${bossRest() + gearFX().rest + (d.salts ? 30 : 0)}s rest · ${d.items.find(x=>x.fin)?.target||60}s final phase</b></div>
+        <div><span class="muted">Rewards</span><b style="font-size:14px;font-weight:600;color:var(--gold)">+${r.xp} XP · +${r.gold * (d.charm ? 2 : 1)}g · +3 ${d.boss.stat}</b></div></div>
+      ${boostRow(d)}
       ${dropG && !S.p.owned[dropG.id] ? `<p style="font-size:13px;margin:0 0 8px">First win drops: <b style="color:${B.color}">${dropG.name}</b></p>` : ''}
       ${(() => { const dm = bossDmg(d.boss.stat), fx = gearFX(); return `<div style="background:#071020;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:6px;font-size:13px">${dm || fx.rest ? `<b>Your gear:</b> ${dm ? `⚔ −${dm}% reps` : ''}${dm && fx.rest ? ' · ' : ''}${fx.rest ? `🛡 +${fx.rest}s rest` : ''}` : '<span class="muted">No weapon or armor equipped. Weapons cut boss reps and armor adds rest.</span>'}</div>`; })()}
       ${d.items.map((it,i) => { const e = EXM[it.id], eff = applyDmg(it, bossDmg(d.boss.stat)); return `<div class="exi"><div class="grow" style="min-width:0"><b>${esc(e.name)}</b><div class="muted">${it.fin ? `<span class="finale">Final phase</span> · ${it.target} s all-out` : `${it.sets} × ${eff !== it.target ? `<s>${it.target}</s> ` : ''}${amountText(e.unit,eff)}`}</div><div class="tagrow">${EQ_TAG[e.eq]?`<span class="tag" style="color:var(--gold);border-color:#5a4a1f">${EQ_TAG[e.eq]}</span>`:''}</div></div><button class="sm howbtn" data-a="howto" data-id="${e.id}" aria-label="How to do ${e.name}">?</button><button class="sm" data-a="pickslot" data-i="${i}" aria-label="Choose exercise">✎</button><button class="sm" data-a="swap" data-i="${i}" aria-label="Swap exercise">⇄</button></div>`; }).join('')}
@@ -2870,6 +3204,7 @@ function renderGates(){
       <div class="row between"><div class="h" style="margin:0"><span style="color:${RANK_COLORS[RANKS.indexOf(d.rank)]}">${d.rank}-Rank</span> ${focusOf(d.focus, d.muscles, d.planName).label} Gate</div><b style="color:var(--gold)">+${est} XP · +${gateGold(d.rank, d.items)}g</b></div>
       ${(() => { if (d.focus === 'plan') return ''; const r = workRatio(d), pct = Math.round(r*100);
         return `<div class="splitinfo" style="margin:6px 0 4px;${r < 0.5 ? 'border-color:var(--bad)' : ''}">Work: <b style="color:${r < 0.5 ? 'var(--bad)' : r > 1.01 ? 'var(--good)' : 'var(--text)'}">${pct}%</b> of the ${d.rank}-Rank standard${r < 0.5 ? ` · <b style="color:var(--bad)">too light, counts as practice (no XP or gold)</b>` : r > 4/3 ? ' · rewards capped at +33%' : r > 1.01 ? ` · +${Math.round((Math.min(4/3, r)-1)*100)}% rewards` : r < 0.99 ? ` · ${Math.round((1-r)*100)}% fewer rewards` : ''}</div>`; })()}
+      ${boostRow(d)}
       <p class="muted" style="margin:6px 0 4px">${d.items.length} exercises · ${d.items.reduce((a,i)=>a+i.sets,0)} sets total · ${S.settings.rest}s rest</p>
       ${(() => { const F = focusOf(d.focus, d.muscles, d.planName); if (F.split || F.isPlan) return ''; const off = d.items.filter(it => !F.plan.some(m => EXM[it.id].m.includes(m))).length; return off ? `<p class="muted" style="font-size:12px;margin:0 0 4px">Only ${d.items.length - off} exercise${d.items.length-off===1?'':'s'} for ${F.label} fit your equipment and rank, so ${off} related move${off>1?'s were':' was'} added. Pick more muscle groups or more equipment for a fuller workout.</p>` : ''; })()}
       ${d.items.map((it,i) => { const e = EXM[it.id]; return `<div class="exi"><div class="grow" style="min-width:0"><b>${esc(e.name)}</b><div class="muted">${it.sets} × <button class="repbtn" data-a="greps" data-i="${i}" aria-label="Change ${e.unit === 'sec' ? 'seconds' : 'reps'}">${amountText(e.unit,it.target)}${it.cust ? ' ✎' : ''}</button>${d.focus !== 'plan' && !d.boss && !itemCounts(e, it.target, stdTarget(e, d.rank)) ? ` <span style="color:var(--bad)">· too light, doesn't count</span>` : ''}</div><div class="tagrow">${EQ_TAG[e.eq]?`<span class="tag" style="color:var(--gold);border-color:#5a4a1f">${EQ_TAG[e.eq]}</span>`:''}${MUSCLE_TAG(e)}${PP_TAG(e.pp)}</div></div><button class="sm howbtn" data-a="howto" data-id="${e.id}" aria-label="How to do ${e.name}">?</button><button class="sm" data-a="pickslot" data-i="${i}" aria-label="Choose exercise">✎</button><button class="sm" data-a="swap" data-i="${i}" aria-label="Swap exercise">⇄</button></div>`; }).join('')}
@@ -2884,6 +3219,16 @@ function renderGates(){
 
 // Picking a Reps mode resets every exercise (custom reps included) to that mode's default.
 function migrateRepsMode(st){ if (st && st.settings && !['auto','strength','muscle','endurance'].includes(st.settings.repsMode)) st.settings.repsMode = 'auto'; }
+// One boost per workout: Elixir (Gates) or Gold Charm / Smelling Salts (bosses). Reroll Scroll changes a boss's form.
+function boostRow(d){
+  const it = S.p.items, chip = (k, on, label) => { const n = it[k] || 0; return `<button class="chip sm ${on?'on':''}" data-a="boost" data-k="${k}" ${n || on ? '' : 'disabled'} style="display:inline-flex;align-items:center;gap:6px">${itemSVG(k,14)} ${label} <span class="muted">×${n}</span></button>`; };
+  if (d.focus === 'plan' && d.practice) return '';
+  const opts = d.boss ? [chip('charm', d.charm, 'Gold Charm'), chip('salts', d.salts, 'Smelling Salts'), `<button class="chip sm" data-a="scroll" ${(it.scroll||0) ? '' : 'disabled'} style="display:inline-flex;align-items:center;gap:6px">${itemSVG('scroll',14)} Reroll form <span class="muted">×${it.scroll||0}</span></button>`]
+    : [chip('elixir', d.elixir, 'Elixir of Focus')];
+  if (!d.boss && !(it.elixir || 0)) return '';
+  if (d.boss && !(it.charm || it.salts || it.scroll)) return '';
+  return `<div style="margin:6px 0 8px"><div class="muted" style="font-size:12px;margin-bottom:4px">Boost (one per workout)</div><div class="chips">${opts.join('')}</div></div>`;
+}
 function reapplyDraft(resetReps){
   const dr = S.draft;
   if (dr && !dr.boss && dr.focus !== 'plan') dr.items.forEach(it => { const ex = EXM[it.id]; it.sets = gateSets(ex, dr.rank); if (resetReps) it.cust = false; if (!it.cust) it.target = modeTarget(ex, dr.rank, it.sets); });
@@ -2978,19 +3323,30 @@ function renderAvatar(){
   if (avCat === 'hair') body = grp('Style', chips('hair', AV_OPTS.hair)) + grp('Color', swatches('hairC', HAIRC));
   if (avCat === 'face') body = grp('Eyes', chips('eyes', AV_OPTS.eyes)) + grp('Eye color', swatches('eyeC', EYEC)) + grp('Brows', chips('brows', AV_OPTS.brows)) + grp('Nose', chips('nose', AV_OPTS.nose)) + grp('Mouth', chips('mouth', AV_OPTS.mouth)) + grp('Facial hair', chips('fh', AV_OPTS.fh)) + grp('Accessories', chips('acc', AV_OPTS.acc)) + grp('Face details', chips('mark', AV_OPTS.mark));
   if (avCat === 'outfit') body = grp('Top', chips('top', AV_OPTS.top)) + grp('Top color', swatches('topC', CLOTH)) + grp('Bottoms', chips('bottom', AV_OPTS.bottom)) + grp('Bottoms color', swatches('pantsC', PANTS)) + grp('Shoes', swatches('shoeC', SHOES));
+  if (avCat === 'title'){
+    const L = titleList(), cur = currentTitle();
+    body = `<p class="muted" style="font-size:13px;margin-top:0">Titles are cosmetic. Pick one to show under your name.</p>` + L.filter(t => t.got).map(t => `<button class="full" style="margin-bottom:6px;text-align:left;${cur.id === t.id ? `border-color:${t.color};box-shadow:0 0 10px ${t.color}44` : ''}" data-a="settitle" data-id="${t.id}"><b style="color:${t.color}">${t.name}</b> <span class="muted" style="font-size:12px">· ${t.how}</span>${cur.id === t.id ? ' ✓' : ''}</button>`).join('')
+      + `<div class="muted" style="font-size:12px;margin:12px 0 6px">Still to earn</div>` + L.filter(t => !t.got && !t.secret).map(t => `<div class="muted" style="font-size:13px;padding:4px 2px">🔒 <b>${t.boss ? '???' : t.name}</b> · ${t.how}</div>`).join('');
+  }
+  if (avCat === 'scene'){
+    const own = SCENES.filter(x => sceneOwned(x.id));
+    body = `<p class="muted" style="font-size:13px;margin-top:0">Scenes are cosmetic backgrounds for your avatar.</p><div class="scenegrid"><button class="scenebtn ${!av.scene?'on':''}" data-a="avset" data-k="scene" data-v=""><div class="avstage" style="height:90px"></div><span>Default</span></button>${own.map(x => `<button class="scenebtn ${av.scene===x.id?'on':''}" data-a="avset" data-k="scene" data-v="${x.id}"><div class="avstage" style="height:90px;overflow:hidden">${sceneSVG(x.id)}</div><span>${x.name}</span></button>`).join('')}</div>
+      <button class="full primary mt" data-a="gotoshop" data-c="scene">Get scenes in the Shop</button>`;
+  }
   if (avCat === 'gear'){
     body = SLOTS.map(([slot, label]) => {
       const owned = GEAR.filter(g => g.slot === slot && S.p.owned[g.id]);
-      return grp(label, owned.length
+      const dyeBtn = av[slot] && DYE_SLOTS.includes(slot) ? `<button class="sm" style="float:right;margin-top:-4px" data-a="dye" data-id="${av[slot]}">🎨 Dye${av.dyes && av.dyes[av[slot]] ? ` · ${DYEM[av.dyes[av[slot]]].name}` : ''}</button>` : '';
+      return dyeBtn + grp(label, owned.length
         ? `<div class="chips"><button class="chip ${!av[slot]?'on':''}" data-a="avset" data-k="${slot}" data-v="">None</button>${owned.map(g => `<button class="chip ${av[slot]===g.id?'on':''}" data-a="avset" data-k="${slot}" data-v="${g.id}">${g.name}</button>`).join('')}</div>`
         : `<div class="muted" style="font-size:13px">None owned yet.</div>`) + (av[slot] && fxText(av[slot]) ? `<div style="font-size:12px;color:var(--glow);margin:-6px 0 12px">${fxText(av[slot])}</div>` : '');
-    }).join('') + powerPanel() + `<button class="full primary" data-a="gotoshop" data-c="armor">Get gear in the Shop</button>`;
+    }).join('') + powerPanel() + setsPanel(true) + `<button class="full primary" data-a="gotoshop" data-c="armor">Get gear in the Shop</button>`;
   }
   return `
   <div class="avsticky">
     <div class="row between" style="margin-bottom:8px"><button class="sm" data-a="tab" data-t="status">‹ Done</button><b>Customize Avatar</b><button class="sm" data-a="avrandom">Shuffle</button></div>
-    <div class="avstage" style="height:250px;overflow:hidden">${avatarSVG(av,250)}</div>
-    <div class="scrollchips mt">${[['body','Body'],['hair','Hair'],['face','Face'],['outfit','Clothes'],['gear','Gear']].map(([k,l]) => `<button class="chip ${avCat===k?'on':''}" data-a="avcat" data-c="${k}">${l}</button>`).join('')}</div>
+    <div class="avstage" style="height:250px;overflow:hidden">${stageBG(av)}${avatarSVG(av,250)}</div>
+    <div class="scrollchips mt">${[['body','Body'],['hair','Hair'],['face','Face'],['outfit','Clothes'],['gear','Gear'],['title','Title'],['scene','Scene']].map(([k,l]) => `<button class="chip ${avCat===k?'on':''}" data-a="avcat" data-c="${k}">${l}</button>`).join('')}</div>
   </div>
   <div class="panel mt">${body}</div>
   <p class="muted center" style="font-size:12px">Changes save automatically.</p>`;
@@ -2998,32 +3354,41 @@ function renderAvatar(){
 
 function renderShop(){
   const p = S.p, pr = rankIdx(p.level);
-  const cats = [['items','Items'],...SLOTS];
+  const cats = [['items','Items'],...SLOTS,['scene','Scenes']];
   let list = '';
   if (shopCat === 'items'){
-    list = SHOP.map(it => { const own = p.items[it.id] || 0, can = p.gold >= it.price; return `
+    list = `<p class="muted" style="font-size:12px;margin:0 0 10px">One boost per workout: an Elixir for a Gate, or a Gold Charm or Smelling Salts for a boss fight.</p>` + SHOP.map(it => { const own = p.items[it.id] || 0, can = p.gold >= it.price; return `
     <div class="panel">
       <div class="row" style="align-items:flex-start">
-        <div style="filter:drop-shadow(0 0 10px ${it.color}88)">${potionSVG(it.color,40)}</div>
-        <div class="grow"><b style="font-size:17px">${it.name}</b><div class="muted" style="font-size:13px;margin:4px 0">${it.desc}</div><div class="muted" style="font-size:12px">Owned: <b style="color:var(--text)">${own}</b></div></div>
+        <div style="filter:drop-shadow(0 0 10px ${it.color}88)">${itemSVG(it.id,40)}</div>
+        <div class="grow"><b style="font-size:17px">${it.name}</b><div class="muted" style="font-size:13px;margin:4px 0">${it.desc} <span style="color:var(--text)">${it.where}</span></div><div class="muted" style="font-size:12px">Owned: <b style="color:var(--text)">${own}</b></div></div>
       </div>
       <button class="full mt ${can?'primary':''}" data-a="buy" data-id="${it.id}" ${can?'':'disabled'}>${COIN} ${it.price} · ${can?'Buy':`Need ${it.price - p.gold} more gold`}</button>
     </div>`; }).join('');
+  } else if (shopCat === 'scene'){
+    list = `<p class="muted" style="font-size:12px;margin:0 0 10px">Scenes are cosmetic backgrounds for your avatar. No bonuses.</p>` + SCENES.filter(x => !x.secret || sceneOwned(x.id)).map(x => {
+      const own = sceneOwned(x.id), gi = x.boss ? 5 : RANKS.indexOf(x.rank), unlocked = !x.boss && pr >= gi, can = p.gold >= x.price, on = p.avatar.scene === x.id;
+      const btn = own ? (on ? `<button class="sm" data-a="avset" data-k="scene" data-v="">Remove</button>` : `<button class="sm primary" data-a="avset" data-k="scene" data-v="${x.id}">Use</button>`)
+        : x.boss ? `<button class="sm" disabled>${x.how}</button>` : !unlocked ? `<button class="sm" disabled>🔒 ${x.rank}-Rank</button>` : `<button class="sm ${can?'primary':''}" data-a="buyscene" data-id="${x.id}" ${can?'':'disabled'}>${COIN} ${x.price}</button>`;
+      return `<div class="panel gearcard ${!own && !unlocked ? 'locked' : ''}"><div class="avstage gearthumb" style="overflow:hidden">${sceneSVG(x.id)}${avatarSVG(Object.assign({}, p.avatar, {scene:x.id}), 124)}</div>
+        <div class="grow" style="min-width:0"><b>${x.name}</b><div class="muted" style="font-size:12px;margin:3px 0 8px">${x.boss ? `<span style="color:#ff9f43;font-weight:700">Boss reward</span>` : `<span style="color:${RANK_COLORS[gi]};font-weight:700">${x.rank}-Rank</span>`} · ${own ? (on ? '<span class="done">In use</span>' : 'Owned') : x.boss ? 'Not for sale' : `${x.price} gold`}</div>${btn}</div></div>`;
+    }).join('');
   } else {
     list = GEAR.filter(g => g.slot === shopCat && (!g.secret || p.owned[g.id])).map(g => {
       const isBoss = g.rank === 'BOSS', bossFor = isBoss ? (BOSS_LIST.find(B => B.drop === g.id) || SECRET_BOSS) : null;
       const gi = isBoss ? 5 : RANKS.indexOf(g.rank), owned = !!p.owned[g.id], unlocked = !isBoss && pr >= gi, can = p.gold >= g.price, worn = p.avatar[g.slot] === g.id;
       const preview = Object.assign({}, p.avatar, {[g.slot]: g.id});
       let btn;
-      if (owned) btn = worn ? `<button class="sm" data-a="equip" data-id="${g.id}">Unequip</button>` : `<button class="sm primary" data-a="equip" data-id="${g.id}">Equip</button>`;
+      if (owned) btn = worn ? `<button class="sm" data-a="wear" data-id="${g.id}">Unequip</button>` : `<button class="sm primary" data-a="wear" data-id="${g.id}">Equip</button>`;
       else if (isBoss) btn = `<button class="sm" disabled>Defeat the ${bossFor.name}</button>`;
       else if (!unlocked) btn = `<button class="sm" disabled>🔒 ${g.rank}-Rank</button>`;
       else btn = `<button class="sm ${can?'primary':''}" data-a="buygear" data-id="${g.id}" ${can?'':'disabled'}>${COIN} ${g.price}</button>`;
       return `<div class="panel gearcard ${!owned&&!unlocked?'locked':''}">
-        <div class="gearthumb">${avatarSVG(preview, 124)}</div>
+        <div class="gearthumb" ${TRINKET[g.id] || g.slot === 'pet' ? 'style="align-items:center"' : ''}>${TRINKET[g.id] ? trinketSVG(g.id, 70) : g.slot === 'pet' ? petSVG(g.id, 70 + 4*RANKS.indexOf(g.rank)) : avatarSVG(preview, 124)}</div>
         <div class="grow" style="min-width:0"><b>${g.name}</b>
           <div class="muted" style="font-size:12px;margin:3px 0 8px">${isBoss ? `<span style="color:${bossFor.color};font-weight:700">Boss drop</span>` : `<span style="color:${RANK_COLORS[gi]};font-weight:700">${g.rank}-Rank</span>`} · ${owned?(worn?'<span class="done">Equipped</span>':'Owned'):isBoss?'Not for sale':`${g.price} gold`}</div>
           ${fxText(g.id) ? `<div style="font-size:12px;color:var(--glow);margin:-4px 0 8px">${fxText(g.id)}</div>` : ''}
+          ${SET_OF[g.id] ? `<div style="font-size:12px;margin:-4px 0 8px"><span style="color:${SET_OF[g.id].color};font-weight:700">◆ ${SET_OF[g.id].name} set</span> <span class="muted">(${SET_OF[g.id].pieces.length} pieces)</span></div>` : ''}
           ${btn}
         </div></div>`;
     }).join('');
@@ -3104,7 +3469,7 @@ function renderSettings(){
     <input type="file" id="fileIn" accept="application/json,.json,text/plain" hidden>
     <button class="full danger mt" data-a="reset">Reset all progress</button>
   </div>
-  <p class="muted center" style="font-size:12px">Ascend v2.8.2 · works offline</p>`;
+  <p class="muted center" style="font-size:12px">Ascend v3.4 · works offline</p>`;
 }
 
 /* ================= ACTIONS ================= */
@@ -3127,6 +3492,31 @@ const A = {
   },
   pickg: d => { introG = d.g; document.querySelectorAll('#gchips .chip').forEach(c => c.classList.toggle('on', c.dataset.g === introG)); },
   avcat: d => { avCat = d.c; render(); },
+  settitle: d => { S.p.title = d.id; save(); render(); },
+  buyscene: d => {
+    const x = SCENEM[d.id], p = S.p; if (!x || x.boss || sceneOwned(x.id) || p.gold < x.price || rankIdx(p.level) < RANKS.indexOf(x.rank)) return;
+    confirmBox('Buy ' + x.name + '?', `<div class="center"><div class="avstage" style="height:170px;overflow:hidden;margin-bottom:10px">${sceneSVG(x.id)}${avatarSVG(p.avatar,170)}</div><p>Cost: <b style="color:var(--gold)">${x.price} gold</b> · You have ${p.gold}</p></div>`, 'Buy & use', () => {
+      if (p.gold < x.price) return;
+      p.gold -= x.price; (p.scenes = p.scenes || {})[x.id] = true; p.avatar.scene = x.id;
+      log('shop', `Bought the ${x.name} scene`, 0, -x.price); save(); render();
+    });
+  },
+  dye: d => {
+    const g = GEARM[d.id], p = S.p, av = p.avatar; if (!g || !p.owned[g.id] || av[g.slot] !== g.id) return;
+    const cur = (av.dyes || {})[g.id] || '';
+    const thumb = dyeId => avatarSVG(Object.assign({}, av, {dyes:Object.assign({}, av.dyes || {}, {[g.id]:dyeId})}), 96);
+    modal({title:`Dye: ${g.name}`, body:`<p class="muted" style="margin-top:0;font-size:13px">Each dye costs <b style="color:var(--gold)">${DYE_PRICE} gold</b> (you have ${p.gold}). Going back to the original is free. Dyes are cosmetic.</p>
+      <div class="dyegrid"><button class="${!cur?'on':''}" data-a="dyeset" data-id="${g.id}" data-v=""><div class="gearthumb" style="width:80px;height:96px">${thumb('')}</div>Original</button>${DYES.map(([id,name]) => `<button class="${cur===id?'on':''}" data-a="dyeset" data-id="${g.id}" data-v="${id}" ${cur!==id && p.gold < DYE_PRICE ? 'disabled' : ''}><div class="gearthumb" style="width:80px;height:96px">${thumb(id)}</div>${name}</button>`).join('')}</div>`,
+      btns:[{label:'Close'}]});
+  },
+  dyeset: d => {
+    const g = GEARM[d.id], p = S.p, av = p.avatar; if (!g || !p.owned[g.id]) return;
+    av.dyes = av.dyes || {}; const cur = av.dyes[g.id] || '';
+    if (d.v === cur){ MQ.length = 0; drawModal(); return; }
+    if (d.v){ if (p.gold < DYE_PRICE) return; p.gold -= DYE_PRICE; av.dyes[g.id] = d.v; log('shop', `Dyed the ${g.name} ${DYEM[d.v].name}`, 0, -DYE_PRICE); }
+    else delete av.dyes[g.id];
+    MQ.length = 0; drawModal(); save(); render();
+  },
   avset: d => { const av = S.p.avatar; av[d.k] = d.num ? +d.v : (d.v === '' ? null : d.v); save(); render(); },
   avrandom: () => {
     const av = S.p.avatar, pick = a => a[Math.floor(Math.random()*a.length)];
@@ -3140,7 +3530,7 @@ const A = {
   },
   shopcat: d => { shopCat = d.c; render(); },
   gotoshop: d => { shopCat = d.c; tab = 'shop'; render(); window.scrollTo(0,0); },
-  equip: d => { const g = GEARM[d.id], av = S.p.avatar; if (!g || !S.p.owned[g.id]) return; av[g.slot] = av[g.slot] === g.id ? null : g.id; save(); render(); },
+  wear: d => { const g = GEARM[d.id], av = S.p.avatar; if (!g || !S.p.owned[g.id]) return; av[g.slot] = av[g.slot] === g.id ? null : g.id; save(); render(); },
   buygear: d => {
     const g = GEARM[d.id], p = S.p; if (!g || p.owned[g.id]) return;
     if (rankIdx(p.level) < RANKS.indexOf(g.rank) || p.gold < g.price) return;
@@ -3180,7 +3570,7 @@ const A = {
       if (p.gold < it.price) return;
       p.gold -= it.price; p.items[it.id] = (p.items[it.id] || 0) + 1;
       log('shop', `Bought a ${it.name}`, 0, -it.price); save(); render();
-      modal({title:'Purchased', body:`<div class="center">${potionSVG(it.color,48)}<p><b>${it.name}</b> added to your items (you have ${p.items[it.id]}).</p></div>`});
+      modal({title:'Purchased', body:`<div class="center">${itemSVG(it.id,48)}<p><b>${it.name}</b> added to your items (you have ${p.items[it.id]}).</p></div>`});
     });
   },
   usepotion: () => {
@@ -3190,7 +3580,7 @@ const A = {
     confirmBox('Use a Red Potion?', `<p>Skip today's Daily Quest. You won't get the quest reward, but there's no penalty and your ${p.streak}-day streak is kept.</p>`, 'Drink potion', () => {
       p.items.red--; q.skipped = true; S.counts.potions = (S.counts.potions || 0) + 1;
       log('potion', 'Used a Red Potion to skip the Daily Quest', 0); save(); render();
-      modal({title:'System Notice', body:`<div class="center">${potionSVG('#ff4d6d',48)}<p>Daily Quest skipped. Rest up, Player.</p><p class="muted">Red Potions left: ${p.items.red}</p></div>`});
+      modal({title:'System Notice', body:`<div class="center">${itemSVG('red',48)}<p>Daily Quest skipped. Rest up, Player.</p><p class="muted">Red Potions left: ${p.items.red}</p></div>`});
     }, true);
   },
   focus: d => { S.settings.focus = d.f; S.settings.muscles = []; if (S.draft && !S.draft.boss) generate(S.draft.rank); else { save(); render(); } },
@@ -3229,6 +3619,28 @@ const A = {
     modal({title:'Warm Up First', body:warmBody(d.items), btns:[{label:'Skip', fn:() => startGate(false)}, {label:'Guided warm-up', primary:true, fn:() => startGate(true)}]});
   },
   bossgen: () => { if (!onVacation()) generateBoss(); },
+  boost: d => {
+    const dr = S.draft; if (!dr || !((S.p.items[d.k] || 0) > 0 || dr[d.k])) return;
+    const on = !dr[d.k]; dr.elixir = dr.charm = dr.salts = false; dr[d.k] = on; save(); render();
+  },
+  scroll: () => {
+    const dr = S.draft; if (!dr || !dr.boss || !((S.p.items.scroll || 0) > 0)) return;
+    const others = ['STR','AGI','VIT'].filter(k => k !== dr.boss.stat);
+    modal({title:'Reroll Scroll', body:`<div class="center">${itemSVG('scroll',44)}<p>Change the boss to which form? Its exercises will be regenerated.</p></div>`,
+      btns:[{label:'Cancel'}, ...others.map(k => ({label:`${FOCUS_FORM[k].label} (${k})`, primary:true, fn:() => {
+        if (!((S.p.items.scroll || 0) > 0)) return;
+        S.p.items.scroll--; const keep = {charm:dr.charm, salts:dr.salts}; log('potion', `Used a Reroll Scroll (${FOCUS_FORM[k].label} form)`, 0);
+        generateBoss(k, dr.boss.lv); Object.assign(S.draft, keep); save(); render(); }}))]});
+  },
+  usebluepot: () => {
+    const p = S.p; if (!blueAvailable() || !((p.items.blue || 0) > 0)) return;
+    confirmBox('Use a Blue Potion?', `<p>Restore your lost <b>${p.lostStreak}-day</b> streak. Your current ${p.streak}-day streak is added on top.</p>`, 'Drink potion', () => {
+      if (!blueAvailable() || !((p.items.blue || 0) > 0)) return;
+      p.items.blue--; p.streak += p.lostStreak; p.best = Math.max(p.best, p.streak); p.lostStreak = 0;
+      log('potion', `Used a Blue Potion: streak restored to ${p.streak} days`, 0); save(); render();
+      modal({title:'Streak Restored', body:`<div class="center">${itemSVG('blue',48)}<p>Your streak is back: <b>${p.streak} days</b>.</p></div>`});
+    }, true);
+  },
   secretgen: () => { if (!onVacation()) generateBoss(null, SECRET_LV); },
   codex: d => {
     const b = d.id === 'warden' ? SECRET_BOSS : BOSS_LIST[BOSS_IDX[d.id]], p = S.p, won = (p.bossWins||{})[b.id] || 0, seen = won || (b.secret ? p.secretFound : p.keysGranted >= b.lv);
