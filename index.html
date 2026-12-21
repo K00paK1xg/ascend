@@ -349,7 +349,7 @@ let introStep = 0;
 function blank(){
   return {v:1, p:null, quest:null, workout:null, draft:null, logs:[],
     settings:{rest:60, sound:true, focus:'full', equip:'bw', dist:'km'},
-    counts:{workouts:0, quests:0, missed:0, potions:0}};
+    counts:{workouts:0, quests:0, missed:0, potions:0}, vacations:[]};
 }
 function load(){
   let s = null;
@@ -440,16 +440,53 @@ function claimQuest(silent){
   if (!silent) modal({title:'Quest Complete', cls:'gold', body:`<div class="center"><div class="big" style="color:var(--gold)">+${r.xp} XP</div><p>+1 STR · +1 AGI · +1 VIT</p><p class="muted">Streak: ${p.streak} day${p.streak===1?'':'s'}${r.bonus?` (+${Math.round(r.bonus*100)}% streak bonus)`:''}</p></div>`});
   addXP(r.xp);
 }
+/* ================= VACATION ================= */
+// Ranges of days (YYYY-MM-DD, inclusive) when missed Daily Quests carry no penalty.
+function vacList(){ return S.vacations || (S.vacations = []); }
+function vacActive(){ const v = vacList(), last = v[v.length-1]; return last && !last.to ? last : null; }
+function isVacDay(d){ return vacList().some(r => d >= r.from && (!r.to || d <= r.to)); }
+function vacAutoEnd(){
+  const a = vacActive();
+  if (a && a.until && todayStr() > a.until){ a.to = a.until; log('vacation', 'Vacation mode ended', 0); save(); }
+}
+function startVacation(until){
+  if (vacActive()) return;
+  vacList().push({from:todayStr(), to:null, until:until || null});
+  log('vacation', until ? `Vacation mode on until ${fmtDay(until)}` : 'Vacation mode on', 0); save(); render();
+}
+function endVacation(){
+  const a = vacActive(); if (!a) return;
+  const t = parseDay(todayStr()), y = todayStr(new Date(t.getFullYear(), t.getMonth(), t.getDate() - 1));
+  if (y < a.from) vacList().pop();   // ended the same day it started: that day counts normally
+  else a.to = y;                     // protected through yesterday; today counts again
+  log('vacation', 'Vacation mode off', 0); save(); render();
+}
+// While vacation mode is on, training is paused: no Daily Quest, Gates or bosses.
+const onVacation = () => !!(S.p && vacActive());
+function vacationLock(what){
+  return `<div class="panel" style="border-color:#1f6f8b;background:linear-gradient(180deg,#0c2233,#0a1222)">
+    <div class="h" style="color:#67e8f9">🏖 On vacation</div>
+    <p style="margin:0 0 6px">${what} paused while vacation mode is on.</p>
+    <p class="muted" style="font-size:13px;margin:0 0 12px">${vacActive().until ? `Vacation ends automatically after ${fmtDay(vacActive().until)}.` : 'No end date set.'} When you end it, today's Daily Quest, Gates and boss battles unlock again. Today's quest will need to be done by midnight.</p>
+    <button class="full" data-a="vacend">End vacation now</button></div>`;
+}
+const fmtDay = d => parseDay(d).toLocaleDateString(undefined, {month:'short', day:'numeric'});
+
 function rollover(){
   if (!S.p) return;
+  vacAutoEnd();
   const today = todayStr();
   if (!S.quest){ S.quest = newQuest(today); save(); return; }
   if (S.quest.date === today) return;
   const gap = daysBetween(S.quest.date, today);
   if (gap < 0){ S.quest = newQuest(today); save(); return; } // clock moved back
   let missed = 0;
-  if (!S.quest.claimed && !S.quest.skipped){ if (questComplete(S.quest)) claimQuest(true); else missed++; }
-  missed += gap - 1;                       // days the app wasn't opened at all
+  const qd = S.quest.date, base = parseDay(qd);
+  if (!S.quest.claimed && !S.quest.skipped){ if (questComplete(S.quest)) claimQuest(true); else if (!isVacDay(qd)) missed++; }
+  for (let i = 1; i < gap; i++){            // days the app wasn't opened at all
+    const d = todayStr(new Date(base.getFullYear(), base.getMonth(), base.getDate() + i));
+    if (!isVacDay(d)) missed++;
+  }
   missed = Math.min(missed, 7);
   if (missed > 0){
     const fullPen = xpNeeded(S.p.level) * PENALTY_FRAC * missed, armorPen = gearFX().pen;
@@ -502,7 +539,7 @@ function gateXP(w, completion){
   return Math.round(xpNeeded(S.p.level) * GATE[w.rank].xp * mult * completion * (1 + gearFX().xp/100));
 }
 function startGate(warm){
-  const d = S.draft; if (!d) return;
+  const d = S.draft; if (!d || onVacation()) return;
   if (d.boss && !S.p.bossQueue.includes(d.boss.lv)) return;
   const dmg = d.boss ? bossDmg(d.boss.stat) : 0;
   S.workout = {rank:d.rank, focus:d.focus, idx:0, started:Date.now(), boss:d.boss || null, dmg,
@@ -2190,8 +2227,8 @@ function render(){
   }
   document.body.classList.remove('noNav');
   const p = S.p, r = rankIdx(p.level);
-  top.innerHTML = `<div class="logo">ASCEND</div><div class="row" style="gap:6px"><div class="pill" style="color:var(--gold);border-color:#5a4a1f">${COIN} ${p.gold.toLocaleString()}</div><div class="pill">Lv ${p.level} · <b style="color:${RANK_COLORS[r]}">${RANKS[r]}</b></div></div>`;
-  const questDot = S.quest && !S.quest.claimed && !S.quest.skipped;
+  top.innerHTML = `<div class="logo">ASCEND</div><div class="row" style="gap:6px"><div class="pill" style="color:var(--gold);border-color:#5a4a1f">${COIN} ${p.gold.toLocaleString()}</div>${vacActive() ? '<div class="pill" style="color:#67e8f9;border-color:#1f6f8b" title="Vacation mode">🏖</div>' : ''}<div class="pill">Lv ${p.level} · <b style="color:${RANK_COLORS[r]}">${RANKS[r]}</b></div></div>`;
+  const questDot = S.quest && !S.quest.claimed && !S.quest.skipped && !onVacation();
   nav.innerHTML = [['status','Status'],['quest','Quest'],['gates',S.workout?'In Gate':'Gates'],['shop','Shop'],['log','Log'],['settings','Settings']]
     .map(([k,l]) => `<button data-a="tab" data-t="${k}" class="${tab===k||(tab==='avatar'&&k==='status')?'on':''}">${ICON[k]}${k==='quest'&&questDot?'<span class="dot"></span>':''}${l}</button>`).join('');
   const fn = {status:renderStatus, avatar:renderAvatar, quest:renderQuest, shop:renderShop, gates:S.workout?renderWorkout:renderGates, log:renderLog, settings:renderSettings}[tab];
@@ -2251,22 +2288,24 @@ function renderStatus(){
   ${codexPanel()}
   <div class="panel">
     <div class="h">Today</div>
-    <div class="row between"><span>Daily Quest</span><b class="${q&&(q.claimed||q.skipped)?'done':''}">${q&&q.claimed?'Complete ✓':q&&q.skipped?'Skipped (Red Potion)':`${qDone}/4 tasks`}</b></div>
+    <div class="row between"><span>Daily Quest</span><b class="${q&&(q.claimed||q.skipped)?'done':''}">${q&&q.claimed?'Complete ✓':q&&q.skipped?'Skipped (Red Potion)':onVacation()?'🏖 Paused (vacation)':`${qDone}/4 tasks`}</b></div>
     <div class="row between mt"><span>Streak</span><b>${p.streak} day${p.streak===1?'':'s'} <span class="muted">(best ${p.best})</span></b></div>
     <div class="row between mt"><span>Boss Keys</span><b style="color:${p.bossQueue.length?'#ff9f43':'var(--dim)'}">🗝 ${p.bossQueue.length}</b></div>
     <div class="row mt" style="gap:8px">
-      ${q&&!q.claimed&&!q.skipped?`<button class="grow primary" data-a="tab" data-t="quest">Open Daily Quest</button>`:''}
-      <button class="grow ${q&&!q.claimed&&!q.skipped?'':'primary'}" data-a="tab" data-t="gates">${S.workout?'Return to Gate':'Enter a Gate'}</button>
+      ${onVacation()?`<button class="grow" data-a="tab" data-t="settings">🏖 On vacation · Settings</button>`:q&&!q.claimed&&!q.skipped?`<button class="grow primary" data-a="tab" data-t="quest">Open Daily Quest</button>`:''}
+      <button class="grow ${q&&!q.claimed&&!q.skipped?'':'primary'}" data-a="tab" data-t="gates" ${onVacation()?'hidden':''}>${S.workout?'Return to Gate':'Enter a Gate'}</button>
     </div>
   </div>`;
 }
 
 function renderQuest(){
+  if (onVacation()) return vacationLock('The Daily Quest is');
   const q = S.quest, r = questReward();
   const d = parseDay(q.date).toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'});
   const complete = questComplete(q), locked = q.claimed || q.skipped, pots = S.p.items.red || 0;
-  const fresh = !locked && q.tasks.every(t => t.done === 0);
+  const fresh = !locked && q.tasks.every(t => t.done === 0), vac = isVacDay(todayStr());
   return `
+
   ${fresh ? `<div class="panel" style="border-color:#5a4a1f"><div class="h" style="color:var(--gold);margin-bottom:6px">Warm up first</div><p class="muted" style="margin:0;font-size:13px">Take 2–3 minutes before you start: march in place, arm circles, hip circles, leg swings and a few slow squats.</p></div>` : ''}
   <div class="panel sys">
     <div class="h">Daily Quest · ${d}</div>
@@ -2289,7 +2328,7 @@ function renderQuest(){
   <div class="panel">
     <div class="row between"><span class="muted">Reward</span><b style="color:var(--gold)">+${r.xp} XP · +1 all stats</b></div>
     ${r.bonus?`<p class="muted" style="margin:6px 0 0">Includes +${Math.round(r.bonus*100)}% streak bonus.</p>`:''}
-    <p class="muted" style="margin:6px 0 0">Warning: an unfinished quest at midnight costs ${Math.round(PENALTY_FRAC*100*(1 - gearFX().pen/100))}% of this level's XP${gearFX().pen?` (armor −${gearFX().pen}%)`:''} and resets your streak.</p>
+    ${vac ? '' : `<p class="muted" style="margin:6px 0 0">Warning: an unfinished quest at midnight costs ${Math.round(PENALTY_FRAC*100*(1 - gearFX().pen/100))}% of this level's XP${gearFX().pen?` (armor −${gearFX().pen}%)`:''} and resets your streak.</p>`}
     <button class="full primary mt" data-a="claim" ${complete?'':'disabled'}>${complete?'Claim reward':'Complete all tasks to claim'}</button>
   </div>
   ${complete ? '' : `<div class="panel"><div class="row">${potionSVG('#ff4d6d',28)}<div class="grow"><b>Red Potion</b> <span class="muted">× ${pots}</span><div class="muted" style="font-size:12px">Skip today's quest with no penalty.</div></div>
@@ -2297,6 +2336,7 @@ function renderQuest(){
 }
 
 function renderGates(){
+  if (onVacation()) return vacationLock('Gates and boss battles are');
   const pr = rankIdx(S.p.level), maxR = Math.min(5, pr+1);
   const d = S.draft;
   let html = bossPanel() + `
@@ -2514,12 +2554,21 @@ function renderSettings(){
   <div class="panel">
     <div class="h">Workout</div>
     <label style="margin-top:0">Rest between sets</label>
-    <div class="chips">${[30,45,60,90,120].map(s => `<button class="chip ${st.rest===s?'on':''}" data-a="rest" data-s="${s}">${s}s</button>`).join('')}</div>
+    <div class="chips">${[30,45,60,90,120,150,180,210,240].map(s => `<button class="chip ${st.rest===s?'on':''}" data-a="rest" data-s="${s}">${s < 60 ? s+'s' : Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}</button>`).join('')}</div>
     <label>Run / walk distance</label>
     <div class="chips"><button class="chip ${st.dist!=='mi'?'on':''}" data-a="setdist" data-u="km">Kilometers</button><button class="chip ${st.dist==='mi'?'on':''}" data-a="setdist" data-u="mi">Miles</button></div>
     <label>Timer sound</label>
     <div class="chips"><button class="chip ${st.sound?'on':''}" data-a="sound" data-v="1">On</button><button class="chip ${!st.sound?'on':''}" data-a="sound" data-v="0">Off</button></div>
     <p class="muted" style="margin:8px 0 0;font-size:12px">The sound plays while the app is open. Turn off silent mode to hear it.</p>
+  </div>
+  <div class="panel" style="${vacActive() ? 'border-color:#1f6f8b' : ''}">
+    <div class="h" style="${vacActive() ? 'color:#67e8f9' : ''}">Vacation mode</div>
+    ${vacActive() ? `<p style="margin-top:0">🏖 <b>On</b> since ${fmtDay(vacActive().from)}${vacActive().until ? ` · ends after ${fmtDay(vacActive().until)}` : ' · no end date'}</p>
+      <p class="muted" style="font-size:13px">The Daily Quest, Gates and boss battles are paused. Missed days cost no XP and don't break your streak. The day you end vacation counts as a normal day.</p>
+      <button class="full" data-a="vacend">End vacation now</button>`
+    : `<p class="muted" style="margin-top:0;font-size:13px">Going away or need a break? Vacation mode pauses the Daily Quest, Gates and boss battles. Missed days cost no XP and don't reset your streak, starting with the day you turn it on.</p>
+      <button class="full" data-a="vacstart">Start vacation</button>`}
+    ${vacList().filter(v => v.to).length ? `<p class="muted" style="font-size:12px;margin:10px 0 0">Past breaks: ${vacList().filter(v => v.to).slice(-3).map(v => `${fmtDay(v.from)}–${fmtDay(v.to)}`).join(', ')}</p>` : ''}
   </div>
   <div class="panel">
     <div class="h">Save data</div>
@@ -2535,7 +2584,7 @@ function renderSettings(){
     <input type="file" id="fileIn" accept="application/json,.json,text/plain" hidden>
     <button class="full danger mt" data-a="reset">Reset all progress</button>
   </div>
-  <p class="muted center" style="font-size:12px">Ascend v2.0 · works offline</p>`;
+  <p class="muted center" style="font-size:12px">Ascend v2.2 · works offline</p>`;
 }
 
 /* ================= ACTIONS ================= */
@@ -2591,16 +2640,18 @@ const A = {
   },
   alloc: d => { if (S.p.points > 0){ S.p.points--; S.p.stats[d.s]++; S.p.assigned[d.s] = (S.p.assigned[d.s] || 0) + 1; save(); render(); } },
   qadd: d => {
+    if (onVacation()) return;
     const t = S.quest.tasks.find(x => x.k === d.k); if (!t || S.quest.claimed) return;
     t.done = Math.max(0, Math.round((t.done + Number(d.n))*10)/10);
     save(); render();
   },
   qset: d => {
+    if (onVacation()) return;
     const t = S.quest.tasks.find(x => x.k === d.k); if (!t) return;
     modal({title:t.name, body:`<label style="margin-top:0">Amount done${isDist(t.unit)?` (${t.unit==='mi'?'miles':'km'})`:''}</label><input id="mIn" type="number" inputmode="decimal" min="0" step="${isDist(t.unit)?'0.1':'1'}" value="${t.done}">`,
       btns:[{label:'Cancel'}, {label:'Save', primary:true, fn:v => { const n = parseFloat(v); if (!isNaN(n) && n >= 0){ t.done = Math.round(n*10)/10; save(); render(); } }}]});
   },
-  claim: () => { claimQuest(false); save(); render(); },
+  claim: () => { if (onVacation()) return; claimQuest(false); save(); render(); },
   buy: d => {
     const it = SHOPM[d.id], p = S.p; if (!it || p.gold < it.price) return;
     confirmBox('Buy ' + it.name + '?', `<p>${it.desc}</p><p>Cost: <b style="color:var(--gold)">${it.price} gold</b> · You have ${p.gold}</p>`, 'Buy', () => {
@@ -2611,6 +2662,7 @@ const A = {
     });
   },
   usepotion: () => {
+    if (onVacation()) return;
     const q = S.quest, p = S.p;
     if (!q || q.claimed || q.skipped || !(p.items.red > 0)) return;
     confirmBox('Use a Red Potion?', `<p>Skip today's Daily Quest. You won't get the quest reward, but there's no penalty and your ${p.streak}-day streak is kept.</p>`, 'Drink potion', () => {
@@ -2621,19 +2673,21 @@ const A = {
   },
   focus: d => { S.settings.focus = d.f; if (S.draft && !S.draft.boss) generate(S.draft.rank); else { save(); render(); } },
   equip: d => { S.settings.equip = d.v; if (S.draft && S.draft.boss) generateBoss(S.draft.boss.stat); else if (S.draft) generate(S.draft.rank); else { save(); render(); } },
-  gen: d => generate(d.r),
+  gen: d => { if (!onVacation()) generate(d.r); },
   swap: d => {
+    if (onVacation()) return;
     const dr = S.draft, i = +d.i, cur = EXM[dr.items[i].id];
     const cfg = dr.boss ? bossConfig() : null;
     const ex = pickEx(cur.group, cfg ? cfg.diff : GATE[dr.rank].diff, equip(), new Set(dr.items.map(x => x.id)));
     if (ex){ dr.items[i] = dr.items[i].fin ? {id:ex.id, sets:1, target:60, done:0, fin:true} : cfg ? bossItem(ex, cfg) : makeItem(ex, dr.rank); save(); render(); }
   },
   start: () => {
+    if (onVacation()) return;
     const d = S.draft; if (!d) return;
     if (d.boss && !S.p.bossQueue.includes(d.boss.lv)) return;
     modal({title:'Warm Up First', body:warmBody(d.items), btns:[{label:'Skip', fn:() => startGate(false)}, {label:'Guided warm-up', primary:true, fn:() => startGate(true)}]});
   },
-  bossgen: () => generateBoss(),
+  bossgen: () => { if (!onVacation()) generateBoss(); },
   codex: d => {
     const b = BOSS_LIST[BOSS_IDX[d.id]], p = S.p, won = (p.bossWins||{})[b.id] || 0, seen = won || p.keysGranted >= b.lv;
     const g = b.drop ? GEARM[b.drop] : null;
@@ -2663,6 +2717,15 @@ const A = {
     confirmBox('Leave Gate?', done ? `<p>You've completed ${done} of ${total} sets (${pct}%).</p><p>You'll earn <b style="color:var(--gold)">${gateXP(w, done/total)} XP</b> instead of ${gateXP(w,1)}, and no gold (gold is only for a full clear).</p>` : '<p>No sets completed yet. Leaving now earns nothing.</p>', 'Leave', finishGate, true);
   },
   rest: d => { S.settings.rest = +d.s; save(); render(); },
+  vacstart: () => {
+    const t = todayStr();
+    if (S.workout){ modal({title:'Finish your workout first', body:'<p>You have a Gate or boss fight in progress. Finish it or leave it before starting vacation mode.</p>', btns:[{label:'OK'}, {label:'Go to workout', primary:true, fn:() => { tab = 'gates'; render(); }}]}); return; }
+    modal({title:'Start vacation', body:`<p style="margin-top:0">Training is paused while you're away: the Daily Quest, Gates and boss battles are locked, and missed days cost no XP and don't reset your streak. Today is protected too.</p>
+      <label for="mIn" style="margin-top:4px">Last day of vacation (optional)</label><input id="mIn" type="date" min="${t}">
+      <p class="muted" style="font-size:12px">Leave it blank to keep vacation mode on until you end it yourself. With a date, it switches off automatically the day after, and that day's quest counts as normal.</p>`,
+      btns:[{label:'Cancel'}, {label:'Start', primary:true, fn:v => { S.draft = null; startVacation(v && v >= t ? v : null); }}]});
+  },
+  vacend: () => confirmBox('End vacation?', `<p>The Daily Quest, Gates and boss battles unlock right away.</p><p><b>Today is no longer protected</b>: finish today's Daily Quest by midnight to avoid the penalty.</p>`, 'End vacation', () => { endVacation(); tab = 'quest'; render(); }),
   setdist: d => {
     const u = d.u; S.settings.dist = u;
     const t = S.quest && !S.quest.claimed && S.quest.tasks.find(x => x.k === 'run');
