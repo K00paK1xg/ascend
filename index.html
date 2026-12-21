@@ -1091,7 +1091,7 @@ function finishBoss(w, done, total){
     <p style="margin:4px 0"><b>+3 ${w.boss.stat}</b> <span class="muted">· weakness strengthened</span></p>
     <p class="muted" style="margin:4px 0">Title earned: <b style="color:var(--text)">${D.title}</b> · ${mins} min</p>${drop}
     ${finale ? '<p class="muted" style="font-size:13px">Every 5 levels from now on brings a rematch with a past boss.</p>' : ''}</div>`});
-  if (S.p.avatar.weapon) poseInModal('spin', 'victory'); else poseInModal('victory');
+  poseInModal(S.p.avatar.weapon ? 'spin' : 'victory');
   addXP(r.xp);
   save(); tab = 'status'; render();
 }
@@ -1701,6 +1701,23 @@ function avatarSVG(av, h, opt){
   const armsL = arms; arms = arms + mirror(arms);
   hands = `<circle cx="${wr[0]}" cy="${wr[1]+5}" r="${(fem?7.5:8.5) + pu*0.35}" fill="${skin}" stroke="${OL}" stroke-width="1.5"/>`;
   const handL = hands; hands += mirror(hands);
+  // ---- jointed arm (animated avatars): shoulder -> elbow -> wrist, so arms bend smoothly ----
+  const JE = mid, JW = wr, angD = (a, b) => Math.atan2(b[1]-a[1], b[0]-a[0]) * 180/Math.PI;
+  const u0 = angD(sh, JE), f0 = angD(JE, JW);
+  const A1F = 185 - u0, A2F = (275 - f0) - A1F, A2W = (262 - f0) - A1F;   // flex: upper arm level, forearm up; wave: forearm up, a bit outward
+  const Z = n => Array(n).fill(0), hasWpn = !!av.weapon;
+  const PL = {   // left arm (weapon hand)
+    victory: hasWpn ? {a1:[0,156,145,145,0], a2:Z(5), kt:[0,.16,.26,.78,1], d:2.6, tilt:-22}
+                    : {a1:[0,A1F+4,A1F,A1F,A1F,A1F,0], a2:[0,A2F,A2F+14,A2F,A2F+14,A2F,0], kt:[0,.18,.34,.48,.62,.78,1], d:2.6, bulge:true},
+    power: {a1:[0,138,126,126,0], a2:Z(5), kt:[0,.16,.26,.78,1], d:2.2, tilt:-8},
+    flex:  {a1:[0,A1F,A1F,A1F,A1F,A1F,0], a2:[0,A2F,A2F+8,A2F,A2F+8,A2F,0], kt:[0,.24,.38,.52,.66,.8,1], d:2.8, tilt:-30, bulge:true}
+  };
+  if (hasWpn) PL.spin = {a1:[0,72,62,62,0], a2:Z(5), kt:[0,.16,.24,.84,1], d:2.2, tilt:-8};
+  const PRT = {  // right arm (shield hand)
+    victory: {a1:[0,18,14,14,0], a2:Z(5), kt:[0,.16,.26,.78,1], d:2.6},
+    power: PL.power, flex: PL.flex,
+    wave: {a1:[0,A1F,A1F,A1F,A1F,A1F,A1F,0], a2:[0,A2W,A2W-24,A2W+10,A2W-24,A2W+10,A2W,0], kt:[0,.2,.33,.45,.57,.69,.82,1], d:2.6}
+  };
 
   // ---- armor ----
   if (av.armor && ARMOR_STYLE[av.armor]){
@@ -1740,7 +1757,7 @@ function avatarSVG(av, h, opt){
     let br = '';
     if (A.bracer) br = `<path d="M${el[0]+1},${el[1]+4} Q${el[0]-2},${el[1]+14} ${wr[0]+0.5},${wr[1]-3}" fill="none" stroke="${OL}" stroke-width="${armW+7}" stroke-linecap="round"/><path d="M${el[0]+1},${el[1]+4} Q${el[0]-2},${el[1]+14} ${wr[0]+0.5},${wr[1]-3}" fill="none" stroke="${A.metal?A.base:A.base}" stroke-width="${armW+4}" stroke-linecap="round"/><path d="M${el[0]-7},${el[1]+6} L${el[0]+8},${el[1]+4}" stroke="${A.trim}" stroke-width="2"/>`;
     else if (av.armor === 'leather') br = `<path d="M${el[0]},${el[1]+8} Q${el[0]-2},${el[1]+16} ${wr[0]+0.5},${wr[1]-3}" fill="none" stroke="${A.dark}" stroke-width="${armW+3}" stroke-linecap="round"/>`;
-    armArms = br + mirror(br) + pl + mirror(pl); var armArmsL = br + pl, paulL = pl;
+    armArms = br + mirror(br) + pl + mirror(pl); var armArmsL = br + pl, paulL = pl, brL = br;
     if (A.greave){
       const gv = `<path d="M${100-hw+4},236 L98,236 L97,273 L${100-hw+7},273 Z" fill="${fill}" stroke="${OL}" stroke-width="1.5"/><ellipse cx="${(100-hw+4+98)/2}" cy="237" rx="10" ry="6" fill="${A.trim}" stroke="${OL}"/>`;
       armLegs = gv + mirror(gv);
@@ -1774,9 +1791,7 @@ function avatarSVG(av, h, opt){
       const cnt = (a, tilt) => (tilt == null ? -8 : tilt) - a + 16;
       const trail = `<ellipse cx="0" cy="-62" rx="20" ry="64" fill="none" stroke="#fff" stroke-width="3" opacity="0" filter="url(#${u}gl)">${SPL('spin','opacity',[0,0,.75,.75,0,0],[0,.22,.32,.7,.82,1],2.2)}</ellipse>`;
       weapon = `<g transform="translate(${wr[0]},${wr[1]+5})"><g>
-        ${ROT('victory',[0,cnt(156,-22),cnt(145,-22),cnt(145,-22),0],[0,.16,.26,.78,1],2.6,'0 0')}
-        ${ROT('power',[0,cnt(138),cnt(126),cnt(126),0],[0,.16,.26,.78,1],2.2,'0 0')}
-        ${ROT('spin',[0,cnt(72),cnt(62),cnt(62),0],[0,.16,.24,.84,1],2.2,'0 0')}
+        ${Object.entries(PL).map(([pose, P]) => ROT(pose, P.a1.map((a, k) => k === 0 || k === P.a1.length-1 ? 0 : cnt(a + P.a2[k], P.tilt)), P.kt, P.d, '0 0')).join('')}
         <animateTransform attributeName="transform" type="rotate" values="-2 0 0;2 0 0;-2 0 0" dur="3.4s" repeatCount="indefinite" calcMode="spline" keyTimes="0;.5;1" keySplines="${EASE};${EASE}" additive="sum"/>
         <g transform="rotate(-16)">${trail}<g>${draw}${glint}${SCL('spin',[1,1,-1,1,-1,1,1],[0,.24,.36,.48,.6,.72,1],2.2)}</g></g></g></g>`;
     }
@@ -1930,30 +1945,37 @@ function avatarSVG(av, h, opt){
   const svgOpen = `<svg viewBox="-30 0 260 300" height="${h}" width="${Math.round(h*260/300)}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Player avatar"${A ? ' class="avA"' : ''}><defs>${defs.join('')}</defs>`;
   if (!A) return `${svgOpen}${aura}${setGlow}${capeB}${hairB}${neck}${legs}${armLegs}${torso}${armBody}${amuS}${arms}${armArms}${weapon}${hands}${ringS}${shieldS}${head}${face}${hairF}${headg}${petS}</svg>`;
   // ---- animated version: split into moving parts ----
+  const hasW = !!av.weapon;
   const shL = `${sh[0]} ${sh[1]}`, shR = `${200 - sh[0]} ${sh[1]}`;
-  const armLg = `<g>${armsL}${armArmsLd}${weapon}${handL}${ringS}${ROT('victory',[0,156,145,145,0],[0,.16,.26,.78,1],2.6,shL)}${ROT('power',[0,138,126,126,0],[0,.16,.26,.78,1],2.2,shL)}${ROT('spin',[0,72,62,62,0],[0,.16,.24,.84,1],2.2,shL)}</g>`;
-  const armRg = `<g>${mirror(armsL)}${armArmsLd ? mirror(armArmsLd) : ''}${mirror(handL)}${shieldS}${ROT('power',[0,-138,-126,-126,0],[0,.16,.26,.78,1],2.2,shR)}${ROT('wave',[0,-150,-122,-150,-122,-150,0],[0,.18,.33,.48,.63,.78,1],2.4,shR)}${ROT('victory',[0,-18,-14,-14,0],[0,.16,.26,.78,1],2.6,shR)}</g>`;
-  // ---- flex pose: double-biceps with bent elbows (shown only while flexing) ----
-  const longSleeve = ['hoodie','jacket','track','compress'].includes(av.top), AS = av.armor && ARMOR_STYLE[av.armor];
-  const Lu = 32 + pu*1.2, el2 = [sh[0] - Lu, sh[1] - 3], wr2 = [el2[0] + 5, el2[1] - 34 - pu];
-  const fUp = `M${sh[0]},${sh[1]} L${el2[0]},${el2[1]}`, fLo = `M${el2[0]},${el2[1]} L${wr2[0]},${wr2[1]}`;
-  const armCol = longSleeve ? tc : skin;
-  let fx1 = stroke(fUp, armCol, armWU) + stroke(fLo, longSleeve ? tc : skin, armW);
-  if (av.top === 'tee' || av.top === 'vneck') fx1 += stroke(`M${sh[0]},${sh[1]} L${sh[0] - Lu*0.38},${sh[1] - 1}`, tc, armWU + 4);
-  if (av.top === 'gi') fx1 += stroke(`M${sh[0]},${sh[1]} L${sh[0] - Lu*0.6},${sh[1] - 2}`, tc, armWU + 6);
-  // biceps: a peak that grows out of the top edge of the upper arm (merged with the arm, outline only on the curve)
-  const bulgeH = 3 + pu*1.7, top0 = [sh[0] - Lu*0.22, sh[1] - armWU/2 + 0.5], top1 = [el2[0] + armW*0.35, el2[1] - armWU/2 + 0.5], pk = [sh[0] - Lu*0.6, sh[1] - armWU/2 - bulgeH*2];
-  const bC = py => `M${top0[0]},${top0[1]} Q${pk[0]},${py} ${top1[0]},${top1[1]}`, bCurve = bC(pk[1]), pump = pk[1] - 3 - pu*0.6;
-  const dAnim = z => `<animate data-pose="flex" attributeName="d" values="${[pk[1],pk[1],pump,pk[1],pump,pk[1]].map(y => bC(y) + z).join(';')}" keyTimes="0;.2;.38;.54;.72;1" calcMode="spline" keySplines="${_ks(5)}" dur="2.6s" begin="indefinite"/>`;
-  const bulge = `<path d="${bCurve} Z" fill="${armCol}">${dAnim(' Z')}</path><path d="${bCurve}" fill="none" stroke="${OL}" stroke-width="1.5">${dAnim('')}</path>` + (longSleeve ? '' : `<path d="M${pk[0] + Lu*0.12},${(top0[1] + pk[1])/2 + 1.5} Q${pk[0]},${pk[1] + bulgeH*0.9} ${pk[0] - Lu*0.12},${(top1[1] + pk[1])/2 + 1.5}" stroke="#fff" stroke-width="1.4" opacity=".35" fill="none"/>`);
-  fx1 += bulge;
-  if (AS && AS.bracer) fx1 += `<path d="${fLo}" stroke="${OL}" stroke-width="${armW+7}" stroke-linecap="round"/><path d="M${el2[0]+1},${el2[1]-8} L${wr2[0]},${wr2[1]+4}" stroke="${AS.base}" stroke-width="${armW+4}" stroke-linecap="round"/>`;
-  if (typeof paulL === 'string' && paulL) fx1 += dy('armor', paulL);
-  const fist = `<circle cx="${wr2[0]}" cy="${wr2[1]}" r="${(fem?7.5:8.5) + pu*0.35}" fill="${skin}" stroke="${OL}" stroke-width="1.5"/>`;
-  const fWeapon = typeof weaponDraw === 'string' && weaponDraw ? dy('weapon', `<g transform="translate(${wr2[0]},${wr2[1]}) rotate(-28)">${weaponDraw}</g>`) : '';
-  const fShield = shieldS ? shieldS.replace(/translate\(([-\d.]+),([-\d.]+)\)/, `translate(${200 - wr2[0]},${wr2[1] + 18}) scale(.8)`) : '';
-  const flexG = `<g opacity="0">${fWeapon}${fx1}${fist}${mirror(fx1 + fist)}${fShield}${SPL('flex','opacity',[0,0,1,1,0],[0,.06,.12,.9,1],2.6)}</g>`;
-  const hideArms = SPL('flex','opacity',[1,1,0,0,1],[0,.06,.12,.9,1],2.6);
+  // ---- jointed arms: every pose bends at the shoulder and elbow continuously ----
+  const longSleeve = ['hoodie','jacket','track','compress'].includes(av.top);
+  const sleeveAdd = ['hoodie','jacket','track'].includes(av.top) ? 3 : av.top === 'compress' ? 1 : 0;
+  const colA = longSleeve ? tc : skin;
+  const segU = `M${sh[0]},${sh[1]} L${JE[0].toFixed(1)},${JE[1].toFixed(1)}`, segL = `M${JE[0].toFixed(1)},${JE[1].toFixed(1)} L${JW[0]},${JW[1]}`;
+  const along = t => [sh[0] + (JE[0]-sh[0])*t, sh[1] + (JE[1]-sh[1])*t];
+  let upperS = stroke(segU, colA, armWU + sleeveAdd);
+  if (av.top === 'tee' || av.top === 'vneck'){ const e = along(.42); upperS += stroke(`M${sh[0]},${sh[1]} L${e[0].toFixed(1)},${e[1].toFixed(1)}`, tc, armWU + 4); }
+  if (av.top === 'gi'){ const e = along(.62); upperS += stroke(`M${sh[0]},${sh[1]} L${e[0].toFixed(1)},${e[1].toFixed(1)}`, tc, armWU + 6); }
+  const lowerS = stroke(segL, colA, armW + sleeveAdd) + (typeof brL === 'string' && brL ? dy('armor', brL) : '');
+  const paulS = typeof paulL === 'string' && paulL ? dy('armor', paulL) : '';
+  // biceps peak on the side of the upper arm that faces up when flexing
+  const nA = (270 - A1F) * Math.PI/180, nv = [Math.cos(nA), Math.sin(nA)], offP = (p, d) => `${(p[0] + nv[0]*d).toFixed(1)},${(p[1] + nv[1]*d).toFixed(1)}`;
+  const BH = 3 + pu*1.7, bD = h => `M${offP(along(.2), armWU/2 - .6)} Q${offP(along(.55), armWU/2 + h*2)} ${offP(along(.9), armWU/2 - .6)}`;
+  const bulgeFor = P => {
+    let out = '';
+    Object.entries(P).forEach(([pose, Q]) => { if (!Q.bulge) return; const hs = Q.a2.map((a, k) => k === 0 || k === Q.a2.length-1 ? 0 : BH * (a > Q.a2[1] ? 1.3 : 1));
+      out += `<animate data-pose="${pose}" attributeName="d" values="${hs.map(h => bD(h) + ' Z').join(';')}" keyTimes="${_kt(Q.kt)}" calcMode="spline" keySplines="${_ks(hs.length-1)}" dur="${Q.d}s" begin="indefinite"/>`; });
+    return out;
+  };
+  const bulgeOp = P => Object.entries(P).filter(([, Q]) => Q.bulge).map(([pose, Q]) => SPL(pose, 'opacity', Q.a1.map((a, k) => k === 0 || k === Q.a1.length-1 ? 0 : 1), Q.kt, Q.d)).join('');
+  const bulgeS = P => `<g opacity="0">${bulgeOp(P)}<path d="${bD(0)} Z" fill="${colA}">${bulgeFor(P)}</path></g>`;
+  const anims = (P, which, ctr) => Object.entries(P).map(([pose, Q]) => ROT(pose, Q[which], Q.kt, Q.d, ctr)).join('');
+  const elC = `${JE[0].toFixed(1)} ${JE[1].toFixed(1)}`;
+  const armLg = `<g>${anims(PL,'a1',`${sh[0]} ${sh[1]}`)}${upperS}${bulgeS(PL)}<g>${anims(PL,'a2',elC)}${lowerS}${weapon}${handL}${ringS}</g>${paulS}</g>`;
+  // the shield stays upright: counter-rotate it by the whole arm angle
+  const shX = 88 - sw, shY = 190;
+  const shieldLocal = shieldS ? `<g>${Object.entries(PRT).map(([pose, Q]) => ROT(pose, Q.a1.map((a, k) => -(a + Q.a2[k])), Q.kt, Q.d, `${shX} ${shY}`)).join('')}${shieldS.replace(/translate\(([-\d.]+),([-\d.]+)\)/, `translate(${shX},${shY})`)}</g>` : '';
+  const armRg = mirror(`<g>${anims(PRT,'a1',`${sh[0]} ${sh[1]}`)}${upperS}${bulgeS({flex:PRT.flex})}<g>${anims(PRT,'a2',elC)}${lowerS}${handL}${shieldLocal}</g>${paulS}</g>`);
   const blinkLid = (['happy','calm'].includes(av.eyes)) ? '' : [85,115].map(cx => `<ellipse cx="${cx}" cy="89" rx="9.5" ry="0" fill="${skin}"><animate attributeName="ry" values="0;0;9.5;0" keyTimes="0;.94;.97;1" dur="4.6s" repeatCount="indefinite"/></ellipse>`).join('');
   const sway = `<animateTransform attributeName="transform" type="rotate" values="-1.4 100 140;1.4 100 140;-1.4 100 140" keyTimes="0;.5;1" calcMode="spline" keySplines="${EASE};${EASE}" dur="3.8s" repeatCount="indefinite"/>` + ROT('victory',[0,4,-2,0],[0,.2,.5,1],2.6,'100 140') + ROT('rankup',[0,0,5,-2,0],[0,.24,.42,.7,1],3.2,'100 140');
   const burst = `<circle cx="100" cy="160" r="0" fill="none" stroke="#ffd166" stroke-width="5" opacity="0" filter="url(#${u}gl)">${SPL('power','r',[10,160],[0,1],1.3)}${SPL('power','opacity',[.95,0],[0,1],1.3)}</circle>`;
@@ -1970,12 +1992,12 @@ function avatarSVG(av, h, opt){
   const rankFront = `<ellipse cx="100" cy="110" rx="80" ry="110" fill="url(#${u}gw)" opacity="0" style="mix-blend-mode:screen">${SPL('rankup','opacity',[0,0,.55,.35,0],RK,RKD)}</ellipse>${rankMotes}`;
   return `${svgOpen}${aura}${setGlow}${rankGlow}<g>
     <g>${capeB}${sway}</g>${legs}${armLegs}
-    <g>${hairB}${neck}${torso}${armBody}${amuS}<g>${armRg}${armLg}${hideArms}</g>${flexG}${head}${face}${blinkLid}${hairF}${headg}
+    <g>${hairB}${neck}${torso}${armBody}${amuS}${armRg}${armLg}${head}${face}${blinkLid}${hairF}${headg}
       <animateTransform attributeName="transform" type="translate" values="0,0;0,-1.5;0,0" keyTimes="0;.5;1" calcMode="spline" keySplines="${EASE};${EASE}" dur="3.4s" repeatCount="indefinite"/></g>
     ${TRN('victory',[0,4,-11,2,0,0],[0,.08,.2,.3,.38,1],2.6)}
     ${TRN('rankup',[0,0,4,-12,-12,0,0],[0,.16,.24,.36,.6,.72,1],3.2)}
     ${TRN('power',[0,3,-4,0,0],[0,.08,.18,.28,1],2.2)}
-    ${TRN('flex',[0,2,0,2,0,2,0],[0,.12,.3,.46,.64,.8,1],2.6)}
+    ${TRN('flex',[0,0,2,0,2,0,0],[0,.24,.38,.52,.66,.8,1],2.8)}
   </g>${burst}${rankFront}${petS}</svg>`;
 }
 
@@ -3556,7 +3578,7 @@ function renderSettings(){
     <input type="file" id="fileIn" accept="application/json,.json,text/plain" hidden>
     <button class="full danger mt" data-a="reset">Reset all progress</button>
   </div>
-  <p class="muted center" style="font-size:12px">Ascend v3.5.3 · works offline</p>`;
+  <p class="muted center" style="font-size:12px">Ascend v3.6 · works offline</p>`;
 }
 
 /* ================= ACTIONS ================= */
@@ -3581,7 +3603,7 @@ const A = {
   avcat: d => { avCat = d.c; render(); },
   avpoke: (d, el) => {
     const svg = (el && el.querySelector('svg.avA')) || document.querySelector('svg.avA'); if (!svg) { if (tab === 'status'){ tab = 'avatar'; render(); } return; }
-    const opts = ['flex','wave','power','flex','victory'].concat(S.p.avatar.weapon ? ['spin'] : []);
+    const opts = ['flex','wave','victory'];
     let pick = opts[Math.floor(Math.random()*opts.length)]; if (pick === avpoke.last) pick = opts[(opts.indexOf(pick)+1) % opts.length]; avpoke.last = pick;
     playPose(svg, pick);
   },
