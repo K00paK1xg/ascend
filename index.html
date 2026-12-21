@@ -219,7 +219,7 @@ const SHOP = [
    desc:'+30 seconds of rest between sets for one boss fight. Used up when the fight starts.', where:'Use it from a boss preview.'}
 ];
 // Bonus caps: all gear, sets, pets and rings together. Consumables are one-time and sit outside the cap.
-const APP_VERSION = '3.7.3';
+const APP_VERSION = '3.7.4';
 const XP_CAP = 30, GOLD_CAP = 40, REST_CAP = 40;
 const MYTHIC_LV = 100;
 const SHOPM = {}; SHOP.forEach(i => SHOPM[i.id] = i);
@@ -688,21 +688,39 @@ function pickEx(group, diff, equip, used){
   return pool.length ? pool[Math.floor(Math.random()*pool.length)] : null;
 }
 function equip(){ const e = S.settings.equip; return EQUIP[e] ? e : 'bw'; }
-// Muscle-aware pick: primary muscle first, then moves that also work it, then the same body area.
+// Muscle-aware pick. Builds a pool of at least a few options so rerolls actually change things:
+// moves whose main muscle matches first, then moves that also work it, then the same body area.
+// Never goes above the Gate's difficulty; easier moves are only added when the pool is thin.
+// AVOID holds the exercises from the Gate being rerolled, so a reroll prefers something new.
+let AVOID = new Set();
 function pickMuscle(muscle, diff, equipK, used, pp){
   const allow = EQUIP[equipK] ? EQUIP[equipK].allows : ['bw'], region = MUSCLE_REGION[muscle];
   const base = Object.values(EXM).filter(e => !e.custom && allow.includes(e.eq) && !used.has(e.id) && (!pp || e.pp === pp));
-  const tiers = [base.filter(e => e.m[0] === muscle), base.filter(e => e.m.includes(muscle)), base.filter(e => e.group === region)];
-  for (const all of tiers){
-    if (!all.length) continue;
-    let pool = all.filter(e => e.diff >= diff[0] && e.diff <= diff[1]);
-    if (!pool.length) pool = all.filter(e => e.diff >= diff[0]-1 && e.diff <= diff[1]+1);
-    if (!pool.length) pool = all;
-    if (equipK === 'gym' && (region === 'upper' || region === 'lower')){ const geared = pool.filter(e => e.eq !== 'bw'); if (geared.length) pool = geared; }
-    else if (equipK === 'gym'){ const geared = pool.filter(e => e.eq !== 'bw'); if (geared.length && Math.random() < 0.5) pool = geared; }
-    return pool[Math.floor(Math.random()*pool.length)];
-  }
-  return null;
+  const inD = e => e.diff >= diff[0] && e.diff <= diff[1], easier = e => e.diff >= diff[0] - 1 && e.diff <= diff[1];
+  const build = list => {
+    // muscle-matched moves only widen to the rest of the body area when nothing matches the muscle at all
+    const own = [list.filter(e => e.m[0] === muscle), list.filter(e => e.m.includes(muscle))], area = list.filter(e => e.group === region);
+    const MIN = 3, pool = [], add = l => l.forEach(e => { if (!pool.includes(e)) pool.push(e); });
+    for (const t of own){ add(t.filter(inD)); if (pool.length >= MIN) break; }
+    if (pool.length < MIN) for (const t of own){ add(t.filter(easier)); if (pool.length >= MIN) break; }
+    if (!pool.length){ add(area.filter(inD)); if (pool.length < MIN) add(area.filter(easier)); }
+    const tiers = [...own, area];
+    if (!pool.length) for (const t of tiers){ const ok = t.filter(e => e.diff <= diff[1]); if (ok.length){ add(ok); break; } }
+    if (!pool.length) for (const t of tiers){ if (t.length){ add(t.slice().sort((a, b) => a.diff - b.diff).slice(0, 3)); break; } }
+    return pool;
+  };
+  // In the gym: strength slots use equipment moves; core and cardio about half the time.
+  const geared = base.filter(e => e.eq !== 'bw');
+  let P = [];
+  if (equipK === 'gym' && geared.length && ((region === 'upper' || region === 'lower') || Math.random() < 0.5)) P = build(geared);
+  if (!P.length) P = build(base);
+  if (!P.length) return null;
+  // keep the main muscle favored when there are enough direct matches
+  const direct = P.filter(e => e.m[0] === muscle);
+  if (direct.length >= 2 && Math.random() < 0.7) P = direct;
+  const fresh = P.filter(e => !AVOID.has(e.id));
+  if (fresh.length) P = fresh;
+  return P[Math.floor(Math.random()*P.length)];
 }
 // E-Rank always uses 2 sets. D-S: Auto = 4 sets for compound moves (several muscles), 3 for single-muscle moves; or 3 / 4 on everything.
 function gateSets(ex, rank){
@@ -756,6 +774,7 @@ function makeItem(ex, rank){
 }
 function generate(rank){
   const F = focusOf(S.settings.focus, S.settings.muscles), g = GATE[rank], used = new Set(), items = [];
+  AVOID = new Set(S.draft && !S.draft.boss && S.draft.focus !== 'plan' ? S.draft.items.map(it => it.id) : []);
   for (let i = 0; i < g.n; i++){
     const want = F.plan[i % F.plan.length];
     const ex = pickMuscle(want, g.diff, equip(), used, F.pp) || pickMuscle(want, g.diff, equip(), used);
@@ -770,6 +789,7 @@ function generate(rank){
       if (ex){ used.add(ex.id); items[i] = makeItem(ex, rank); have++; }
     }
   }
+  AVOID = new Set();
   const custom = S.settings.focus === 'custom' && (S.settings.muscles || []).length;
   S.draft = {rank, focus: custom ? 'custom' : (FOCUS[S.settings.focus] && !FOCUS[S.settings.focus].legacy ? S.settings.focus : 'full'), muscles: custom ? S.settings.muscles.slice() : null, items};
   save(); render();
