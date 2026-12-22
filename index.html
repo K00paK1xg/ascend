@@ -226,7 +226,7 @@ const SHOP = [
    desc:'+30 seconds of rest between sets for one boss fight. Used up when the fight starts.', where:'Use it from a boss preview.'}
 ];
 // Bonus caps: all gear, sets, pets and rings together. Consumables are one-time and sit outside the cap.
-const APP_VERSION = '3.8.0';
+const APP_VERSION = '3.9.1';
 const XP_CAP = 30, GOLD_CAP = 40, REST_CAP = 40;
 const MYTHIC_LV = 100;
 const SHOPM = {}; SHOP.forEach(i => SHOPM[i.id] = i);
@@ -255,7 +255,7 @@ const EX = [
  ['elevrow','Feet-elevated table rows','upper',3,'reps',10,'bw','Inverted table row with your heels on a chair, body straight. Pull your chest to the edge.'],
  ['archrow','Archer table rows','upper',4,'reps',8,'bw','Inverted row pulling toward one hand while the other arm stays straight. Reps per side.'],
  ['onerow','One-arm table rows','upper',5,'reps',5,'bw','Inverted row with one hand, body straight and square. Reps per side.'],
- ['kpush','Knee push-ups','upper',1,'reps',10,'bw','Knees down, straight line from knees to head.'],
+ ['kpush','Knee push-ups','upper',1,'reps',12,'bw','Knees down, straight line from knees to head.'],
  ['taps','Plank shoulder taps','upper',1,'reps',20,'bw','High plank, tap opposite shoulder, keep hips still.'],
  ['snow','Reverse snow angels','upper',1,'reps',12,'bw','Face down, lift arms and sweep them from hips to overhead.'],
  ['push','Push-ups','upper',2,'reps',12,'bw','Hands under shoulders, chest close to the floor.'],
@@ -745,11 +745,14 @@ function stdTarget(ex, rank){
   return ex.unit === 'sec' ? Math.max(10, Math.round(ex.base*m/5)*5) : Math.max(3, Math.round(ex.base*m));
 }
 const REP_PRESETS = {strength:7, muscle:10, endurance:14};
+const EXTRA_SET_CUT = 0.8;   // Auto: a bodyweight move given more sets than its rank's standard gets 20% fewer reps
 const isSkill = ex => ex.eq === 'bw' && ex.unit === 'reps' && ex.base <= 8;   // pistols, archer push-ups, nordics...
 // Reps the Gate assigns under the player's Reps setting (D-S only). Skill moves and timed moves always use rank targets.
 function modeTarget(ex, rank, sets){
   const std = stdTarget(ex, rank), mode = (S.settings && S.settings.repsMode) || 'auto';
-  if (rank === 'E' || ex.unit !== 'reps' || isSkill(ex)) return std;
+  if (rank === 'E' || ex.unit !== 'reps') return std;
+  if (mode === 'auto' && ex.eq === 'bw' && ((S.settings && S.settings.setsMode) || 'auto') === 'auto' && sets > GATE[rank].sets) return Math.max(3, Math.round(std * EXTRA_SET_CUT));
+  if (isSkill(ex)) return std;
   if (mode === 'auto') return ex.eq !== 'bw' ? (sets >= 4 ? 10 : 12) : std;
   return REP_PRESETS[mode] || std;
 }
@@ -808,17 +811,17 @@ function gateXP(w, completion){
   const mult = Math.max(0.25, 1 - 0.35*below);
   return Math.round(xpNeeded(S.p.level) * GATE[w.rank].xp * mult * completion * workFactor(w) * (1 + gearFX().xp/100) * (w.elixir && completion >= 1 ? 1.25 : 1));
 }
-function startGate(warm){
+function startGate(warm, warmIds){
   const d = S.draft; if (!d || onVacation()) return;
   if (d.boss && !hasBossKey(d.boss)) return;
   const dmg = d.boss ? bossDmg(d.boss.stat) : 0;
   S.workout = {rank:d.rank, focus:d.focus, muscles:d.muscles || null, planName:d.planName || null, practice:!!d.practice || (!d.boss && workFactor(d) === 0), idx:0, started:Date.now(), boss:d.boss || null, dmg,
     items: d.boss ? d.items.map(it => Object.assign({}, it, {target: applyDmg(it, dmg)})) : d.items,
-    rest: d.boss ? bossRest() + gearFX().rest + (d.salts ? 30 : 0) : S.settings.rest, warm: warm ? {i:0} : null,
+    rest: d.boss ? bossRest() + gearFX().rest + (d.salts ? 30 : 0) : S.settings.rest, warm: warm ? {i:0, list:warmIds || buildWarm(d.items)} : null,
     elixir: !d.boss && !!d.elixir && (S.p.items.elixir || 0) > 0, charm: !!d.boss && !!d.charm && (S.p.items.charm || 0) > 0};
   if (d.boss && d.salts && (S.p.items.salts || 0) > 0){ S.p.items.salts--; log('potion', 'Used Smelling Salts (+30s boss rest)', 0); }
-  S.draft = null; T = null;
-  if (warm) startWarmStep();
+  S.draft = null; S.cool = null; T = null;
+  if (warm){ markGuide(S.workout.warm.list); startWarmStep(); }
   save(); keepAwake(true); render(); window.scrollTo(0,0);
 }
 function nextIncomplete(w, from){
@@ -860,13 +863,14 @@ function finishGate(){
   if (w.practice){
     log('gate', `Practice: ${focusOf(w.focus, w.muscles, w.planName).label} ${cleared ? 'finished' : `(${Math.round(completion*100)}%)`} · ${mins} min`, 0, 0);
     modal({title:'Practice Complete', body:`<div class="center"><p style="font-size:18px;margin:6px 0">${esc(focusOf(w.focus, w.muscles, w.planName).label)}</p><p>${done}/${total} sets · ${mins} min</p><p class="muted">Practice plans count toward your stats and physique. Build the plan up to E-Rank standard to earn XP and gold.</p></div>`});
-    save(); tab = 'status'; render(); return;
+    save(); tab = 'status'; render(); offerCool(w); return;
   }
   log('gate', `${w.rank}-Rank ${focusOf(w.focus, w.muscles, w.planName).label} Gate ${cleared?'cleared':`exited (${Math.round(completion*100)}%)`} · ${mins} min`, xp, gold);
   modal({title:cleared?'Gate Cleared':'Gate Exited', cls:cleared?'gold':'', body:`<div class="center">${cleared ? avBig(140) : ''}<div class="big" style="color:var(--gold)">+${xp} XP</div>${usedElixir ? '<p style="color:#c084fc;margin:2px 0">Elixir of Focus: +25% XP</p>' : ''}${cleared?`<p style="color:var(--gold);font-weight:700;font-size:18px">+${gold} gold</p>`:'<p class="muted">No gold: Gates only pay gold when fully cleared.</p>'}<p>${w.rank}-Rank · ${focusOf(w.focus, w.muscles, w.planName).label} · ${mins} min</p><p class="muted">${done}/${total} sets completed</p></div>`});
   if (cleared) poseInModal('victory');
   addXP(xp);
   save(); tab = 'status'; render();
+  offerCool(w);
 }
 
 /* ================= BOSSES ================= */
@@ -1124,7 +1128,7 @@ function finishBoss(w, done, total){
   if (done < total){
     if (done > 0){ log('boss', `Retreated from the ${name} (${Math.round(100*done/total)}%)`, 0); p.bossRetreated = true; recordGate(w, false, mins); }
     modal({title:'Retreat', body:`<div class="center">${bossSVG(D.id,110)}<p>The <b style="color:${D.color}">${name}</b> still stands.</p><p class="muted">You kept your ${w.boss.lv === SECRET_LV ? 'Crimson Key' : 'Boss Key'}. Rest up and challenge it again when you're ready.</p></div>`});
-    save(); tab = 'gates'; render(); return;
+    save(); tab = 'gates'; render(); offerCool(w); return;
   }
   if (w.boss.lv === SECRET_LV) p.secretKeys = Math.max(0, (p.secretKeys || 0) - 1);
   else { const qi = p.bossQueue.indexOf(w.boss.lv); if (qi >= 0) p.bossQueue.splice(qi, 1); }
@@ -1155,6 +1159,7 @@ function finishBoss(w, done, total){
   poseInModal(S.p.avatar.weapon ? 'spin' : 'victory');
   addXP(r.xp);
   save(); tab = 'status'; render();
+  offerCool(w);
 }
 function codexPanel(){
   const p = S.p, beaten = BOSS_LIST.filter(b => (p.bossWins||{})[b.id]).length;
@@ -1359,30 +1364,6 @@ function powerPanel(){
     <p class="muted" style="font-size:12px;margin:8px 0 0">Bonus caps: +${XP_CAP}% XP (each source) · +${GOLD_CAP}% gold · −30% boss reps · +${REST_CAP}s boss rest · −60% quest penalty.${fx.rawxp > XP_CAP || fx.rawgold > GOLD_CAP || fx.rawrest > REST_CAP ? ` <b style="color:#ff9f43">You've hit a cap; extra bonus is wasted.</b>` : ''}</p></div>`;
 }
 
-/* ================= WARM-UP ================= */
-const WARMUP = [['March or jog in place',45],['Arm circles, forward then back',30],['Hip circles',30],['Leg swings, front to back',30],['Slow bodyweight squats',30]];
-function warmList(w){
-  const l = WARMUP.map(x => x.slice());
-  const F = w && focusOf(w.focus, w.muscles, w.planName), region = F && !F.split ? MUSCLE_REGION[F.plan[0]] : (w && (w.focus === 'push' || w.focus === 'pull')) ? 'upper' : null;
-  if (region === 'upper') l[3] = ['Push-up to downward dog, slowly',30];
-  if (region === 'core') l[3] = ['Cat-cow stretch',30];
-  if (region === 'cardio') l[4] = ['Easy high knees',30];
-  return l;
-}
-function warmBody(items){
-  const L = warmList({focus:S.draft ? S.draft.focus : 'full'});
-  const heavy = (items || []).some(it => EXM[it.id] && EXM[it.id].eq !== 'bw' && EXM[it.id].unit === 'reps');
-  return `<p style="margin-top:0">A 3-minute warm-up raises your heart rate and loosens your joints, so you lift better and lower your injury risk.</p>
-    <ol class="steps">${L.map(([n,s]) => `<li>${n} <span class="muted">· ${s}s</span></li>`).join('')}</ol>
-    ${heavy ? '<p class="muted" style="font-size:13px">Lifting weights today? After this, do 1–2 light sets of your first lift before your working sets.</p>' : ''}`;
-}
-function startWarmStep(){
-  const w = S.workout; if (!w || !w.warm) return;
-  const L = warmList(w), step = L[w.warm.i];
-  if (!step){ w.warm = null; T = null; return; }
-  T = {kind:'warm', endAt:Date.now() + step[1]*1000, total:step[1]};
-}
-
 /* ================= TIMERS / AUDIO / WAKE LOCK ================= */
 let AC = null, WL = null;
 function unlockAudio(){
@@ -1406,13 +1387,17 @@ async function keepAwake(on){
 }
 function tick(){
   if (T){
+    // a pop-up (level up, secret reward) covering the cool-down holds its timer
+    const now = Date.now(); if (T.kind === 'cool' && MQ.length && T.seen) T.endAt += now - T.seen; T.seen = now;
     const left = (T.endAt - Date.now())/1000;
     const el = $('#tval'); if (el) el.textContent = fmtTime(left);
     const bar = $('#tbar'); if (bar) bar.style.width = (100 * (1 - Math.max(0,left)/T.total)) + '%';
+    if (T.sides && !T.half && left > 0 && left <= T.total/2){ T.half = true; beep(1); const sd = $('#gside'); if (sd) sd.textContent = sideText(); }
     if (left <= 0){
       const kind = T.kind; T = null; beep(kind === 'work' ? 3 : 2);
       if (kind === 'work') completeSet();
       else if (kind === 'warm' && S.workout && S.workout.warm){ S.workout.warm.i++; startWarmStep(); save(); render(); }
+      else if (kind === 'cool' && S.cool) nextCool();
       else render();
     }
   }
@@ -2251,7 +2236,9 @@ function pushP(o){
   if (o.planche){ hands = [[112,198],[108,198]]; topS = [130,146]; botS = [138,178]; }
   let a = plank(feet, topS, hands), b = plank(feet, botS, hands);
   if (o.knee){
-    [a,b].forEach(f => { f.H = [f.S[0]-46, Math.min(176, f.S[1]+24)]; f.F = [[60,186],[56,186]]; f.k = [[0,1],[0,1]]; f.T = [[-6,6],[-6,6]]; });
+    // straight line from the knees (resting on the floor) through the hips to the head
+    const K = [62,196], mk = S => ({S, H:[K[0] + (S[0]-K[0])*34/84, K[1] + (S[1]-K[1])*34/84], F:[[29,190],[27,190]], k:[[0,1],[0,1]], T:[[-9,2],[-9,2]]});
+    a = Object.assign({}, a, mk([128,144])); b = Object.assign({}, b, mk([143,176]));
   }
   const pr = [];
   if (o.decline) pr.push(BOX(4,158,36,40));
@@ -2397,11 +2384,21 @@ function curlP(o){
   const b = Object.assign({}, a, {W:[[118,92],[114,92]]});
   return D([a,b], {pr: o === 'bar' ? [{t:'plate', at:'Wm', d:[0,0]}] : [{t:'db',at:'W0'},{t:'db',at:'W1'}]});
 }
+// Face-down moves. E gives the elbow positions directly: an arm sweeping out to the side points at the viewer,
+// so it looks shorter instead of swinging up over the back or down through the floor.
 function proneP(o){
-  const a = fr({S:[126,192], H:[76,192], F:[[10,194],[14,194]], k:[[0,-1],[0,-1]], W:[[84,188],[80,188]], e:[[0,-1],[0,-1]], T:[[-2,6],[-2,6]]});
-  if (o === 'snow'){ const b = Object.assign({}, a, {W:[[178,184],[174,184]]}); return D([a,b]); }
-  a.W = [[180,192],[176,192]];
-  const b = Object.assign({}, a, {S:[126,184], W:[[178,174],[174,174]], F:[[12,180],[16,180]]});
+  const base = {S:[126,191], H:[76,191], F:[[9,194],[9,194]], k:[[0,-1],[0,-1]], e:[[0,-1],[0,-1]], T:[[-8,3],[-8,3]]};
+  const at = (W, E) => fr(Object.assign({}, base, {W, E}));
+  const hips = at([[76,177],[73,173]], [[101,179],[99,175]]), over = at([[179,184],[177,181]], [[153,186],[152,183]]);
+  const wide = at([[129,176],[122,167]], [[127,183],[124,178]]), pulled = at([[124,174],[118,169]], [[104,176],[100,172]]);
+  if (o === 'snow') return D([hips, wide, over], {ms:900, hold:0, lin:true});
+  if (o === 'pulldown') return D([over, pulled], {ms:900});
+  if (o === 'ytw'){
+    const low = f => Object.assign({}, f, {W:f.W.map(p => [p[0], Math.min(196, p[1]+5)]), E:f.E.map(p => [p[0], Math.min(195, p[1]+4)])});
+    return D([low(over), over, low(over), low(wide), wide, low(wide), low(pulled), pulled, low(pulled)], {loop:'cyc', ms:480, hold:120});
+  }
+  const a = fr(Object.assign({}, base, {W:[[180,192],[176,192]]}));
+  const b = Object.assign({}, a, {S:[126,184], W:[[178,174],[174,174]], F:[[10,180],[10,180]]});
   return D([a,b], {ms:1000});
 }
 function hstandP(){
@@ -2588,9 +2585,9 @@ function burpeeP(o){
   if (o === 'broad'){
     const fwd = fr({H:[150,118], S:[160,72], F:[[146,170],[140,170]], W:[[196,62],[192,62]], k:[[1,0],[1,0]]});
     const land = fr({H:[160,150], S:[176,106], F:[[178,DG],[174,DG]], W:[[198,120],[194,120]]});
-    return D([stand, crouch, pl, down, pl, crouch, fwd, land], {loop:'cyc', ms:380, hold:60});
+    return D([stand, crouch, pl, down, pl, crouch, fwd, land], {loop:'cyc', ms:380, hold:60, arc:['5:6']});
   }
-  return D(seq, {loop:'cyc', ms:380, hold:60});
+  return D(seq, {loop:'cyc', ms:380, hold:60, arc:o === 'tuck' ? [] : ['5:6','6:0']});
 }
 function tuckJumpP(){
   const a = fr({H:[90,152], S:[110,108], W:[[80,140],[76,140]]});
@@ -2676,7 +2673,7 @@ function bridgeWalkP(){
 const DEMO = {
   // upper
   doorrow:()=>doorRowP(), tablerow:()=>tableRowP(), towelcurl:()=>towelCurlP(),
-  ytw:()=>proneP('snow'), pronepd:()=>proneP('snow'), uhrow:()=>tableRowP(), elevrow:()=>tableRowP(), archrow:()=>tableRowP(), onerow:()=>tableRowP(),
+  ytw:()=>proneP('ytw'), pronepd:()=>proneP('pulldown'), uhrow:()=>tableRowP(), elevrow:()=>tableRowP(), archrow:()=>tableRowP(), onerow:()=>tableRowP(),
   slcalf:()=>calfP(), pogo:()=>pogoP(), hamwalk:()=>bridgeWalkP(), slidecurl:()=>bridgeWalkP(), seatcalf:()=>seatCalfP(), dbcalf:()=>calfP(),
   dbslrdl:()=>hingeP({single:true, db:true}), smithcalf:()=>calfP({machine:true}), lpcalf:()=>legPressP(),
   ipush:()=>pushP({incline:true}), kpush:()=>pushP({knee:true}), taps:()=>pushP({taps:true}), snow:()=>proneP('snow'),
@@ -2743,7 +2740,7 @@ function demoFrameAt(spec, ms){
   const t = ((Math.max(0, ms) % total) + total) % total, i = Math.min(order.length - 1, Math.floor(t / seg)), local = t - i*seg;
   const a = spec.f[order[i]], b = spec.f[order[(i+1) % order.length]];
   let p = local < spec.hold ? 0 : (local - spec.hold) / spec.ms;
-  p = p < .5 ? 2*p*p : 1 - Math.pow(-2*p + 2, 2)/2;
+  if (!spec.lin) p = p < .5 ? 2*p*p : 1 - Math.pow(-2*p + 2, 2)/2;
   return {f: lerpDeep(a, b, p), phase: ms, a, b, p};
 }
 // Smooth limbs: interpolate each limb's joint angles between the two keyframes, then use the exact IK
@@ -2783,6 +2780,7 @@ function demoSides(spec){
 const sideHint = (root, end, side) => [(end[1]-root[1])*side, -(end[0]-root[0])*side];
 function smoothLimb(fr, li, spec){
   const [key, idx, rk, l1, l2] = LIMBS[li], {f, a, b, p} = fr, root = f[rk], tgt = f[key][idx];
+  if (li > 1 && f.E) return [f.E[idx], tgt];   // elbows placed by hand (arms pointing toward the viewer)
   const sides = demoSides(spec), sa = sides[spec.f.indexOf(a)][li], sb = sides[spec.f.indexOf(b)][li];
   if (p <= 0) return ik(root, tgt, l1, l2, sideHint(root, tgt, sa));
   if (p >= 1) return ik(root, tgt, l1, l2, sideHint(root, tgt, sb));
@@ -2806,6 +2804,7 @@ function smoothLimb(fr, li, spec){
     }
     return [jj, fe];   // the joint swings to the other side: follow the smooth path
   }
+  if (li > 1 && spec.arc && spec.arc.includes(spec.f.indexOf(a) + ':' + spec.f.indexOf(b))) return [jj, fe];   // free-swinging arms follow one clean arc
   // Same side at both ends: land exactly on the target so hands and feet stay planted.
   const [j1, e1] = ik(root, tgt, l1, l2, sideHint(root, tgt, sa));
   // If the target path cuts close to the hip or shoulder (a leg swinging up, an arm sweeping overhead),
@@ -2825,9 +2824,10 @@ function demoSVG(spec, ms){
   } else {
     [k0, a0] = smoothLimb(FR, 0, spec); [k1, a1] = smoothLimb(FR, 1, spec);
     [e0, w0] = smoothLimb(FR, 2, spec); [e1, w1] = smoothLimb(FR, 3, spec);
+    [k0, k1, e0, e1] = [k0, k1, e0, e1].map(q => q[1] > 197 ? [q[0], 197] : q);   // knees and elbows rest on the floor, never under it
   }
   const dx = f.S[0]-f.H[0], dy = f.S[1]-f.H[1], dl = Math.hypot(dx, dy) || 1;
-  const head = [f.S[0] + dx/dl*14, f.S[1] + dy/dl*14];
+  const head = f.hd ? [f.S[0] + f.hd[0], f.S[1] + f.hd[1]] : [f.S[0] + dx/dl*14, f.S[1] + dy/dl*14];
   const J = {W0:w0, W1:w1, Wm:[(w0[0]+w1[0])/2, (w0[1]+w1[1])/2], S:f.S, H:f.H, F0:a0, F1:a1};
   const P = x => x.map(v => v.toFixed(1)).join(',');
   const limb = (p0, p1, p2, col, w) => `<polyline points="${P(p0)} ${P(p1)} ${P(p2)}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
@@ -2835,11 +2835,12 @@ function demoSVG(spec, ms){
   const NEAR = '#4fd1ff', FAR = '#2b6f95';
   let back = '', front = '';
   (spec.pr || []).forEach(p => { const s = propSVG(p, J, phase); if (['box','bar','wall','poly','rower','stairs','tread','bike','lm','trap'].includes(p.t)) back += s; else front += s; });
-  const keepFeet = spec.legacy || FEET_KEEP.includes(spec.id);
+  const keepFeet = spec.legacy || spec.rawFeet || FEET_KEEP.includes(spec.id);
   const T0 = keepFeet ? f.T[0] : footTs(spec, k0, a0, f.T[0], 0, ms), T1 = keepFeet ? f.T[1] : footTs(spec, k1, a1, f.T[1], 1, ms);
   const fig =
     limb(f.H, k1, a1, FAR, 8) + foot(a1, T1, FAR) + limb(f.S, e1, w1, FAR, 7) +
-    `<line x1="${f.H[0].toFixed(1)}" y1="${f.H[1].toFixed(1)}" x2="${f.S[0].toFixed(1)}" y2="${f.S[1].toFixed(1)}" stroke="${NEAR}" stroke-width="12" stroke-linecap="round"/>` +
+    (f.B ? `<path d="M${P(f.H)} Q${P([(f.H[0]+f.S[0])/2 + dy/dl*f.B*2, (f.H[1]+f.S[1])/2 - dx/dl*f.B*2])} ${P(f.S)}" fill="none" stroke="${NEAR}" stroke-width="12" stroke-linecap="round"/>` :
+    `<line x1="${f.H[0].toFixed(1)}" y1="${f.H[1].toFixed(1)}" x2="${f.S[0].toFixed(1)}" y2="${f.S[1].toFixed(1)}" stroke="${NEAR}" stroke-width="12" stroke-linecap="round"/>`) +
     `<circle cx="${head[0].toFixed(1)}" cy="${head[1].toFixed(1)}" r="10" fill="#0b1324" stroke="${NEAR}" stroke-width="4"/>` +
     limb(f.H, k0, a0, NEAR, 8) + foot(a0, T0, NEAR) + limb(f.S, e0, w0, NEAR, 7);
   return `<rect x="-20" y="200" width="240" height="14" fill="#0f1a30"/><line x1="-20" y1="200" x2="220" y2="200" stroke="#1d3557" stroke-width="2"/>${back}<g filter="url(#dglow)">${fig}</g>${front}`;
@@ -3006,6 +3007,325 @@ function startDemo(id){
     try { el.innerHTML = DEMO_DEFS + demoSVG(run.spec, now - run.t0); } catch(e){ console.log('demo frame skipped', e); }
   };
   requestAnimationFrame(loop);
+}
+
+/* ================= GUIDED WARM-UPS & COOL-DOWNS ================= */
+// Poses for the guided moves. gf() is fr() plus a curved back (B: + rounds it, - arches it) and a head position (hd).
+function gf(o){
+  const f = fr(o), dx = f.S[0]-f.H[0], dy = f.S[1]-f.H[1], l = Math.hypot(dx, dy) || 1;
+  f.B = f.B || 0; f.hd = f.hd || [dx/l*14, dy/l*14]; return f;
+}
+const mirF = f => { const m = p => [200-p[0], p[1]], v = p => [-p[0], p[1]], sw = (a, fn) => [fn(a[1]), fn(a[0])];
+  return Object.assign({}, f, {H:m(f.H), S:m(f.S), F:sw(f.F,m), W:sw(f.W,m), k:sw(f.k,v), e:sw(f.e,v), T:sw(f.T,v), hd:v(f.hd)}); };
+// A held stretch: ease in, breathe there for a while, ease out.
+function holdP(start, end, o){
+  const br = Object.assign({}, end, {S:[end.S[0], end.S[1]-1.2]});
+  return D([start, end, br, end, br, end], Object.assign({loop:'cyc', ms:1300, hold:150}, o || {}));
+}
+const ringP = (n, ms, fn, o) => D(Array.from({length:n}, (_, i) => fn(i/n*Math.PI*2)), Object.assign({loop:'cyc', ms, hold:0, lin:true}, o || {}));
+const FT = {F:[[112,DG],[88,DG]], k:[[1,0],[-1,0]], T:[[8,2],[-8,2]]};   // standing, seen from the front
+const GP = {
+  march: ms => Object.assign(runP(), {ms: ms || 460, hold:40}),
+  walk: () => Object.assign(runP({walk:true}), {ms:680, hold:40}),
+  bounce: () => Object.assign(pogoP(), {ms:260, hold:20}),
+  stepjack(){
+    const c = gf({F:[[106,DG],[94,DG]], k:FT.k, T:FT.T, W:[[110,131],[90,131]], e:[[1,0],[-1,0]]});
+    const r = gf({H:[110,133], S:[110,83], F:[[134,DG],[94,DG]], k:FT.k, T:FT.T, W:[[142,42],[78,42]], e:[[1,0],[-1,0]]});
+    const q = gf({H:[105,131], S:[105,81], F:[[122,190],[94,DG]], k:FT.k, T:FT.T, W:[[158,84],[52,84]], e:[[0,1],[0,1]]});
+    return D([c, q, r, q, c, mirF(q), mirF(r), mirF(q)], {view:'front', loop:'cyc', ms:290, hold:0, lin:true});
+  },
+  sidestep(){
+    const mk = (x, a, b) => gf({H:[x,132], S:[x,82], F:[[b,DG],[a,DG]], k:FT.k, T:FT.T, W:[[x+15,122],[x-15,122]], e:[[1,0.3],[-1,0.3]]});
+    const L = mk(80,74,86), M = mk(100,80,120), R = mk(120,114,126);
+    return D([L, M, R, M], {view:'front', loop:'cyc', ms:620, hold:40});
+  },
+  armcirc: () => ringP(16, 130, a => { const p = [100 + 57*Math.cos(a), 80 + 57*Math.sin(a)]; return gf({W:both(p, 2)}); }),
+  armswing(){
+    const a = gf(Object.assign({}, FT, {W:[[152,82],[48,82]], e:[[0,1],[0,1]]})), b = gf(Object.assign({}, FT, {W:[[78,96],[122,100]], e:[[1,0.7],[-1,0.7]]}));
+    const m = gf(Object.assign({}, FT, {W:[[126,110],[74,110]], e:[[1,0.2],[-1,0.2]]}));
+    return D([a, m, b], {view:'front', ms:420, hold:0, lin:true});
+  },
+  reach(){
+    const a = gf(), b = gf({W:[[106,28],[102,28]], H:[100,124], S:[100,74], F:[[103,192],[97,192]], T:[[8,8],[8,8]]}); b.W = [[105,22],[101,22]];
+    const m = gf({W:[[154,80],[150,80]], H:[100,128], S:[100,78], F:[[103,196],[97,196]], T:[[10,3],[10,3]]});
+    return D([a, m, b], {ms:750, hold:0, lin:true});
+  },
+  ttwist(){
+    const r = gf(Object.assign({}, FT, {S:[104,80], W:[[148,98],[136,106]], e:[[0.2,1],[0.2,1]]})), m = gf(Object.assign({}, FT, {W:[[112,116],[88,116]], e:[[1,0.4],[-1,0.4]]}));
+    return D([r, m, mirF(r), m], {view:'front', loop:'cyc', ms:380, hold:0, lin:true});
+  },
+  pushdog(){
+    const p = gf(plank([38,194], [146,146], [[148,198],[144,198]])), d = gf({H:[88,118], S:[120,154], F:[[38,194],[34,194]], W:[[148,198],[144,198]], k:[[-1,0],[-1,0]], e:[[-1,-0.2],[-1,-0.2]], T:[[4,6],[4,6]]});
+    return D([p, d], {ms:1100, hold:350});
+  },
+  inchworm(){
+    const F = [[60,DG],[56,DG]], s = gf({H:[58,130], S:[58,80], F, W:[[60,132],[56,132]]});
+    const a = gf({H:[52,133], S:[80,173], F, W:[[94,197],[90,197]], e:[[-1,0],[-1,0]], B:5, hd:[9,11]});
+    const b = gf({H:[56,134], S:[95,165], F:[[60,196],[56,196]], W:[[124,198],[120,198]], e:[[-1,-0.2],[-1,-0.2]], B:3});
+    const p = gf(plank([60,194], [168,146], [[170,198],[166,198]]));
+    return D([s, a, b, p, b, a], {loop:'cyc', ms:750, hold:80});
+  },
+  hipcirc: () => ringP(12, 190, a => { const H = [100 + 9*Math.cos(a), 133 + 2*Math.sin(a)], S = [100 - 3*Math.cos(a), 86];
+    return gf({H, S, F:[[110,DG],[90,DG]], k:FT.k, T:FT.T, W:[[H[0]+9,H[1]-5],[H[0]-9,H[1]-5]], e:[[1,0],[-1,0]]}); }, {view:'front'}),
+  catcow(ms){
+    const b = {H:[92,164], S:[138,150], W:[[138,198],[134,198]], F:[[58,195],[54,195]], k:[[0,1],[0,1]], e:[[-1,0],[-1,0]], T:[[-8,3],[-8,3]]};
+    return D([gf(Object.assign({}, b, {B:9, hd:[9,13]})), gf(Object.assign({}, b, {B:-7, hd:[13,-8]}))], {ms: ms || 1100, hold:350});
+  },
+  legswing: () => ringP(16, 110, a => { const t = 0.08 + 0.62*Math.sin(a); return gf({F:[[100 + 64*Math.sin(t), 130 + 64*Math.cos(t)],[99,DG]], W:[[126,112],[76,116]], e:[[0,1],[0,1]]}); }),
+  sideswing: () => ringP(16, 110, a => { const t = 0.2 + 0.5*Math.sin(a); return gf({F:[[100 + 66*Math.sin(t), 130 + 66*Math.cos(t)],[98,DG]], k:FT.k, T:FT.T, W:[[136,112],[64,112]], e:[[0,1],[0,1]]}); }, {view:'front'}),
+  goodam(){
+    const a = gf({W:[[106,126],[102,126]]}), b = gf({H:[82,137], S:[128,119], W:[[92,132],[88,132]], e:[[-0.3,1],[-0.3,1]]});
+    return D([a, b], {ms:1100, hold:250});
+  },
+  greatest(){
+    const b = {H:[88,166], S:[132,146], F:[[134,DG],[28,193]], W:[[146,197],[124,197]], T:[[10,2],[5,7]], e:[[1,0],[-1,0]]};
+    return D([gf(b), gf(Object.assign({}, b, {W:[[184,152],[124,197]]})), gf(Object.assign({}, b, {W:[[138,93],[124,197]]}))], {ms:750, hold:60, lin:true});
+  },
+  hipgate(){
+    const W = [[134,112],[66,112]], e = [[0,1],[0,1]], s = gf(Object.assign({}, FT, {F:[[107,DG],[93,DG]], W, e}));
+    const u = gf(Object.assign({}, FT, {F:[[108,166],[96,DG]], W, e, k:[[1,-0.6],[-1,0]]})), o = gf(Object.assign({}, FT, {F:[[142,164],[96,DG]], W, e, k:[[1,-1],[-1,0]]}));
+    return D([s, u, o, s, mirF(u), mirF(o)], {view:'front', loop:'cyc', ms:480, hold:80});
+  },
+  kneehug(){
+    const s = gf(), u = gf({F:[[124,146],[99,DG]], W:[[132,124],[130,128]], e:[[-0.3,1],[-0.3,1]], T:[[8,5],[10,2]]});
+    const v = gf({F:[[103,DG],[120,146]], W:[[130,124],[128,128]], e:[[-0.3,1],[-0.3,1]], T:[[10,2],[8,5]]});
+    return D([s, u, s, v], {loop:'cyc', ms:650, hold:200});
+  },
+  sidelunges(){
+    const L = sideLungeP().f.map(f => gf(f)); return D([L[0], L[1], L[0], mirF(L[1])], {view:'front', loop:'cyc', ms:800, hold:120});
+  },
+  heelraise: () => D([gf(), gf({H:[100,122], S:[100,72], F:[[103,190],[97,190]], W:[[102,124],[98,124]], T:[[8,8],[8,8]]})], {ms:750, hold:200}),
+  anklerock(){
+    const b = {F:[[118,DG],[66,192]], T:[[10,2],[6,7]], W:[[118,140],[114,140]]};
+    return D([gf(Object.assign({H:[88,142], S:[93,92]}, b)), gf(Object.assign({}, b, {H:[104,152], S:[112,103], W:[[136,150],[132,150]]}))], {ms:800, hold:200});
+  },
+  // ----- stretches -----
+  doorchest(){
+    const b = {F:[[124,DG],[78,DG]], e:[[-1,0.7],[-1,0]]};
+    return holdP(gf(Object.assign({H:[98,134], S:[98,84], W:[[91,60],[96,136]]}, b)), gf(Object.assign({H:[108,138], S:[112,88], W:[[91,60],[110,140]], B:-3}, b)), {pr:[{t:'bar', a:[88,24], b:[88,200]}]});
+  },
+  clasp: () => holdP(gf({W:[[86,126],[84,126]], e:[[-1,0],[-1,0]]}), gf({W:[[62,114],[60,114]], e:[[-1,0],[-1,0]], B:-4, hd:[3,-14]})),
+  crossbody: () => holdP(gf(Object.assign({}, FT, {W:[[120,122],[80,122]], e:[[1,0],[-1,0]]})), gf(Object.assign({}, FT, {W:[[50,90],[82,84]], e:[[0,1],[-1,1.4]]})), {view:'front'}),
+  triceps: () => holdP(gf(Object.assign({}, FT, {W:[[116,30],[90,130]], e:[[1,0],[-1,0]]})), gf(Object.assign({}, FT, {W:[[114,80],[118,52]], e:[[1,-1.2],[-1,-1]]})), {view:'front'}),
+  wallbiceps: () => holdP(gf({H:[94,130], S:[94,80], W:[[49,100],[98,132]], e:[[0,1],[-1,0]]}), gf({H:[100,130], S:[101,80], W:[[49,86],[104,132]], e:[[0,1],[-1,0]], B:-3}), {pr:[{t:'wall', x:45, side:'l'}]}),
+  doorlat: () => holdP(gf({H:[108,131], S:[106,81], F:[[122,DG],[118,DG]], W:[[147,100],[145,102]], e:[[0,1],[0,1]]}), gf({H:[78,150], S:[97,104], F:[[122,DG],[118,DG]], W:[[148,100],[146,102]], e:[[0,1],[0,1]], B:7, hd:[12,5]}), {pr:[{t:'bar', a:[151,30], b:[151,200]}]}),
+  child: () => holdP(gf({H:[68,164], S:[108,138], F:[[50,195],[46,195]], W:[[130,186],[126,186]], T:[[-8,3],[-8,3]], e:[[-1,0],[-1,0]], B:4}), gf({H:[58,175], S:[104,183], F:[[50,195],[46,195]], W:[[157,195],[153,195]], T:[[-8,3],[-8,3]], e:[[0,-1],[0,-1]], B:7, hd:[13,5]})),
+  sidebend: () => holdP(gf(Object.assign({}, FT, {W:[[108,128],[96,27]], e:[[1,0],[-1,0]]})), gf(Object.assign({}, FT, {H:[97,131], S:[116,85], W:[[108,130],[160,57]], e:[[1,0.2],[0,-1]], B:-5, hd:[10,-9]})), {view:'front'}),
+  cobra: () => holdP(gf({H:[92,192], S:[140,186], F:[[26,195],[22,195]], W:[[138,196],[134,196]], T:[[-9,2],[-9,2]], e:[[-0.4,-1],[-0.4,-1]]}), gf({H:[92,192], S:[134,165], F:[[26,195],[22,195]], W:[[142,197],[138,197]], T:[[-9,2],[-9,2]], e:[[-1,0.2],[-1,0.2]], B:-6, hd:[8,-12]}), {rawFeet:true}),
+  seattwist: () => holdP(gf({H:[84,190], S:[84,140], F:[[122,DG],[150,193]], W:[[108,162],[62,186]], T:[[9,1],[2,-9]], e:[[0,1],[-1,0]]}), gf({H:[84,190], S:[82,140], F:[[122,DG],[150,193]], W:[[124,166],[58,184]], T:[[9,1],[2,-9]], e:[[0.4,1],[-1,0]], hd:[-3,-14]}), {rawFeet:true}),
+  prayer: () => holdP(gf({H:[82,162], S:[118,128], F:[[50,195],[46,195]], W:[[142,132],[140,132]], T:[[-8,3],[-8,3]], e:[[0.4,1],[0.4,1]]}), gf({H:[70,164], S:[117,148], F:[[50,195],[46,195]], W:[[136,132],[134,132]], T:[[-8,3],[-8,3]], e:[[1,0.7],[1,0.7]], B:-4, hd:[13,5]}), {pr:[BOX(134,162,42,36)]}),
+  quad: () => holdP(gf({F:[[92,190],[100,DG]], W:[[98,132],[142,94]], e:[[-1,0],[0,1]]}), gf({F:[[79,128],[100,DG]], W:[[80,128],[142,94]], T:[[-4,-9],[10,2]], e:[[-1,0],[0,1]]}), {pr:[{t:'wall', x:146, side:'r'}]}),
+  hipflex: () => holdP(gf({H:[90,163], S:[90,113], F:[[126,DG],[58,194]], T:[[10,2],[-8,4]], W:[[118,156],[114,156]], e:[[0,1],[0,1]]}), gf({H:[104,166], S:[106,116], F:[[126,DG],[58,194]], T:[[10,2],[-8,4]], W:[[134,158],[130,158]], e:[[-0.4,1],[-0.4,1]], B:-3})),
+  foldham: () => holdP(gf({H:[62,190], S:[62,140], F:[[129,193],[125,193]], W:[[94,176],[90,176]], T:[[2,-9],[2,-9]], e:[[-1,0.4],[-1,0.4]]}), gf({H:[62,190], S:[95,154], F:[[129,193],[125,193]], W:[[128,182],[124,182]], T:[[2,-9],[2,-9]], e:[[0,1],[0,1]], B:7, hd:[13,4]}), {rawFeet:true}),
+  hamstand: () => holdP(gf({H:[94,133], S:[97,83], F:[[124,194],[92,DG]], W:[[104,134],[100,134]], T:[[5,-9],[10,1]]}), gf({H:[82,143], S:[121,112], F:[[119,197],[88,DG]], W:[[106,158],[102,158]], T:[[4,-9],[10,1]], e:[[-1,0],[-1,0]]}), {rawFeet:true}),
+  lyingham: () => holdP(gf({H:[104,193], S:[54,193], F:[[126,164],[142,DG]], W:[[98,176],[96,178]], T:[[8,-2],[9,1]], e:[[0,1],[0,1]]}), gf({H:[104,193], S:[57,182], F:[[112,127],[142,DG]], W:[[107,163],[105,165]], T:[[-9,-3],[9,1]], e:[[0,1],[0,1]], hd:[-12,-6]}), {rawFeet:true}),
+  fig4: () => holdP(gf({H:[104,193], S:[54,193], F:[[126,167],[140,DG]], W:[[88,197],[86,197]], T:[[7,-6],[9,1]], e:[[0,-1],[0,-1]]}), gf({H:[104,192], S:[57,182], F:[[107,153],[136,157]], W:[[100,166],[98,168]], T:[[8,-5],[5,-8]], e:[[0,1],[0,1]], hd:[-12,-6]}), {rawFeet:true}),
+  kneechest: () => holdP(gf({H:[104,193], S:[54,193], F:[[140,DG],[136,DG]], W:[[88,197],[86,197]], T:[[9,1],[9,1]], e:[[0,-1],[0,-1]]}), gf({H:[102,190], S:[56,183], F:[[112,152],[108,152]], W:[[92,154],[90,156]], T:[[7,-6],[7,-6]], e:[[0,1],[0,1]], B:-3, hd:[-12,-6]}), {rawFeet:true}),
+  calfwall: () => holdP(gf({H:[92,138], S:[108,91], F:[[122,DG],[58,DG]], W:[[157,86],[157,90]], e:[[0,1],[0,1]]}), gf({H:[99,143], S:[119,97], F:[[122,DG],[58,DG]], W:[[157,88],[157,92]], e:[[0,1],[0,1]]}), {pr:[{t:'wall', x:161, side:'r'}]}),
+  calfbent: () => holdP(gf({H:[92,138], S:[106,90], F:[[126,DG],[84,DG]], W:[[153,88],[153,92]], e:[[0,1],[0,1]]}), gf({H:[96,155], S:[112,108], F:[[126,DG],[84,DG]], W:[[157,96],[157,100]], e:[[0,1],[0,1]]}), {pr:[{t:'wall', x:161, side:'r'}]}),
+  butterfly: () => holdP(gf({H:[100,188], S:[100,138], F:[[106,194],[94,194]], k:[[1,-0.8],[-1,-0.8]], T:[[-7,2],[7,2]], W:[[108,187],[92,187]], e:[[1,0],[-1,0]]}), gf({H:[100,188], S:[100,140], F:[[102,197],[98,197]], k:[[1,-0.1],[-1,-0.1]], T:[[-7,1],[7,1]], W:[[106,189],[94,189]], e:[[1,0],[-1,0]]}), {view:'front', rawFeet:true}),
+  wideside(){ const L = sideLungeP().f.map(f => gf(f)); return holdP(L[0], L[1], {view:'front'}); },
+  breathe: () => D([gf(Object.assign({}, FT, {W:[[112,131],[88,131]], e:[[1,0],[-1,0]]})), gf(Object.assign({}, FT, {W:[[152,80],[48,80]], e:[[0,1],[0,1]]})), gf(Object.assign({}, FT, {W:[[114,29],[86,29]], e:[[1,0],[-1,0]]}))], {view:'front', ms:1500, hold:0, lin:true}),
+  liebreathe(){ const b = {H:[104,193], S:[54,193], F:[[140,DG],[136,DG]], W:[[88,185],[84,186]], T:[[9,1],[9,1]], e:[[0,-1],[0,-1]]}; return D([gf(b), gf(Object.assign({}, b, {B:3, W:[[88,181],[84,182]]}))], {ms:2600, hold:300, rawFeet:true}); },
+  sitbreathe(){ const b = {H:[100,188], S:[100,138], F:[[103,197],[97,197]], k:[[1,-0.1],[-1,-0.1]], T:[[-9,0],[9,0]], W:[[127,182],[73,182]], e:[[1,-0.2],[-1,-0.2]]}; return D([gf(b), gf(Object.assign({}, b, {S:[100,133]}))], {view:'front', ms:2600, hold:300, rawFeet:true}); }
+};
+// slot: pulse (raise the heart rate) · mob (loosen joints) · spine · prep (rehearse the work). demo = reuse a Library animation.
+const WARM_MOVES = [
+  {id:'w_march', n:'March in place', slot:'pulse', a:() => GP.march(), c:'Swing your arms and lift your knees to a comfortable height.'},
+  {id:'w_butt', n:'Easy butt kicks', slot:'pulse', demo:'butt', c:'Jog lightly on the spot, heels toward your seat.'},
+  {id:'w_side', n:'Side steps', slot:'pulse', a:() => GP.sidestep(), c:'Step side to side with soft knees. Pick up the pace as you warm up.'},
+  {id:'w_stepjack', n:'Step jacks', slot:'pulse', a:() => GP.stepjack(), c:'A jumping jack without the jump: step out and sweep your arms up, one side at a time.'},
+  {id:'w_jj', n:'Easy jumping jacks', slot:'pulse', demo:'jj', c:'Keep them light and relaxed. This is not a sprint.'},
+  {id:'w_bounce', n:'Light bounces', slot:'pulse', a:() => GP.bounce(), c:'Small, soft bounces on the balls of your feet. Shake out your arms.'},
+
+  {id:'w_armcirc', n:'Arm circles', slot:'mob', r:['upper'], a:() => GP.armcirc(), c:'Big, slow circles. Change direction halfway.'},
+  {id:'w_armswing', n:'Arm swings across the chest', slot:'mob', r:['upper'], a:() => GP.armswing(), c:'Open your arms wide, then hug yourself. Switch which arm is on top.'},
+  {id:'w_reach', n:'Overhead reaches', slot:'mob', r:['upper','core'], a:() => GP.reach(), c:'Sweep both arms overhead and rise onto your toes, then lower with control.'},
+  {id:'w_pushdog', n:'Plank to downward dog', slot:'mob', r:['upper','core'], a:() => GP.pushdog(), c:'From a high plank, push your hips up and back, then glide forward again.'},
+  {id:'w_legswing', n:'Leg swings, front to back', slot:'mob', r:['lower'], sides:true, a:() => GP.legswing(), c:'Hold a wall for balance. Swing one leg loosely, a little higher each time.'},
+  {id:'w_sideswing', n:'Leg swings, side to side', slot:'mob', r:['lower'], sides:true, a:() => GP.sideswing(), c:'Hold a wall for balance. Swing one leg across your body and out to the side.'},
+  {id:'w_hipcirc', n:'Hip circles', slot:'mob', r:['lower','core'], a:() => GP.hipcirc(), c:'Hands on hips, draw big, slow circles. Change direction halfway.'},
+  {id:'w_hipgate', n:'Hip openers', slot:'mob', r:['lower'], a:() => GP.hipgate(), c:'Lift one knee, open it out to the side, then step down. Alternate legs.'},
+  {id:'w_kneehug', n:'Standing knee hugs', slot:'mob', r:['lower'], a:() => GP.kneehug(), c:'Hug one knee toward your chest, stand tall, then switch legs.'},
+  {id:'w_ankle', n:'Ankle rocks', slot:'mob', r:['lower'], sides:true, a:() => GP.anklerock(), c:'Split stance. Push your front knee past your toes, keeping that heel down.'},
+
+  {id:'w_ttwist', n:'Standing torso twists', slot:'spine', a:() => GP.ttwist(), c:'Turn from side to side and let your hips and heels follow.'},
+  {id:'w_catcow', n:'Cat-cow', slot:'spine', a:() => GP.catcow(), c:'On hands and knees, round your back as you breathe out and arch it as you breathe in.'},
+  {id:'w_inch', n:'Inchworm walkouts', slot:'spine', a:() => GP.inchworm(), c:'Fold down, walk your hands out to a plank, then walk them back and stand.'},
+  {id:'w_great', n:'Lunge with rotation', slot:'spine', sides:true, a:() => GP.greatest(), c:'Deep lunge, both hands down. Reach the arm next to your front leg up to the ceiling.'},
+
+  {id:'w_kpush', n:'Easy knee push-ups', slot:'prep', r:['upper'], demo:'kpush', c:'Slow and smooth, well short of tiring yourself out.'},
+  {id:'w_snow', n:'Reverse snow angels', slot:'prep', r:['upper'], demo:'snow', c:'Face down, sweep your arms from hips to overhead to wake up your upper back.'},
+  {id:'w_squat', n:'Slow bodyweight squats', slot:'prep', r:['lower'], demo:'sq', c:'Take three seconds down and go a little deeper each time.'},
+  {id:'w_bridge', n:'Glute bridges', slot:'prep', r:['lower','core'], demo:'bridge', c:'Drive through your heels and squeeze for a second at the top.'},
+  {id:'w_lunge', n:'Easy reverse lunges', slot:'prep', r:['lower'], demo:'rlunge', c:'Alternate legs. Only go as low as feels smooth.'},
+  {id:'w_sidelunge', n:'Side-to-side lunges', slot:'prep', r:['lower','cardio'], a:() => GP.sidelunges(), c:'Sit into one hip, then shift over to the other side.'},
+  {id:'w_goodam', n:'Good mornings', slot:'prep', r:['lower'], a:() => GP.goodam(), c:'Soft knees, flat back. Push your hips back until your hamstrings feel it.'},
+  {id:'w_heel', n:'Heel raises', slot:'prep', r:['lower','cardio'], a:() => GP.heelraise(), c:'Rise onto your toes, pause, and lower slowly.'},
+  {id:'w_deadbug', n:'Dead bugs', slot:'prep', r:['core'], demo:'deadbug', c:'Press your lower back into the floor and move the opposite arm and leg.'},
+  {id:'w_birddog', n:'Bird dogs', slot:'prep', r:['core'], demo:'birddog', c:'Reach the opposite arm and leg long, then switch sides.'},
+  {id:'w_hk', n:'Easy high knees', slot:'prep', r:['cardio'], demo:'hk', c:'Quick, light feet at about half speed.'}
+];
+// m = muscles stretched (main one first). floor: done sitting or lying, grouped at the end so you only get down once.
+const COOL_MOVES = [
+  {id:'c_walk', n:'Slow walk on the spot', slot:'down', a:() => GP.walk(), c:'Let your heart rate come down. Breathe in through your nose and out through your mouth.'},
+  {id:'c_side', n:'Slow side steps', slot:'down', a:() => { const s = GP.sidestep(); s.ms = 850; return s; }, c:'Relaxed steps from side to side. Drop your shoulders and slow your breathing.'},
+  {id:'c_march', n:'Easy march', slot:'down', a:() => GP.march(700), c:'March gently and get a little slower every few steps.'},
+
+  {id:'c_door', n:'Doorway chest stretch', m:['chest','shoulders'], sides:true, a:() => GP.doorchest(), c:'Forearm on a door frame, elbow at shoulder height. Step through until your chest opens.'},
+  {id:'c_clasp', n:'Hands-behind-back opener', m:['chest','shoulders','biceps'], a:() => GP.clasp(), c:'Clasp your hands behind you, straighten your arms and lift them gently. Stand tall.'},
+  {id:'c_cross', n:'Cross-body shoulder stretch', m:['shoulders','back'], sides:true, a:() => GP.crossbody(), c:'Bring one arm across your chest and hug it in with the other. Keep the shoulder low.'},
+  {id:'c_tri', n:'Overhead triceps stretch', m:['triceps','back'], sides:true, a:() => GP.triceps(), c:'Drop one hand behind your head and ease that elbow back with your other hand.'},
+  {id:'c_bic', n:'Wall biceps stretch', m:['biceps','chest'], sides:true, a:() => GP.wallbiceps(), c:'Palm on the wall behind you, arm long. Turn your body slowly away from it.'},
+  {id:'c_lat', n:'Door frame lat stretch', m:['back','biceps'], a:() => GP.doorlat(), c:'Hold a sturdy door frame, sit your hips back and let your upper back round.'},
+  {id:'c_bend', n:'Standing side bend', m:['back','core'], sides:true, a:() => GP.sidebend(), c:'Reach one arm up and over. Feel it down the whole side, without leaning forward.'},
+  {id:'c_quad', n:'Standing quad stretch', m:['quads'], sides:true, a:() => GP.quad(), c:'Hold a wall. Bring your heel toward your seat, with your knees close together.'},
+  {id:'c_hamst', n:'Heel-out hamstring stretch', m:['hamstrings','calves'], sides:true, a:() => GP.hamstand(), c:'One heel forward, toes up. Push your hips back with a flat back.'},
+  {id:'c_calf', n:'Wall calf stretch', m:['calves'], sides:true, a:() => GP.calfwall(), c:'Hands on a wall, back leg straight, heel pressed down. Lean in slowly.'},
+  {id:'c_calfb', n:'Bent-knee calf stretch', m:['calves'], sides:true, a:() => GP.calfbent(), c:'Same as a wall calf stretch, but bend the back knee. Keep that heel down.'},
+  {id:'c_wide', n:'Wide side stretch', m:['glutes','quads'], sides:true, a:() => GP.wideside(), c:'Wide stance. Sit gently toward one side and feel the inner thigh of the straight leg.'},
+
+  {id:'c_hipf', n:'Half-kneeling hip stretch', m:['quads','glutes'], sides:true, floor:1, a:() => GP.hipflex(), c:'One knee down on something soft. Squeeze that glute and shift your hips forward.'},
+  {id:'c_pray', n:'Chair prayer stretch', m:['triceps','back','shoulders'], floor:1, a:() => GP.prayer(), c:'Kneel with your elbows on a chair, hands together. Sink your chest toward the floor.'},
+  {id:'c_catcow', n:'Slow cat-cow', m:['core','back'], floor:1, a:() => GP.catcow(1900), c:'Move with your breath: round as you breathe out, arch as you breathe in.'},
+  {id:'c_child', n:"Child's pose", m:['back','shoulders','glutes'], floor:1, a:() => GP.child(), c:'Sit back on your heels, reach your arms long and rest your forehead down.'},
+  {id:'c_cobra', n:'Cobra stretch', m:['core','chest'], floor:1, a:() => GP.cobra(), c:'Face down, press your chest up gently. Keep your hips down and elbows soft.'},
+  {id:'c_twist', n:'Seated spinal twist', m:['glutes','back','core'], sides:true, floor:1, a:() => GP.seattwist(), c:'Cross one foot over the other leg, sit tall and turn toward the bent knee.'},
+  {id:'c_fold', n:'Seated forward fold', m:['hamstrings','back','calves'], floor:1, a:() => GP.foldham(), c:'Legs long, reach for your shins or feet. A small bend in the knees is fine.'},
+  {id:'c_butter', n:'Butterfly stretch', m:['glutes','quads'], floor:1, a:() => GP.butterfly(), c:'Soles of your feet together, sit tall and let your knees drop out to the sides.'},
+  {id:'c_lyham', n:'Lying hamstring stretch', m:['hamstrings'], sides:true, floor:2, a:() => GP.lyingham(), c:'On your back, hold behind one thigh and slowly straighten that leg toward the ceiling.'},
+  {id:'c_fig4', n:'Lying figure four', m:['glutes'], sides:true, floor:2, a:() => GP.fig4(), c:'Ankle across the other knee, then draw both legs toward your chest.'},
+  {id:'c_knees', n:'Knees to chest', m:['glutes','back'], floor:2, a:() => GP.kneechest(), c:'On your back, hug both knees in and let your lower back relax.'},
+
+  {id:'c_breathe', n:'Deep standing breaths', slot:'end', a:() => GP.breathe(), c:'Breathe in as your arms float up, and out slowly as they come down.'},
+  {id:'c_sit', n:'Seated breathing', slot:'end', floor:2, a:() => GP.sitbreathe(), c:'Sit comfortably. In for four counts, out for six.'},
+  {id:'c_lie', n:'Lying belly breaths', slot:'end', floor:2, a:() => GP.liebreathe(), c:'Hands on your belly. Feel it rise as you breathe in and fall as you breathe out.'}
+];
+const GM = {}; WARM_MOVES.concat(COOL_MOVES).forEach(x => GM[x.id] = x);
+const COOL_MAX_AGE = 2*3600*1000;   // an unfinished cool-down is dropped after two hours
+const guideSecs = x => x.id[0] === 'w' ? (x.slot === 'pulse' ? 45 : 30) : x.slot === 'down' ? 45 : x.slot === 'end' ? 30 : x.sides ? 50 : 30;
+const guideMins = ids => Math.max(1, Math.round(ids.reduce((a, id) => a + guideSecs(GM[id]), 0)/60));
+// Rotation: always take the move that was used longest ago, so back-to-back Gates get different ones.
+function guideSeen(){ if (!S.guide || typeof S.guide !== 'object' || !S.guide.seen) S.guide = {n:0, seen:{}}; return S.guide; }
+function rotPick(pool, got){
+  const seen = guideSeen().seen, free = shuffle(pool.filter(x => !got.includes(x.id)));
+  return free.sort((a, b) => (seen[a.id] || 0) - (seen[b.id] || 0))[0] || null;
+}
+function markGuide(ids){ const g = guideSeen(); g.n++; ids.forEach(id => g.seen[id] = g.n); }
+// How much each muscle works in a set of exercises (main muscle counts fully, helpers count half).
+function muscleLoad(items, key){
+  const L = {}; (items || []).forEach(it => { const e = EXM[it.id], n = it[key] || 0; if (!e || !n) return;
+    (e.m || []).forEach((m, i) => { L[m] = (L[m] || 0) + n * (i ? 0.5 : 1); }); });
+  return L;
+}
+function buildWarm(items){
+  const load = muscleLoad(items, 'sets'), reg = {}; for (const m in load){ const r = MUSCLE_REGION[m]; if (r) reg[r] = (reg[r] || 0) + load[m]; }
+  const top = Object.keys(reg).sort((a, b) => reg[b] - reg[a]), all = top.reduce((a, r) => a + reg[r], 0) || 1;
+  const main = top[0] || 'lower', next = top[1] && reg[top[1]]/all >= 0.25 ? top[1] : main;
+  const mob = r => r === 'cardio' ? 'lower' : r, got = [];
+  const take = pool => { const x = rotPick(pool, got); if (x) got.push(x.id); };
+  take(WARM_MOVES.filter(x => x.slot === 'pulse'));
+  [main, next].forEach(r => take(WARM_MOVES.filter(x => x.slot === 'mob' && x.r.includes(mob(r)))));
+  take(WARM_MOVES.filter(x => x.slot === 'spine'));
+  take(WARM_MOVES.filter(x => x.slot === 'prep' && x.r.includes(main)));
+  return got;
+}
+function buildCool(items){
+  const load = muscleLoad(items, 'done');
+  if (load.cardio){ ['quads','hamstrings','calves'].forEach(m => load[m] = (load[m] || 0) + load.cardio*0.6); delete load.cardio; }
+  const order = Object.keys(load).sort((a, b) => load[b] - load[a]); if (!order.length) return [];
+  const st = COOL_MOVES.filter(x => x.m), got = [], covered = m => got.some(id => GM[id].m.includes(m));
+  const want = Math.max(3, Math.min(5, order.length));
+  // first the muscles that worked hardest, each with a stretch aimed mainly at it, then a second one for the top muscles
+  order.forEach(m => { if (got.length >= 6 || (got.length >= want && covered(m)) || (covered(m) && load[m] < load[order[0]]*0.5)) return;
+    const x = rotPick(st.filter(s => s.m[0] === m), got) || rotPick(st.filter(s => s.m.includes(m)), got); if (x && got.length < 6) got.push(x.id); });
+  for (let k = 0; got.length < want && k < order.length*3; k++){ const x = rotPick(st.filter(s => s.m.includes(order[k % order.length])), got); if (x) got.push(x.id); }
+  got.sort((a, b) => (GM[a].floor || 0) - (GM[b].floor || 0));
+  const down = rotPick(COOL_MOVES.filter(x => x.slot === 'down'), []), onFloor = got.some(id => GM[id].floor);
+  const end = rotPick(COOL_MOVES.filter(x => x.slot === 'end' && !!x.floor === onFloor), []);
+  return [down.id].concat(got, end.id);
+}
+const guideOL = ids => `<ol class="steps">${ids.map(id => { const x = GM[id]; return `<li>${x.n} <span class="muted">· ${guideSecs(x)}s${x.sides ? ' (both sides)' : ''}</span></li>`; }).join('')}</ol>`;
+function guideTimer(kind, id){ const n = guideSecs(GM[id]); T = {kind, endAt:Date.now() + n*1000, total:n, sides:!!GM[id].sides}; }
+// The panel for the move being done now: animation, timer, sides and a cue.
+function guideCard(id, label, btns){
+  const x = GM[id];
+  return `<div class="center"><div class="h">${label}</div><div style="font-size:22px;font-weight:800;margin:6px 0 8px">${x.n}</div>
+    <div class="avstage" style="height:186px;align-items:center"><svg id="gdemo" data-g="${id}" viewBox="-20 0 240 214" width="100%" height="182" role="img" aria-label="Animated demo of ${esc(x.n)}"></svg></div>
+    ${x.m ? `<div class="row wrap" style="gap:6px;justify-content:center;margin-top:10px">${x.m.map(m => `<span class="tag">${MUSCLES[m]}</span>`).join('')}</div>` : ''}
+    <p class="muted" style="margin:10px 0 0">${x.c}</p>
+    ${x.sides ? `<div id="gside" style="font-weight:700;color:var(--glow);margin-top:8px">${sideText()}</div>` : ''}
+    <div class="timer" id="tval"></div><div class="bar"><i id="tbar"></i></div>
+    <div class="row mt" style="gap:8px">${btns}</div></div>`;
+}
+const sideText = () => T && T.half ? 'Switch · Side 2 of 2' : 'Side 1 of 2';
+// ---------- warm-up ----------
+function warmBody(items, ids){
+  const heavy = (items || []).some(it => EXM[it.id] && EXM[it.id].eq !== 'bw' && EXM[it.id].unit === 'reps');
+  return `<p style="margin-top:0">A ${guideMins(ids)}-minute warm-up raises your heart rate and loosens the joints this Gate uses. The moves change from Gate to Gate.</p>
+    ${guideOL(ids)}
+    ${heavy ? '<p class="muted" style="font-size:13px">Lifting weights today? After this, do 1–2 light sets of your first lift before your working sets.</p>' : ''}`;
+}
+function warmList(w){
+  if (!Array.isArray(w.warm.list) || !w.warm.list.length || w.warm.list.some(id => !GM[id])) w.warm.list = buildWarm(w.items);
+  return w.warm.list;
+}
+function startWarmStep(){
+  const w = S.workout; if (!w || !w.warm) return;
+  const id = warmList(w)[w.warm.i];
+  if (!id){ w.warm = null; T = null; return; }
+  guideTimer('warm', id);
+}
+// ---------- cool-down ----------
+// Offered after a Gate or boss, once every reward is already saved. It gives no XP or gold, so skipping it costs nothing.
+function offerCool(w){
+  const ids = buildCool(w.items); if (!ids.length) return;
+  const load = muscleLoad(w.items, 'done'), top = Object.keys(load).sort((a, b) => load[b] - load[a]).slice(0, 3).map(m => MUSCLES[m].toLowerCase());
+  modal({title:'Cool Down', body:`<p style="margin-top:0">About ${guideMins(ids)} minutes of easy movement and stretches, picked for what you just trained: <b>${top.join(', ')}</b>.</p>
+    ${guideOL(ids)}<p class="muted" style="font-size:13px">Your rewards are already saved. Stretch until you feel a mild pull, never pain, and don't bounce.</p>`,
+    btns:[{label:'Skip'}, {label:'Guided cool-down', primary:true, fn:() => startCool(ids)}]});
+}
+function startCool(ids){
+  if (S.workout) return;
+  S.cool = {list:ids, i:0, at:Date.now()}; markGuide(ids); T = null; startCoolStep();
+  tab = 'gates'; save(); keepAwake(true); render(); window.scrollTo(0,0);
+}
+function startCoolStep(){ const c = S.cool; if (c && c.list[c.i]) guideTimer('cool', c.list[c.i]); }
+function nextCool(){
+  const c = S.cool; if (!c) return;
+  c.i++; T = null;
+  if (c.i >= c.list.length){ endCool(true); return; }
+  startCoolStep(); save(); render();
+}
+function endCool(finished){
+  S.cool = null; T = null; keepAwake(false); tab = 'status'; save(); render(); window.scrollTo(0,0);
+  if (finished) modal({title:'Cool-Down Complete', body:'<div class="center"><p style="font-size:18px;margin:6px 0">Recovery is part of the training.</p><p class="muted">Drink some water and get some rest, Player.</p></div>'});
+}
+function cleanCool(st){
+  const c = st && st.cool; if (!c) return;
+  if (st.workout || !Array.isArray(c.list) || c.list.some(id => !GM[id]) || !(c.i >= 0 && c.i < c.list.length) || !(Date.now() - c.at < COOL_MAX_AGE)) st.cool = null;
+}
+function renderCool(){
+  const c = S.cool, L = c.list; if (!(T && T.kind === 'cool')) startCoolStep();
+  const last = c.i === L.length - 1;
+  return `<div class="panel sys">${guideCard(L[c.i], `Cool-down ${c.i+1} of ${L.length}`, `<button class="grow" data-a="coolend">End</button><button class="grow primary" data-a="coolnext">${last ? 'Finish' : 'Next stretch'}</button>`)}</div>
+    <div class="panel">${L.map((id, i) => `<div class="exi" style="${i === c.i ? 'color:var(--glow)' : ''}"><div class="grow"><b>${GM[id].n}</b><div class="muted">${guideSecs(GM[id])} s${GM[id].sides ? ' · both sides' : ''}</div></div><span class="num ${i < c.i ? 'done' : 'muted'}">${i < c.i ? '✓' : ''}</span></div>`).join('')}</div>
+    <p class="muted center" style="font-size:13px">Mild pull, never pain. No bouncing. Keep breathing.</p>`;
+}
+// ---------- the animation inside the panel (separate from the How-to pop-up, so both can run) ----------
+let GUIDE_RUN = null;
+function guideSpec(id){
+  const x = GM[id], key = x.demo || id, sp = fixFeet(softenSpec(x.demo ? DEMO[x.demo]() : x.a(), key), key);
+  sp.id = key; if (DEMO_KEEP.includes(key)) sp.legacy = true; return sp;
+}
+function syncGuide(){
+  const el = document.getElementById('gdemo'); if (!el){ GUIDE_RUN = null; return; }
+  const id = el.dataset.g; if (!GM[id]) return;
+  const draw = run => { const e = document.getElementById('gdemo'); if (e) e.innerHTML = DEMO_DEFS.replace('dglow', 'gglow') + demoSVG(run.spec, performance.now() - run.t0).replace('#dglow', '#gglow'); };
+  if (GUIDE_RUN && GUIDE_RUN.id === id){ draw(GUIDE_RUN); return; }   // same move: keep its place in the loop
+  const run = GUIDE_RUN = {id, spec:guideSpec(id), t0:performance.now()};
+  const loop = () => { if (GUIDE_RUN !== run) return; requestAnimationFrame(loop); try { draw(run); } catch(e){ console.log('guide frame skipped', e); } };
+  loop();
 }
 
 /* ================= HOW-TO TEXT ================= */
@@ -3489,9 +3809,9 @@ function render(){
   const p = S.p, r = rankIdx(p.level);
   top.innerHTML = `<div class="logo">ASCEND</div><div class="row" style="gap:6px"><div class="pill" style="color:var(--gold);border-color:#5a4a1f">${COIN} ${p.gold.toLocaleString()}</div>${vacActive() ? '<div class="pill" style="color:#67e8f9;border-color:#1f6f8b" title="Vacation mode">🏖</div>' : ''}<div class="pill">Lv ${p.level} · <b style="color:${RANK_COLORS[r]}">${RANKS[r]}</b></div></div>`;
   const questDot = S.quest && !S.quest.claimed && !S.quest.skipped && !onVacation();
-  nav.innerHTML = [['status','Status'],['quest','Quest'],['gates',S.workout?'In Gate':'Gates'],['shop','Shop'],['log','Log'],['settings','Settings']]
+  nav.innerHTML = [['status','Status'],['quest','Quest'],['gates',S.workout?'In Gate':S.cool?'Cool-down':'Gates'],['shop','Shop'],['log','Log'],['settings','Settings']]
     .map(([k,l]) => `<button data-a="tab" data-t="${k}" class="${tab===k||(tab==='avatar'&&k==='status')?'on':''}">${ICON[k]}${k==='quest'&&questDot?'<span class="dot"></span>':''}${l}</button>`).join('');
-  const fn = {status:renderStatus, avatar:renderAvatar, quest:renderQuest, shop:renderShop, gates:S.workout?renderWorkout:renderGates, log:renderLog, settings:renderSettings}[tab];
+  const fn = {status:renderStatus, avatar:renderAvatar, quest:renderQuest, shop:renderShop, gates:S.workout?renderWorkout:S.cool?renderCool:renderGates, log:renderLog, settings:renderSettings}[tab];
   // Keep horizontal chip rows (Shop tabs, Library filters...) where the player left them across re-renders.
   const keep = {}; v.querySelectorAll('.scrollchips').forEach((el, i) => keep[i] = el.scrollLeft);
   const sameView = render.last === tab; render.last = tab;
@@ -3502,6 +3822,7 @@ function render(){
     if (on){ const l = on.offsetLeft - el.offsetLeft, r = l + on.offsetWidth;
       if (l < el.scrollLeft) el.scrollLeft = l - 8; else if (r > el.scrollLeft + el.clientWidth) el.scrollLeft = r - el.clientWidth + 8; }
   });
+  syncGuide();
   tick();
 }
 
@@ -3562,7 +3883,7 @@ function renderStatus(){
     <div class="row between mt"><span>Boss Keys</span><b style="color:${p.bossQueue.length?'#ff9f43':'var(--dim)'}">🗝 ${p.bossQueue.length}</b></div>
     <div class="row mt" style="gap:8px">
       ${onVacation()?`<button class="grow" data-a="tab" data-t="settings">🏖 On vacation · Settings</button>`:q&&!q.claimed&&!q.skipped?`<button class="grow primary" data-a="tab" data-t="quest">Open Daily Quest</button>`:''}
-      <button class="grow ${q&&!q.claimed&&!q.skipped?'':'primary'}" data-a="tab" data-t="gates" ${onVacation()?'hidden':''}>${S.workout?'Return to Gate':'Enter a Gate'}</button>
+      <button class="grow ${q&&!q.claimed&&!q.skipped?'':'primary'}" data-a="tab" data-t="gates" ${onVacation()?'hidden':''}>${S.workout?'Return to Gate':S.cool?'Return to Cool-down':'Enter a Gate'}</button>
     </div>
   </div>`;
 }
@@ -3629,8 +3950,8 @@ function renderGates(){
     <div class="splitinfo">${(S.settings.setsMode||'auto') === 'auto' ? '<b>Auto:</b> 4 sets for compound moves that work several muscles, 3 for single-muscle moves.' : `<b>${S.settings.setsMode} sets</b> on every exercise.`} E-Rank Gates always use 2 sets. XP and gold scale with your total work (sets × reps) compared with the rank's standard (up to +33%).</div>
     <label>Reps <span class="muted">(D–S ranks)</span></label>
     <div class="chips">${[['auto','Auto'],['strength','Strength 6–8'],['muscle','Muscle 8–12'],['endurance','Endurance 12–15']].map(([k,l]) => `<button class="chip ${(S.settings.repsMode||'auto')===k?'on':''}" data-a="repsmode" data-v="${k}">${l}</button>`).join('')}</div>
-    <div class="splitinfo">${{auto:'<b>Auto:</b> weighted lifts get 12 reps on 3-set exercises and 10 on 4-set ones. Bodyweight and timed moves follow your rank, since their reps are what makes higher ranks harder.',
-      strength:'<b>Strength:</b> 7 reps on rep-based moves. Use a heavier weight.', muscle:'<b>Muscle:</b> 10 reps on rep-based moves.', endurance:'<b>Endurance:</b> 14 reps on rep-based moves.'}[S.settings.repsMode||'auto']} Skill moves (like pistol squats) and timed moves keep rank targets. Tap any reps in the preview to set your own; picking a mode resets them.
+    <div class="splitinfo">${{auto:'<b>Auto:</b> weighted lifts get 12 reps on 3-set exercises and 10 on 4-set ones. Bodyweight moves follow your rank; when Auto sets adds an extra set, their reps drop by about 20% to balance it. Timed moves follow your rank.',
+      strength:'<b>Strength:</b> 7 reps on rep-based moves. Use a heavier weight.', muscle:'<b>Muscle:</b> 10 reps on rep-based moves.', endurance:'<b>Endurance:</b> 14 reps on rep-based moves.'}[S.settings.repsMode||'auto']} ${(S.settings.repsMode||'auto') === 'auto' ? '' : 'Skill moves (like pistol squats) and timed moves keep rank targets. '}Tap any reps in the preview to set your own; picking a mode resets them.
       <div style="margin-top:6px">XP and gold follow your total work compared with the rank's standard. Weighted lifts count fully from 5 to 15 reps. An exercise under half its standard (under 5 reps for weighted lifts) doesn't count. Max +33%; a Gate under 50% overall counts as practice.</div></div>
     <label>Rest between sets</label>
     <div class="chips">${[30,45,60,90,120,150,180,210,240].map(sec => `<button class="chip ${S.settings.rest===sec?'on':''}" data-a="rest" data-s="${sec}">${sec < 60 ? sec+'s' : Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')}</button>`).join('')}</div>
@@ -3773,10 +4094,8 @@ function renderWorkout(){
   const finText = it.fin ? `<p style="font-weight:700;margin:4px 0 8px">${e.unit === 'sec' ? `Give it everything for the full ${it.target} seconds!` : `As many reps as you can in ${it.target} seconds!`}</p>` : '';
   let main;
   if (w.warm){
-    const L = warmList(w), step = L[w.warm.i] || L[L.length-1];
-    main = `<div class="center"><div class="h">Warm-up ${w.warm.i+1} of ${L.length}</div><div style="font-size:22px;font-weight:800;margin:6px 0">${step[0]}</div>
-      <div class="timer" id="tval"></div><div class="bar"><i id="tbar"></i></div>
-      <div class="row mt" style="gap:8px"><button class="grow" data-a="warmnext">Next move</button><button class="grow primary" data-a="warmskip">Start workout</button></div></div>`;
+    const L = warmList(w);
+    main = guideCard(L[w.warm.i] || L[L.length-1], `Warm-up ${w.warm.i+1} of ${L.length}`, '<button class="grow" data-a="warmnext">Next move</button><button class="grow primary" data-a="warmskip">Start workout</button>');
   } else if (T && T.kind === 'rest'){
     const nx = w.items[w.idx], ne = EXM[nx.id];
     main = `<div class="center"><div class="h">Rest</div><div class="timer" id="tval"></div><div class="bar"><i id="tbar"></i></div>
@@ -4149,7 +4468,8 @@ const A = {
     if (onVacation()) return;
     const d = S.draft; if (!d) return;
     if (d.boss && !hasBossKey(d.boss)) return;
-    modal({title:'Warm Up First', body:warmBody(d.items), btns:[{label:'Skip', fn:() => startGate(false)}, {label:'Guided warm-up', primary:true, fn:() => startGate(true)}]});
+    const wu = buildWarm(d.items);
+    modal({title:'Warm Up First', body:warmBody(d.items, wu), btns:[{label:'Skip', fn:() => startGate(false)}, {label:'Guided warm-up', primary:true, fn:() => startGate(true, wu)}]});
   },
   bossgen: () => { if (!onVacation()) generateBoss(); },
   boost: d => {
@@ -4185,6 +4505,8 @@ const A = {
   },
   bosscancel: () => { S.draft = null; save(); render(); },
   warmnext: () => { const w = S.workout; if (!w || !w.warm) return; w.warm.i++; T = null; startWarmStep(); save(); render(); },
+  coolnext: () => nextCool(),
+  coolend: () => endCool(false),
   warmskip: () => { const w = S.workout; if (!w) return; w.warm = null; T = null; save(); render(); },
   setdone: () => completeSet(),
   worktimer: () => { const it = S.workout.items[S.workout.idx]; T = {kind:'work', endAt:Date.now() + it.target*1000, total:it.target}; render(); },
@@ -4253,7 +4575,7 @@ function importSave(text){
     const s = JSON.parse(text);
     if (!s || !s.v || !s.p || typeof s.p.level !== 'number') throw new Error('bad');
     confirmBox('Import save?', `<p>Replace current progress with <b>${esc(s.p.name)}</b> — Lv ${s.p.level}?</p>`, 'Import', () => {
-      S = mergeSave(s); migrateBossQueue(S); migrateRepsMode(S); try { migrateGateStats(S); } catch(e){} T = null; save(); rollover(); tab = 'status'; render();
+      S = mergeSave(s); migrateBossQueue(S); migrateRepsMode(S); try { migrateGateStats(S); } catch(e){} cleanCool(S); T = null; save(); rollover(); tab = 'status'; render();
       modal({title:'Imported', body:'<p>Save loaded.</p>'});
     });
   } catch(e){ modal({title:'Import failed', cls:'bad', body:"<p>That doesn't look like an Ascend save.</p>"}); }
@@ -4284,7 +4606,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target.id === 'nm') A.register();
 });
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible'){ rollover(); render(); if (S.workout) keepAwake(true); }
+  if (document.visibilityState === 'visible'){ rollover(); cleanCool(S); render(); if (S.workout || S.cool) keepAwake(true); }
 });
 
 /* ================= BOOT ================= */
@@ -4294,8 +4616,9 @@ try { migrateGateStats(S); } catch(e){ console.log('gate records migration faile
 (S.customEx || []).forEach(c => { try { registerCustom(c); } catch(e){ console.log('custom exercise skipped', e); } });
 if (S.p && !S.p.physStage) S.p.physStage = physique();
 if (S.p && !Array.isArray(S.p.bossQueue)){ S.p.bossQueue = []; S.p.keysGranted = S.p.keysGranted || 0; }
+cleanCool(S);
 rollover();
-if (S.workout) keepAwake(true);
+if (S.workout || S.cool) keepAwake(true);
 render();
 if (S._keyNotice){ const n = S._keyNotice; delete S._keyNotice; save();
   modal({title:'System Notice', cls:'gold', body:`<div class="center"><div class="big" style="color:#ff9f43">🗝 ×${n}</div><p>Boss Battles have arrived! You earned <b>${n} Boss Key${n>1?'s':''}</b> for the levels you've already reached (one every 5 levels).</p><p class="muted">Find your first boss at the top of the Gates tab.</p></div>`}); }
