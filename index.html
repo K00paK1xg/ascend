@@ -154,6 +154,10 @@ nav#tabs .dot{position:absolute;margin-left:18px;width:8px;height:8px;border-rad
 .mythtag{font-weight:800;background:linear-gradient(90deg,#ffd166,#7dd3fc,#f0abfc);-webkit-background-clip:text;background-clip:text;color:transparent}
 .updbar{position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:60;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:14px;background:#0b1630;border:1px solid var(--glow);box-shadow:0 0 18px #4fd1ff44;font-weight:700}
 .repbtn{font:inherit;font-size:inherit;color:var(--glow);background:none;border:0;border-bottom:1px dashed var(--glow);border-radius:0;padding:0}
+@keyframes swipeInR{from{transform:translateX(36px);opacity:.35}to{transform:none;opacity:1}}
+@keyframes swipeInL{from{transform:translateX(-36px);opacity:.35}to{transform:none;opacity:1}}
+.swR{animation:swipeInR .18s ease-out}.swL{animation:swipeInL .18s ease-out}
+@media (prefers-reduced-motion:reduce){.swR,.swL{animation:none}}
 </style>
 </head>
 <body>
@@ -230,7 +234,7 @@ const SHOP = [
    desc:'+30 seconds of rest between sets for one boss fight. Used up when the fight starts.', where:'Use it from a boss preview.'}
 ];
 // Bonus caps: all gear, sets, pets and rings together. Consumables are one-time and sit outside the cap.
-const APP_VERSION = '3.11.3';
+const APP_VERSION = '3.12.0';
 const XP_CAP = 30, GOLD_CAP = 40, REST_CAP = 40;
 const MYTHIC_LV = 100;
 const SHOPM = {}; SHOP.forEach(i => SHOPM[i.id] = i);
@@ -4957,6 +4961,49 @@ document.addEventListener('click', e => {
   const el = e.target.closest('[data-a]');
   if (el && !el.disabled && A[el.dataset.a]) A[el.dataset.a](el.dataset, el);
 });
+/* ---------- swiping ---------- */
+// On a main page, swipe left or right for the next or previous tab. On a sub-page, swipe right to go back.
+// Never during a Gate, boss fight or cool-down, or in a form being filled in, so nothing is left by accident.
+const TAB_ORDER = ['status','quest','gates','shop','log','settings'];
+function swipeAction(dir){   // dir: 1 = swiped left (next), -1 = swiped right (previous / back). Returns what to do, or null.
+  if (!S.p || MQ.length) return null;
+  const back = fn => dir < 0 ? fn : null;
+  if (tab === 'avatar') return back(() => A.tab({t:'status'}));
+  if (tab === 'log' && bodyView){
+    const F = BF, b = bodyData();
+    if (F && (F.dirtyW || F.dirtyH || F.dirtyG || F.unit !== b.unit)) return null;
+    return back(() => bodyEdit && b.w.length ? A.bodycancel() : A.bodyclose());
+  }
+  if (tab === 'gates'){
+    if (S.workout || S.cool) return null;
+    if ((gatesView === 'builder' && PE) || (gatesView === 'create' && CE)) return null;
+    if (gatesView === 'library' && LIBCTX.mode !== 'browse') return back(() => A.libdone());
+    if (gatesView === 'plans' || gatesView === 'library') return back(() => A.gview({v:'quick'}));
+  }
+  const t = TAB_ORDER[TAB_ORDER.indexOf(tab) + dir];
+  return TAB_ORDER.includes(tab) && t ? () => { if (t === 'gates') gatesView = 'quick'; A.tab({t}); } : null;
+}
+let SW = null;
+document.addEventListener('touchstart', e => {
+  SW = null; if (e.touches.length !== 1) return;
+  const el = e.target, p = e.touches[0]; if (!el.closest || el.closest('#modal,#tabs,.updbar') || el === document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return;
+  const row = el.closest('.scrollchips'); if (row && row.scrollWidth > row.clientWidth + 2) return;   // rows that scroll sideways keep their own swipe
+  const app = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+  if (!app && (p.clientX < 24 || p.clientX > innerWidth - 24)) return;   // in a browser tab, the screen edges belong to the browser
+  SW = {x:p.clientX, y:p.clientY, t:Date.now()};
+}, {passive:true});
+document.addEventListener('touchmove', e => { if (SW && e.touches.length !== 1) SW = null; }, {passive:true});
+document.addEventListener('touchcancel', () => { SW = null; }, {passive:true});
+document.addEventListener('touchend', e => {
+  const s = SW; SW = null; if (!s || !e.changedTouches.length) return;
+  const p = e.changedTouches[0], dx = p.clientX - s.x, dy = p.clientY - s.y;
+  if (Math.abs(dx) < 60 || Math.abs(dx) < 2*Math.abs(dy) || Date.now() - s.t > 700) return;
+  const f = document.activeElement; if (f && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName)) return;
+  const dir = dx < 0 ? 1 : -1, go = swipeAction(dir); if (!go) return;
+  go();
+  const v = $('#view'), c = dir > 0 ? 'swR' : 'swL'; v.classList.remove('swR', 'swL'); void v.offsetWidth; v.classList.add(c);
+  setTimeout(() => v.classList.remove(c), 220);
+}, {passive:true});
 document.addEventListener('input', e => {
   const bf = e.target.dataset && e.target.dataset.bf;
   if (bf && BF){ BF[bf] = e.target.value; BF[bf === 'goal' ? 'dirtyG' : bf === 'w' ? 'dirtyW' : 'dirtyH'] = true; BF.err = ''; const er = $('#bferr'); if (er) er.hidden = true; }
