@@ -94,6 +94,16 @@ nav#tabs .dot{position:absolute;margin-left:18px;width:8px;height:8px;border-rad
 .gsn{text-align:right;font-variant-numeric:tabular-nums}
 .kpi div{background:#071020;border:1px solid var(--line);border-radius:10px;padding:10px}
 .kpi b{display:block;font-size:22px}
+.mbox.foodm{padding-bottom:0}.mbox.foodm .mbtns{position:sticky;bottom:0;margin:16px -18px 0;padding:12px 18px;background:#0a1222;border-top:1px solid var(--line)}
+.foodmsg{position:sticky;top:-18px;z-index:2}.foodmsg p{background:#0f1e3a;padding:10px 0}
+.foodg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.foodb{text-align:left;padding:8px 10px;min-width:0;overflow-wrap:anywhere}
+.foodb b{display:block;font-size:14px;line-height:1.25}.foodb span{display:block;font-size:12px;color:var(--dim);margin-top:2px}
+.fln{flex:1;min-width:0;text-align:left;background:none;border:0;padding:2px 0;overflow-wrap:anywhere}.fln>span:last-child:not(.tag){display:block;font-size:12px;color:var(--dim);margin-top:2px}
+.flb{color:var(--glow);font-size:13px}
+.fll{color:var(--glow);margin:14px 0 0}.fll:first-child{margin-top:0}
+#flmsg{position:sticky;top:calc(env(safe-area-inset-top) + 6px);z-index:3}#flmsg p{margin:0 0 8px;padding:10px 12px;background:#0f1e3a;border:1px solid var(--good);border-radius:10px;color:var(--good);font-weight:700;font-size:14px}
+.food4{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.food4 div{background:#071020;border:1px solid var(--line);border-radius:10px;padding:8px 4px;text-align:center}.food4 b{display:block;font-size:16px}.food4 .muted{font-size:12px}
 .msets{margin-top:6px;display:grid;grid-template-columns:1fr 1fr;gap:10px 18px;font-size:14px}
 .msets>div{display:grid;grid-template-columns:1fr auto;gap:4px}
 .msets>div>i{grid-column:1/-1;display:block;height:5px;background:#071020;border-radius:99px;overflow:hidden}
@@ -273,7 +283,7 @@ const SHOP = [
    desc:'+30 seconds of rest between sets for one boss fight. Used up when the fight starts.', where:'Use it from a boss preview.'}
 ];
 // Bonus caps: all gear, sets, pets and rings together. Consumables are one-time and sit outside the cap.
-const APP_VERSION = '3.23.0';
+const APP_VERSION = '3.27.0';
 const XP_CAP = 30, GOLD_CAP = 40, REST_CAP = 40;
 const MYTHIC_LV = 100;
 const SHOPM = {}; SHOP.forEach(i => SHOPM[i.id] = i);
@@ -4258,7 +4268,7 @@ function drawModal(){
   const btns = o.btns || [{label:'OK', primary:true}];
   m.hidden = false;
   m.innerHTML = `<div class="mbox ${o.cls||''}" ${o.tint ? `style="--bt:${o.tint}"` : ''} role="dialog"><div class="h">${o.title}</div><div class="mbody">${o.body}</div><div class="mbtns">${btns.map((b,i) => `<button class="${b.primary?'primary':''} ${b.danger?'danger':''}" data-mi="${i}">${b.label}</button>`).join('')}</div></div>`;
-  const inp = m.querySelector('input,textarea'); if (inp) setTimeout(() => inp.focus(), 50);
+  const inp = m.querySelector('input,textarea'); if (inp && !o.nofocus) setTimeout(() => inp.focus(), 50);
   if (o.demo) startDemo(o.demo);
   if (o.poses) schedulePoses(o);
 }
@@ -4351,6 +4361,7 @@ function renderStatus(){
     </div>
     <div class="mt"><div class="row between muted num"><span>XP</span><span>${p.xp} / ${need}</span></div><div class="bar"><i style="width:${100*p.xp/need}%"></i></div><div class="muted" style="margin-top:6px;font-size:12px">${next}</div>${comebackLine()}</div>
   </div>
+  ${foodCard()}
   <div class="panel">
     <div class="row between"><div class="h" style="margin:0">Stats</div>${p.points?`<span class="pill" style="color:var(--gold);border-color:var(--gold)">${p.points} points to assign</span>`:''}</div>
     ${['STR','AGI','VIT'].map(k => `<div class="stat"><div><b>${k}</b> <span class="muted" style="font-size:12px">${STAT_INFO[k]}</span></div><div class="row"><b class="num">${Math.floor(p.stats[k])}</b>${p.points?`<button class="sm" data-a="alloc" data-s="${k}">+</button>`:''}</div></div>`).join('')}
@@ -4891,8 +4902,9 @@ function bodySave(){
   b.unit = F.unit; b.h = h;
   if (F.first) putWeight(b, todayStr(), w);
   if (goal !== b.goal){ b.goal = goal; b.start = goal == null ? null : bodyLast(b); }
-  BF = null; bodyEdit = false; save(); render(); window.scrollTo(0,0);
+  BF = null; bodyEdit = false; foodReturn(); save(); render(); window.scrollTo(0,0);
 }
+function foodReturn(){ if (foodAfterBody){ foodAfterBody = false; bodyView = bodyEdit = false; foodView = true; } }   // came here from the food log to add height and weight
 function putWeight(b, d, kg){ b.w = b.w.filter(x => x.d !== d); b.w.push({d, kg:Math.round(kg*1000)/1000}); b.w.sort((x, y) => x.d < y.d ? -1 : 1); }
 function bodyLogModal(err, val, date){
   const b = bodyData(), u = b.unit, t = todayStr();
@@ -4934,9 +4946,9 @@ function bodySuggest(){
 }
 const BODY_ACTIONS = {
   bodyopen: () => { bodyView = true; bodyEdit = false; bodyAll = pbAll = false; BF = null; render(); window.scrollTo(0,0); },
-  bodyclose: () => { bodyView = false; bodyEdit = false; BF = null; render(); window.scrollTo(0,0); },
+  bodyclose: () => { bodyView = false; bodyEdit = false; BF = null; foodReturn(); render(); window.scrollTo(0,0); },
   bodyedit: () => { bodyEdit = true; BF = null; render(); window.scrollTo(0,0); },
-  bodycancel: () => { bodyEdit = false; BF = null; render(); },
+  bodycancel: () => { bodyEdit = false; BF = null; foodReturn(); render(); },
   bodyrange: d => { bodyRange = d.r; render(); },
   pball: () => { pbAll = !pbAll; render(); },
   bodyall: () => { bodyAll = !bodyAll; render(); },
@@ -4958,6 +4970,566 @@ const BODY_ACTIONS = {
   bodydel: d => { const b = bodyData(), x = b.w.find(e => e.d === d.d); if (!x) return;
     confirmBox('Delete entry?', `<p>${wTxt(x.kg, b.unit)} on ${parseDay(x.d).toLocaleDateString(undefined, {month:'short', day:'numeric', year:'numeric'})}</p>`, 'Delete', () => { b.w = b.w.filter(e => e.d !== d.d); save(); render(); }, true); },
   bodywipe: () => confirmBox('Delete all body data?', '<p>Your height, weights, goals and graph will be removed. Your game progress stays.</p>', 'Delete', () => { delete S.body; BF = null; bodyEdit = false; bodyView = false; save(); render(); }, true)
+};
+
+/* ================= FOOD LOG ================= */
+// Optional, adults only, off until switched on. S.food = {on, targets, age, ageAt, sex, act, pace, card, d:{day:[entry]}, sum:{day:totals}, meals:[], t:{current targets}}.
+// Entry: {i:id, n:name, k:kcal or null, p:protein g, c, f}. Never affects XP, gold, stats, streaks or penalties.
+const FOOD_KEEP = 60, FOOD_SUMS = 400, KCAL_KG = 7700;
+const FOOD_LIFE = {sit:{n:'Mostly sitting', v:1.2}, feet:{n:'On my feet a lot', v:1.4}, labor:{n:'Physical job', v:1.6}};
+// Food library: category|name|serving|calories|protein|carbs|fat|fiber. Values from the USDA National Nutrient Database, scaled to the serving.
+const FOOD_CATS = {meat:'Meat', fish:'Fish', dairy:'Dairy & eggs', plant:'Beans & soy', grain:'Grains', fruit:'Fruit', veg:'Vegetables', nuts:'Nuts, fats & sauces', snack:'Snacks & sweets', meal:'Meals', drink:'Drinks'};
+const FOODS = `nuts|Almond butter|2 tbsp|196|7|6|18|3
+drink|Almond milk, unsweetened|1 cup|36|1|1|3|0
+nuts|Almonds|1 oz|162|6|6|14|4
+dairy|American cheese|1 slice|78|4|1|7|0
+fruit|Apple|1 medium|95|0|25|0|4
+drink|Apple juice|1 cup|114|0|28|0|0
+fruit|Applesauce, unsweetened|1 cup|102|0|27|0|3
+veg|Asparagus|1 cup cooked|40|4|7|0|4
+fruit|Avocado|½ fruit|160|2|9|15|7
+meat|Bacon|2 slices|75|5|0|6|0
+grain|Bagel|1 medium|289|11|56|2|2
+plant|Baked beans|½ cup|119|6|27|0|5
+fruit|Banana|1 medium|105|1|27|0|3
+meal|Bean burrito|1 burrito|225|7|36|7|0
+meat|Beef jerky|1 oz|115|9|3|7|1
+meal|Beef stew|1 cup|194|9|15|11|2
+meal|Beef taco, hard shell|1 taco|156|6|14|9|3
+meal|Beef taco, soft|1 taco|210|9|21|10|3
+drink|Beer|1 can (12 oz)|153|2|13|0|0
+veg|Bell pepper, red|1 medium|37|1|7|0|2
+meat|Bison, ground|4 oz cooked|202|29|0|10|0
+plant|Black beans|1 cup cooked|227|15|41|1|15
+fruit|Blackberries|1 cup|62|2|14|1|8
+fruit|Blueberries|1 cup|84|1|21|0|4
+grain|Bran flakes with raisins|1 cup|188|5|46|2|7
+veg|Broccoli|1 cup cooked|55|4|11|1|5
+grain|Brown rice|1 cup cooked|248|6|52|2|3
+snack|Brownie|1 square|227|3|36|9|1
+veg|Brussels sprouts|1 cup cooked|56|4|11|1|4
+grain|Bulgur|1 cup cooked|151|6|34|0|8
+nuts|Butter|1 tbsp|102|0|0|12|0
+veg|Butternut squash|1 cup cooked|82|2|22|0|7
+veg|Cabbage|1 cup raw|22|1|5|0|2
+fruit|Cantaloupe|1 cup|54|1|13|0|1
+veg|Carrots|1 cup|52|1|12|0|4
+nuts|Cashews|1 oz|161|4|9|13|1
+fish|Catfish|4 oz cooked|163|21|0|8|0
+veg|Cauliflower|1 cup cooked|29|2|5|1|3
+veg|Celery|1 cup|16|1|3|0|2
+dairy|Cheddar cheese|1 oz|113|6|1|9|0
+meal|Cheese pizza|1 slice|285|12|36|10|2
+meal|Cheeseburger|1 sandwich|367|20|33|18|2
+snack|Cheesecake|1 slice|257|4|20|18|0
+fruit|Cherries|1 cup|87|1|22|0|3
+nuts|Chia seeds|1 oz|136|5|12|9|10
+meat|Chicken breast|4 oz cooked|186|35|0|4|0
+meat|Chicken drumstick, with skin|1 drumstick|201|25|0|11|0
+meal|Chicken noodle soup|1 cup|60|3|7|2|1
+meal|Chicken nuggets|6 pieces|313|17|19|19|1
+meal|Chicken quesadilla|1 quesadilla|529|27|43|27|3
+meal|Chicken taco, soft|1 taco|185|13|19|6|1
+meat|Chicken thigh, skinless|4 oz cooked|202|28|0|9|0
+meat|Chicken wings, with skin|3 wings|259|24|0|17|0
+plant|Chickpeas|1 cup cooked|269|15|45|4|12
+meal|Chili with beans|1 cup|259|14|32|8|8
+snack|Chocolate chip cookies|2 medium|144|2|22|6|1
+dairy|Chocolate milk, 2%|1 cup|190|7|30|5|2
+snack|Chocolate pudding|1 container|153|2|25|5|0
+nuts|Coconut oil|1 tbsp|121|0|0|13|0
+drink|Coconut water|1 cup|46|2|9|0|3
+fish|Cod|4 oz cooked|119|26|0|1|0
+drink|Coffee, black|1 cup|2|0|0|0|0
+drink|Cola|1 can (12 oz)|155|0|38|1|0
+meal|Cold cut sub|6 inch|417|21|40|20|2
+meal|Coleslaw|½ cup|146|1|14|9|2
+veg|Corn|1 cup|134|4|32|1|4
+grain|Corn flakes|1 cup|100|2|24|0|1
+grain|Corn tortilla|2 small|105|3|21|1|3
+dairy|Cottage cheese, 2%|1 cup|183|24|11|5|0
+grain|Couscous|1 cup cooked|176|6|36|0|2
+fish|Crab|4 oz cooked|94|20|0|1|0
+dairy|Cream cheese|1 tbsp|51|1|1|5|0
+meal|Crispy chicken sandwich|1 sandwich|468|30|39|21|3
+grain|Croissant|1 medium|231|5|26|12|1
+veg|Cucumber|1 cup|16|1|4|0|1
+snack|Dark chocolate, 70–85%|1 oz|167|2|13|12|3
+fruit|Dates, medjool|1 date|66|0|18|0|2
+meal|Double hamburger|1 large|540|34|40|27|0
+snack|Doughnut, glazed|1 medium|242|4|27|14|1
+fruit|Dried cranberries|¼ cup|123|0|33|0|2
+plant|Edamame|1 cup|188|18|14|8|8
+dairy|Egg|1 large|78|6|1|5|0
+grain|Egg noodles|1 cup cooked|221|7|40|3|2
+meal|Egg roll, pork|1 roll|189|8|25|6|2
+dairy|Egg white|1 large|17|4|0|0|0
+veg|Eggplant|1 cup cooked|35|1|9|0|2
+grain|English muffin|1 muffin|134|4|26|1|2
+dairy|Feta|1 oz|74|4|1|6|0
+fish|Fish sticks|3 sticks|233|9|18|14|1
+nuts|Flaxseed, ground|1 tbsp|37|1|2|3|2
+grain|Flour tortilla|1 medium (8 in)|147|4|24|4|2
+meal|French fries|1 medium|365|4|48|17|4
+meal|Fried chicken breast|1 breast|467|48|12|25|0
+meal|Fried rice|1 cup|238|6|45|4|2
+snack|Graham crackers|2 crackers|129|2|23|3|1
+grain|Granola|½ cup|298|8|33|15|5
+snack|Granola bar|1 bar|132|3|18|6|1
+fruit|Grapefruit|½ fruit|52|1|13|0|2
+fruit|Grapes|1 cup|104|1|27|0|1
+dairy|Greek yogurt, plain nonfat|6 oz|100|17|6|1|0
+dairy|Greek yogurt, plain whole|6 oz|165|15|7|8|0
+veg|Green beans|1 cup cooked|44|2|10|0|4
+meal|Grilled chicken sandwich|1 sandwich|419|40|39|11|2
+meat|Ground beef 80%|4 oz cooked|305|29|0|20|0
+meat|Ground beef 85%|4 oz cooked|282|29|0|17|0
+meat|Ground beef 93%|4 oz cooked|218|30|0|10|0
+meat|Ground chicken|4 oz cooked|214|26|0|12|0
+meat|Ground turkey 93%|4 oz cooked|234|29|0|13|0
+fish|Halibut|4 oz cooked|125|25|0|2|0
+meat|Ham deli slices|2 oz|91|9|2|5|1
+grain|Hamburger bun|1 bun|123|4|22|2|1
+meal|Hamburger, plain|1 sandwich|232|13|25|9|1
+meal|Hash brown patty|1 patty|144|1|15|9|1
+snack|Honey|1 tbsp|64|0|17|0|0
+meat|Hot dog, beef|1 link|148|5|1|14|0
+plant|Hummus|2 tbsp|50|2|4|3|2
+snack|Ice cream, vanilla|½ cup|137|2|16|7|0
+meat|Italian sausage|1 link|286|16|4|23|0
+snack|Jam|1 tbsp|56|0|14|0|0
+veg|Kale, raw|2 cups|21|2|4|0|2
+dairy|Kefir, plain low fat|1 cup|100|9|11|2|0
+nuts|Ketchup|1 tbsp|17|0|5|0|0
+plant|Kidney beans|1 cup cooked|225|15|40|1|13
+veg|Kimchi|½ cup|11|1|2|0|1
+fruit|Kiwi|1 fruit|42|1|10|0|2
+meat|Lamb|4 oz cooked|205|31|0|8|0
+meal|Lasagna with meat|1 cup|324|17|37|12|4
+plant|Lentils|1 cup cooked|226|18|39|1|16
+veg|Lettuce, romaine|2 cups|16|1|3|0|2
+fish|Lobster|4 oz cooked|101|21|0|1|0
+meal|Macaroni and cheese, boxed|1 cup|310|13|44|9|2
+fruit|Mango|1 cup|99|1|25|1|3
+veg|Mashed potatoes|1 cup|237|4|35|9|3
+nuts|Mayonnaise|1 tbsp|94|0|0|10|0
+snack|Milk chocolate|1 bar|235|3|26|13|1
+dairy|Milk, 1%|1 cup|102|8|12|2|0
+dairy|Milk, 2%|1 cup|122|8|12|5|0
+dairy|Milk, skim|1 cup|83|8|12|0|0
+dairy|Milk, whole|1 cup|149|8|12|8|0
+nuts|Mixed nuts|1 oz|166|5|7|14|3
+dairy|Mozzarella, part skim|1 oz|71|7|1|4|0
+veg|Mushrooms|1 cup raw|15|2|2|0|1
+grain|Oatmeal|1 cup cooked|166|6|28|4|4
+nuts|Olive oil|1 tbsp|119|0|0|14|0
+veg|Onion|1 medium|44|1|10|0|2
+meal|Onion rings|1 order|481|5|51|30|3
+fruit|Orange|1 medium|62|1|15|0|3
+drink|Orange juice|1 cup|122|2|29|0|1
+grain|Pancakes|2 (4 in)|173|5|22|7|0
+dairy|Parmesan, grated|1 tbsp|21|1|1|1|0
+grain|Pasta|1 cup cooked|196|7|38|1|2
+grain|Pasta, whole wheat|1 cup cooked|174|7|35|2|5
+fruit|Peach|1 medium|58|1|14|0|2
+nuts|Peanut butter|2 tbsp|191|7|7|16|2
+nuts|Peanuts|1 oz|164|7|6|14|2
+fruit|Pear|1 medium|101|1|27|0|6
+veg|Peas|1 cup cooked|125|8|23|0|7
+nuts|Pecans|1 oz|193|3|4|20|3
+meal|Pepperoni pizza|1 slice|313|13|35|13|3
+fruit|Pineapple|1 cup|82|1|22|0|2
+plant|Pinto beans|1 cup cooked|245|15|45|1|15
+nuts|Pistachios|1 oz|159|6|8|13|3
+grain|Pita, white|1 large|165|5|33|1|1
+fruit|Plum|1 fruit|30|0|8|0|1
+snack|Popcorn, air-popped|3 cups|93|3|19|1|3
+meat|Pork chop|4 oz cooked|195|31|0|7|0
+meat|Pork ribs|4 oz cooked|330|26|0|24|0
+meat|Pork tenderloin|4 oz cooked|162|30|0|4|0
+snack|Potato chips|1 oz|150|2|15|10|1
+meal|Potato salad|½ cup|196|2|20|12|2
+veg|Potato, baked|1 medium|168|5|37|0|4
+snack|Pretzels|1 oz|108|3|23|1|1
+meat|Pulled pork with barbecue sauce|1 cup|418|33|47|11|3
+nuts|Pumpkin seeds|1 oz|161|8|4|14|2
+grain|Quinoa|1 cup cooked|222|8|39|4|5
+fruit|Raisins|1 small box|129|1|34|0|2
+nuts|Ranch dressing|2 tbsp|129|0|2|13|0
+fruit|Raspberries|1 cup|64|1|15|1|8
+plant|Refried beans|½ cup|100|6|16|1|6
+meat|Ribeye steak|4 oz cooked|264|32|0|14|0
+snack|Rice cakes|2 cakes|70|1|15|1|1
+grain|Rice noodles|1 cup cooked|190|3|42|0|2
+meat|Roast beef deli slices|2 oz|64|10|0|2|0
+meal|Roast beef sub|6 inch|296|23|39|5|1
+grain|Rolled oats, dry|½ cup|152|5|27|3|4
+grain|Rye bread|1 slice|83|3|15|1|2
+fish|Salmon, farmed|4 oz cooked|233|25|0|14|0
+fish|Salmon, smoked|3 oz|99|16|0|4|0
+fish|Salmon, sockeye|4 oz cooked|176|30|0|6|0
+nuts|Salsa|2 tbsp|10|1|2|0|1
+snack|Saltine crackers|5 crackers|62|1|11|1|0
+fish|Sardines, canned in oil|1 can, drained|191|23|0|11|0
+fish|Scallops|4 oz cooked|125|23|6|1|0
+dairy|Scrambled eggs|2 eggs|182|12|2|13|0
+fish|Shrimp|4 oz cooked|112|27|0|0|0
+meat|Sirloin steak|4 oz cooked|207|35|0|7|0
+nuts|Sour cream|2 tbsp|48|1|1|5|0
+plant|Soy milk, unsweetened|1 cup|80|7|4|4|1
+veg|Spinach, raw|2 cups|14|2|2|0|1
+drink|Sports drink|12 oz|95|0|24|0|0
+fruit|Strawberries|1 cup|49|1|12|0|3
+snack|Sugar|1 tsp|16|0|4|0|0
+nuts|Sunflower seeds|1 oz|163|5|7|14|3
+veg|Sweet potato, baked|1 medium|105|2|24|0|4
+dairy|Swiss cheese|1 oz|110|8|0|9|0
+fruit|Tangerine|1 small|40|1|10|0|1
+drink|Tea, unsweetened|1 cup|2|0|1|0|0
+plant|Tempeh|4 oz|217|23|9|12|0
+fish|Tilapia|4 oz cooked|145|30|0|3|0
+plant|Tofu, firm|½ cup|98|11|4|5|1
+veg|Tomato|1 medium|22|1|5|0|1
+meal|Tomato soup|1 cup|79|2|18|1|1
+snack|Tortilla chips|1 oz|132|2|19|6|2
+snack|Trail mix|¼ cup|176|5|17|11|0
+fish|Trout|4 oz cooked|190|27|0|8|0
+meal|Tuna salad|½ cup|191|16|10|9|0
+fish|Tuna steak|4 oz cooked|147|33|0|1|0
+meal|Tuna sub|6 inch|517|29|38|29|2
+fish|Tuna, canned in oil|3 oz, drained|168|25|0|7|0
+fish|Tuna, canned in water|1 can, drained|124|27|0|1|0
+meat|Turkey breast|4 oz cooked|166|34|0|2|0
+meat|Turkey deli slices|2 oz|56|9|1|1|0
+plant|Veggie burger|1 patty|124|11|10|4|3
+grain|Waffles, frozen|2 waffles|200|5|30|7|2
+nuts|Walnuts|1 oz|183|4|4|18|2
+fruit|Watermelon|1 cup|46|1|11|0|1
+dairy|Whey protein powder|1 scoop|106|23|2|0|1
+grain|White bread|1 slice|77|3|14|1|1
+grain|White rice|1 cup cooked|205|4|45|0|1
+grain|Whole wheat bread|1 slice|81|4|14|1|2
+drink|Wine, red|5 oz|125|0|4|0|0
+dairy|Yogurt, fruit low fat|6 oz|173|7|32|2|0
+dairy|Yogurt, plain low fat|1 cup|154|13|17|4|0
+veg|Zucchini|1 cup cooked|27|2|5|1|2`.split('\n').map(l => { const [cat, n, sv, k, p, c, f, fb] = l.split('|'); return {id:n.toLowerCase().replace(/[^a-z0-9]+/g, '-'), cat, n, sv, k:+k, p:+p, c:+c, f:+f, fb:+fb}; });
+const FOODM = {}; FOODS.forEach(x => FOODM[x.id] = x);
+const FOOD_HI = {p:['High protein', 10], fb:['High fiber', 5]};   // grams in one serving
+let foodLib = false, FL = {q:'', cat:'', hi:'', msg:''};
+let foodView = false, foodEdit = false, foodDay = null, foodAfterBody = false, FF = null, FA = null;
+function foodData(){
+  if (!S.food || typeof S.food !== 'object') S.food = {on:false};
+  const F = S.food; ['d','sum'].forEach(k => { if (!F[k] || typeof F[k] !== 'object') F[k] = {}; }); if (!Array.isArray(F.meals)) F.meals = []; if (!Array.isArray(F.rec)) F.rec = [];
+  return F;
+}
+const foodAge = F => F.age ? F.age + Math.max(0, Math.floor(daysBetween(F.ageAt || todayStr(), todayStr())/365.25)) : 0;
+const foodOn = () => !!(S.food && S.food.on && foodAge(S.food) >= 18);
+const dayAgo = (n, from) => { const b = parseDay(from || todayStr()); return todayStr(new Date(b.getFullYear(), b.getMonth(), b.getDate() - n)); };
+const fnum = v => { v = +v; return isFinite(v) && v > 0 ? v : 0; };
+const foodNum = n => Math.round(n).toLocaleString();
+function foodSum(day){
+  const F = foodData(), L = F.d[day]; if (!Array.isArray(L)) return F.sum[day] || {k:0, p:0, c:0, f:0, n:0, full:false};
+  const o = {k:0, p:0, c:0, f:0, n:L.length, full:L.length > 0, mac:L.length > 0};
+  L.forEach(e => { ['k','p','c','f'].forEach(x => o[x] += fnum(e[x])); if (e.k == null) o.full = false; if (e.c == null || e.f == null) o.mac = false; });
+  return o;
+}
+function foodPrune(){
+  const F = foodData(), old = dayAgo(FOOD_KEEP), gone = dayAgo(FOOD_SUMS);
+  Object.keys(F.d).forEach(d => { if (!F.d[d].length) delete F.d[d]; else if (d < old){ F.sum[d] = foodSum(d); delete F.d[d]; } });
+  Object.keys(F.sum).forEach(d => { if (d < gone) delete F.sum[d]; });
+}
+// ---------- targets ----------
+// Average training minutes a day over the last 4 weeks (a Daily Quest counts as 20). New players get a modest guess.
+function foodTrainMin(){
+  const t = trainData(), ks = Object.keys(t.d).sort(); if (!ks.length) return 20;
+  const span = Math.min(28, daysBetween(ks[0], todayStr()) + 1); if (span < 7) return 20;
+  let m = 0; for (let i = 0; i < span; i++){ const x = t.d[dayAgo(i)]; if (x) m += Math.min(120, (x.min || 0) + (x.q ? 20 : 0)); }
+  return m/span;
+}
+// Calories that would hold this player's weight, worked out from their own food and weight logs. Null until there's enough to go on.
+function foodLearned(b, formula){
+  const pace = bodyPace(b); if (pace == null) return null;
+  const last = b.w[b.w.length-1].d, today = todayStr(); if (daysBetween(last, today) > 14) return null;
+  let k = 0, n = 0;
+  for (let i = 0; i < 28; i++){ const d = dayAgo(i, last); if (d >= today) continue; const s = foodSum(d); if (s.full && s.k >= formula*0.6){ k += s.k; n++; } }   // half-logged days would make it guess low
+  return n < 14 ? null : clamp(k/n - pace*KCAL_KG/7, formula*0.8, formula*1.2);
+}
+function foodCalc(){
+  const F = foodData(), b = bodyData(), w = bodyLast(b), age = foodAge(F); if (!F.targets || age < 18 || !b.h || w == null) return null;
+  const rmr = 10*w + 6.25*b.h - 5*age + (F.sex === 'm' ? 5 : F.sex === 'f' ? -161 : -78);   // Mifflin-St Jeor; the midpoint when sex is skipped
+  const formula = rmr*(FOOD_LIFE[F.act] || FOOD_LIFE.sit).v + 4*w*foodTrainMin()/60, own = foodLearned(b, formula), maint = own == null ? formula : (formula + own)/2;
+  const g = bodyGoalInfo(b), dir = !g || g.done || Math.abs(b.goal - w) < 0.5 ? 0 : Math.sign(b.goal - w), slow = F.pace === 'gentle', bmi = w/(b.h*b.h/10000);
+  let diff = 0;
+  if (dir < 0 && bmi > 18.5) diff = -Math.min(500, maint*0.2, w*(slow ? 0.0025 : 0.005)*KCAL_KG/7);
+  if (dir > 0) diff = Math.min(slow ? 150 : 300, maint*0.1);
+  const floor = Math.max(rmr, F.sex === 'f' ? 1200 : 1500);   // never suggest less than this
+  let kcal = Math.round((maint + diff)/50)*50; const low = kcal < floor; if (low) kcal = Math.ceil(floor/50)*50;
+  const ref = Math.min(w, 27.5*b.h*b.h/10000), p = Math.round(Math.min(ref*(dir < 0 ? 1.8 : 1.6), kcal*0.35/4)/5)*5, f = Math.round(kcal*0.3/9/5)*5, c = Math.max(0, Math.round((kcal - p*4 - f*9)/4/5)*5);
+  const gap = kcal - maint; return {d:todayStr(), w, kcal, p, c, f, maint:Math.round(maint/50)*50, dir, rate:dir && Math.sign(gap) === dir ? gap*7/KCAL_KG : 0, low, own:own != null, floor};
+}
+const foodKey = () => { const F = foodData(), b = bodyData(), g = bodyGoalInfo(b); return [F.targets, foodAge(F), F.sex, F.act, F.pace, b.h, b.goal, g && g.done].join('|'); };
+function foodTarget(){   // held steady for a week at a time, unless something it's based on changes
+  const F = foodData(), b = bodyData(), w = bodyLast(b), key = foodKey(), t = F.t;
+  if (t && t.key === key && w != null && Math.abs(t.w - w) < 1.5){ const n = daysBetween(t.d, todayStr()); if (n >= 0 && n < 7) return t; }
+  const x = foodCalc(); F.t = x ? Object.assign(x, {key}) : null; return F.t;
+}
+// ---------- adding ----------
+function foodAdd(e){
+  const F = foodData(), d = foodDay || todayStr(); (F.d[d] = F.d[d] || []).push(Object.assign({i:Date.now().toString(36) + Math.floor(Math.random()*1296).toString(36)}, e));
+  foodPrune(); save();
+}
+const foodCal = e => e.k == null ? '' : `${foodNum(e.k)} cal`;
+const foodMac = e => [['p','protein'],['c','carbs'],['f','fat']].filter(([k]) => e[k] != null).map(([k, l]) => `${foodNum(e[k])} g ${l}`).join(' · ');
+const foodLine = e => [foodCal(e), foodMac(e)].filter(Boolean).join(' · ');
+const foodMeals = () => foodData().meals.filter(m => !m.food).sort((a, b) => (b.u || 0) - (a.u || 0));
+const foodBtn = (a, i, n, sub, sub2) => `<button class="foodb" data-a="${a}" data-i="${esc(i)}"><b>${esc(n)}</b><span>${esc(sub)}</span>${sub2 ? `<span>${esc(sub2)}</span>` : ''}</button>`;
+function foodAddBody(){
+  const M = foodMeals(), R = foodData().rec.map(foodFind).filter(Boolean), inp = (k, ph, l, id) => `<div class="grow"><label for="${id}" style="margin-top:0">${l}</label><input id="${id}" data-fa="${k}" inputmode="decimal" maxlength="6" autocomplete="off" placeholder="${ph}" value="${esc(FA[k])}"></div>`;
+  return `<div class="foodmsg" aria-live="polite">${FA.msg ? `<p style="margin:0 0 10px;color:var(--good);font-weight:700">✓ ${esc(FA.msg)}</p>` : ''}</div>
+    ${foodDay && foodDay !== todayStr() ? `<p class="muted" style="margin:0 0 10px">Adding to ${fmtDay(foodDay)}</p>` : ''}
+    ${M.length ? `<div class="gshead" style="margin-top:0"><span>Usual meals</span><span class="muted">tap to add</span></div><div class="foodg">${M.map(m => foodBtn('foodmeal', m.i, m.n, foodCal(m), foodMac(m))).join('')}</div>` : ''}
+    ${R.length ? `<div class="gshead"${M.length ? '' : ' style="margin-top:0"'}><span>Recent</span>${M.length ? '' : '<span class="muted">tap to add</span>'}</div><div class="foodg">${R.map(x => foodBtn('foodpick', x.id, foodName(x), [x.sv, foodCal(x)].filter(Boolean).join(' · '), foodMac(x))).join('')}</div>` : ''}
+    <button class="full${M.length || R.length ? ' mt' : ''}" data-a="foodlib">Browse food library ›</button>
+    <div class="gshead"><span>Type it in</span></div>
+    <div class="row" style="gap:8px">${inp('p','30','Protein (g)','faP')}${inp('k','450','Calories','faK')}</div>
+    <div class="row" style="gap:8px;margin-top:10px">${inp('c','50','Carbs (g)','faC')}${inp('f','15','Fat (g)','faF')}</div>
+    <p class="muted" style="font-size:12px;margin:8px 0 0">Fill in what you know. With protein, carbs and fat, the app can work out the calories.</p>
+    <label for="faN">Name <span class="muted">(${FA.keep ? 'needed to save it' : 'optional'})</span></label><input id="faN" data-fa="n" maxlength="30" autocomplete="off" placeholder="Chicken and rice" value="${esc(FA.n)}">
+    <button class="chip mt ${FA.keep ? 'on' : ''}" data-a="foodkeep" aria-pressed="${!!FA.keep}">${FA.keep ? '✓ ' : ''}Save as a usual meal</button>
+    ${FA.err ? `<p role="alert" style="color:#ff8fa3;margin:10px 0 0;font-size:14px">${esc(FA.err)}</p>` : ''}`;
+}
+const foodRedraw = () => { if (MQ[0] && MQ[0].food) $('#modal .mbody').innerHTML = MQ[0].body = foodAddBody(); };
+function foodAddModal(st){
+  FA = Object.assign({p:'', k:'', c:'', f:'', n:'', keep:false, msg:'', err:''}, st);
+  modal({title:'Add Food', cls:'foodm', food:true, nofocus:true, body:foodAddBody(), btns:[{label:'Done', fn:() => render()}, {label:'Add', primary:true, fn:foodTyped}]});
+}
+function foodTyped(){
+  const X = FA, F = foodData(), v = {}, max = {p:400, k:6000, c:800, f:400}, back = err => foodAddModal(Object.assign({}, X, {err, msg:''}));
+  for (const k in max){ const s = String(X[k]).trim(); if (!s){ v[k] = null; continue; } const n = readNum(s); if (n == null || n < 0 || n > max[k]) return back('Please check the numbers. One of them doesn\'t look right.'); v[k] = Math.round(n*10)/10; }
+  if (v.p == null && v.k == null && v.c == null && v.f == null) return back('Enter protein or calories, or tap a food above.');
+  if (v.k == null && v.p != null && v.c != null && v.f != null) v.k = Math.round(v.p*4 + v.c*4 + v.f*9);
+  const n = X.n.trim(); if (X.keep && !n) return back('Give the meal a name to save it.');
+  const e = {n:n || 'Food', k:v.k, p:v.p, c:v.c, f:v.f};
+  if (X.keep){
+    const old = F.meals.find(m => !m.food && m.n.toLowerCase() === n.toLowerCase());
+    if (!old && foodMeals().length >= 30) return back('You have 30 usual meals already. Remove one first.');
+    if (old) Object.assign(old, e, {u:(old.u || 0) + 1}); else F.meals.push(Object.assign({i:Date.now().toString(36), u:1}, e));
+  }
+  foodAdd(e); render();
+}
+// ---------- food library ----------
+const foodFind = i => FOODM[i] || (m => m && Object.assign({id:m.i, sv:'', mine:true}, m))(foodData().meals.find(x => x.i === i));
+const foodName = x => x.b ? `${x.n} (${x.b})` : x.n;
+const foodUsed = id => { const F = foodData(); F.rec = [id].concat(F.rec.filter(x => x !== id)).slice(0, 6); };
+function foodEntry(x, q){   // one log entry for q servings
+  const m = v => v == null ? null : Math.round(v*q*10)/10, e = {n:foodName(x) + (x.sv ? `, ${x.sv}` : ''), k:x.k == null ? null : Math.round(x.k*q), p:m(x.p), c:m(x.c), f:m(x.f), x:x.id};
+  if (q !== 1){ e.n += ` × ${q}`; e.q = q; } return e;
+}
+function foodLibAdd(x, q){
+  const d = foodDay || todayStr(), m = x.mine && foodData().meals.find(y => y.i === x.id); if (m) m.u = (m.u || 0) + 1; if (!m || m.food) foodUsed(x.id);
+  foodAdd(foodEntry(x, q)); FL.msg = `Added ${foodName(x)} · ${foodNum(foodSum(d).p)} g protein so far`;
+  const l = $('#fllist'), g = $('#flmsg'); if (l && g){ l.innerHTML = foodLibList(); g.innerHTML = foodLibMsg(); } else render();
+}
+const foodLibMsg = () => FL.msg ? `<p>✓ ${esc(FL.msg)}</p>` : '';
+// Always alphabetical, whatever the search or filters.
+function foodFiltered(){
+  const w = FL.q.trim().toLowerCase().split(/\s+/).filter(Boolean), mine = foodData().meals.map(m => foodFind(m.i)), L = FL.cat === 'mine' ? mine : FOODS.concat(mine).filter(x => !FL.cat || x.cat === FL.cat);
+  const hi = FOOD_HI[FL.hi], norm = t => ' ' + t.replace(/[^\p{L}\p{N}]+/gu, ' ').trim(), one = w.length > 1 && w.some(a => a.length < 2) ? norm(w.join(' ')) : '';   // a single letter (as in Brand B) only makes sense as part of the phrase
+  return L.filter(x => { const t = foodName(x).toLowerCase(); return (one ? norm(t).includes(one) : w.every(a => t.includes(a) || (a.length > 3 && a.endsWith('s') && t.includes(a.slice(0, -1))))) && (!hi || fnum(x[FL.hi]) >= hi[1]); })
+    .sort((a, b) => a.n.localeCompare(b.n, undefined, {sensitivity:'base'}) || (a.b || '').localeCompare(b.b || '', undefined, {sensitivity:'base'}));
+}
+function foodLibList(){
+  const L = foodFiltered(), n = {}; (foodData().d[foodDay || todayStr()] || []).forEach(e => { if (e.x) n[e.x] = (n[e.x] || 0) + (e.q || 1); });
+  if (!L.length) return `<p class="muted" style="margin:0">${FL.cat === 'mine' && !foodData().meals.length ? 'Nothing here yet. Tap Create food to add one, or tap any food and choose Make my version.' : 'No foods match. Try another word or filter, or type it in.'}</p>`;
+  let last = '';
+  return L.map(x => {
+    const ch = x.n.charAt(0).toUpperCase(), h = L.length > 24 && ch !== last ? `<div class="gshead fll">${esc(ch)}</div>` : ''; last = ch;
+    return h + `<div class="exi"><button class="fln" data-a="flinfo" data-i="${esc(x.id)}"><b>${esc(x.n)}</b>${x.b ? ` <span class="flb">${esc(x.b)}</span>` : ''}${x.mine ? ' <span class="tag" style="color:#f0abfc;border-color:#5b2160">Mine</span>' : ''}<span>${[esc(x.sv || ''), foodCal(x)].filter(Boolean).join(' · ')}<br>${foodMac(x)}</span></button>${n[x.id] ? `<span class="muted num">×${n[x.id]}</span>` : ''}<button class="sm primary" data-a="fladd" data-i="${esc(x.id)}" aria-label="Add ${esc(foodName(x))}">+</button></div>`;
+  }).join('');
+}
+function foodInfoBody(x){
+  const q = FL.sv, v = (k, u) => x[k] == null ? '–' : foodNum(x[k]*q) + u;
+  return `<b style="font-size:18px;overflow-wrap:anywhere">${esc(foodName(x))}</b><div class="muted" style="margin:2px 0 12px">${x.sv ? `One serving: ${esc(x.sv)}` : x.food ? 'Your food' : 'Your usual meal'}</div>
+    <div class="food4">${[['Calories', v('k', '')], ['Protein', v('p', ' g')], ['Carbs', v('c', ' g')], ['Fat', v('f', ' g')]].map(([l, t]) => `<div><span class="muted">${l}</span><b>${t}</b></div>`).join('')}</div>
+    ${x.fb ? `<p class="muted" style="margin:8px 0 0">Fiber ${v('fb', ' g')}</p>` : ''}
+    <label>Servings</label><div class="chips">${[[.5,'½'],[1,'1'],[1.5,'1½'],[2,'2'],[3,'3'],[4,'4']].map(([n, l]) => `<button class="chip ${q === n ? 'on' : ''}" data-a="flsv" data-v="${n}">${l}</button>`).join('')}</div>
+    <div class="row mt" style="gap:8px">${x.mine ? `<button class="sm grow" data-a="feedit" data-i="${esc(x.id)}">Edit</button>` : ''}<button class="sm grow" data-a="fecopy" data-i="${esc(x.id)}">${x.mine ? 'Copy' : 'Make my version'}</button>${x.mine ? `<button class="sm danger" data-a="foodmealdel" data-i="${esc(x.id)}">Delete</button>` : ''}</div>`;
+}
+// ---------- the player's own foods: a brand's version of a library food, or something new ----------
+let FE = null;
+const FOOD_MINE_MAX = 200;
+function foodFormBody(){
+  const inp = (k, l, ph, max) => `<div class="grow" style="min-width:0"><label for="fe_${k}" style="margin-top:10px">${l}</label><input id="fe_${k}" data-fe="${k}" ${'kpcf'.includes(k) || k === 'fb' ? 'inputmode="decimal" maxlength="6"' : `maxlength="${max}"`} autocomplete="off" placeholder="${ph}" value="${esc(FE[k])}"></div>`;
+  const two = (a, b) => `<div class="row" style="gap:8px;align-items:flex-end">${a}${b}</div>`;
+  return `<p class="muted" style="margin:0">${FE.from ? `Starts with the values for ${esc(FE.from)}. Change them to match your label.` : 'Copy the numbers from the label.'}</p>
+    ${inp('n', 'Name', 'Black beans', 40)}
+    ${two(inp('b', 'Brand <span class="muted">(optional)</span>', 'Store brand', 30), inp('sv', 'Serving', '½ cup (130 g)', 30))}
+    ${two(inp('k', 'Calories', '110'), inp('p', 'Protein (g)', '7'))}
+    ${two(inp('c', 'Carbs (g)', '20'), inp('f', 'Fat (g)', '0'))}
+    ${two(inp('fb', 'Fiber (g)', '7'), '<div class="grow"></div>')}
+    ${FE.meal ? '' : `<label>Food group</label><div class="chips">${Object.entries(FOOD_CATS).map(([k, l]) => `<button class="chip sm ${FE.cat === k ? 'on' : ''}" data-a="fecat" data-v="${k}">${l}</button>`).join('')}</div>`}
+    ${FE.id ? '<p class="muted" style="font-size:12px;margin:12px 0 0">Foods you already logged keep their old numbers.</p>' : ''}
+    ${FE.err ? `<p role="alert" style="color:#ff8fa3;margin:10px 0 0;font-size:14px">${esc(FE.err)}</p>` : ''}`;
+}
+function foodForm(x, o){   // x: the food to start from, or null
+  const t = v => v == null ? '' : String(v);
+  FE = Object.assign({id:null, from:'', meal:false, cat:x && x.cat || '', n:x ? x.n : '', b:x ? t(x.b) : '', sv:x ? t(x.sv) : '', k:x ? t(x.k) : '', p:x ? t(x.p) : '', c:x ? t(x.c) : '', f:x ? t(x.f) : '', fb:x ? t(x.fb) : '', err:''}, o);
+  foodFormShow();
+}
+function foodFormShow(){ modal({title:FE.id ? (FE.meal ? 'Edit Meal' : 'Edit Food') : 'Create Food', cls:'foodm', foodform:true, nofocus:true, body:foodFormBody(), btns:[{label:'Cancel'}, {label:'Save', primary:true, fn:foodFormSave}]}); }
+function foodFormSave(){
+  const X = FE, F = foodData(), v = {}, max = {k:6000, p:400, c:800, f:400, fb:200}, back = m => { X.err = m; FE = X; foodFormShow(); };
+  const n = X.n.trim(), b = X.b.trim(), sv = X.sv.trim(); if (!n) return back('Give the food a name.');
+  for (const k in max){ const s = String(X[k]).trim(); if (!s){ v[k] = null; continue; } const q = readNum(s); if (q == null || q < 0 || q > max[k]) return back('Please check the numbers. One of them doesn\'t look right.'); v[k] = Math.round(q*10)/10; }
+  if (v.k == null && v.p != null && v.c != null && v.f != null) v.k = Math.round(v.p*4 + v.c*4 + v.f*9);
+  if (v.k == null && v.p == null) return back('Enter the calories or protein from the label.');
+  const same = F.meals.find(m => m.i !== X.id && !!m.food === !X.meal && foodName(m).toLowerCase() === foodName({n, b}).toLowerCase() && (m.sv || '').toLowerCase() === sv.toLowerCase());
+  if (same) return back('You already have this one. Add a brand or change the name.');
+  if (!b && FOODS.some(x => x.n.toLowerCase() === n.toLowerCase() && x.sv === sv && ['k','p','c','f','fb'].every(k => x[k] === fnum(v[k])))) return back('This matches the library food. Add a brand or change the numbers first.');
+  const e = Object.assign({n, b, sv}, v), old = X.id && F.meals.find(m => m.i === X.id);
+  if (!X.meal) Object.assign(e, {food:true, cat:X.cat || ''});
+  if (old) Object.assign(old, e);
+  else { if (F.meals.filter(m => m.food).length >= FOOD_MINE_MAX) return back(`You have ${FOOD_MINE_MAX} of your own foods already. Delete one first.`); F.meals.push(Object.assign({i:'m' + Date.now().toString(36) + Math.floor(Math.random()*1296).toString(36), u:0}, e)); }
+  FL.msg = `Saved ${foodName(e)}`; if (!old && !FL.q && FL.cat !== 'mine' && FL.cat !== e.cat) FL.cat = ''; save(); render();
+}
+function renderFoodLib(){
+  const chip = (k, v, l) => `<button class="chip sm ${FL[k] === v ? 'on' : ''}" data-a="flf" data-k="${k}" data-v="${v}">${l}</button>`;
+  return `<div class="row between" style="margin-bottom:8px"><button class="sm" data-a="foodlibx">‹ Food</button><b>Food Library</b><button class="sm primary" data-a="foodlibx">Done</button></div>
+  <div class="panel">
+    <input id="flq" placeholder="Search ${FOODS.length} foods" value="${esc(FL.q)}" autocomplete="off" aria-label="Search foods">
+    <div class="scrollchips mt">${chip('cat', '', 'All foods')}${chip('cat', 'mine', 'My foods')}${Object.entries(FOOD_CATS).map(([k, l]) => chip('cat', k, l)).join('')}</div>
+    <div class="scrollchips mt">${chip('hi', '', 'Any')}${Object.entries(FOOD_HI).map(([k, [l, g]]) => chip('hi', k, `${l} (${g} g+)`)).join('')}</div>
+  </div>
+  <div class="row between" style="margin:0 2px 8px"><span class="muted" id="flcount">${foodFiltered().length} shown</span><div class="row" style="gap:8px"><button class="sm" data-a="fltype">Type it in</button><button class="sm primary" data-a="fenew">+ Create food</button></div></div>
+  <div id="flmsg" aria-live="polite">${foodLibMsg()}</div>
+  <div class="panel" id="fllist">${foodLibList()}</div>
+  <p class="muted center" style="font-size:12px">Typical values from the USDA. Brands and cooking vary, so use the label if you have it. Tap a food for more servings or to make your own version.</p>`;
+}
+// ---------- screens ----------
+function foodBars(s, t, all){
+  const row = (l, v, g, u, good) => `<div style="margin-top:12px"><div class="row between"><b>${l}</b><span class="num"><b>${foodNum(v)}</b>${g ? ` <span class="muted">of about ${foodNum(g)}${u}</span>` : `<span class="muted">${u}</span>`}</span></div>${g ? `<div class="bar ${good && v >= g ? 'good' : ''}" style="margin-top:6px"><i style="width:${Math.min(100, 100*v/g)}%"></i></div>` : ''}</div>`;
+  const cf = [['Carbs', 'c'], ['Fat', 'f']];
+  return row('Calories', s.k, t && t.kcal, '') + row('Protein', s.p, t && t.p, ' g', true) + (all ? cf.map(([l, k]) => row(l, s[k], t && t[k], ' g')).join('')
+    : `<div class="row between" style="margin-top:12px">${cf.map(([l, k]) => `<span class="muted">${l} <b style="color:var(--text)">${foodNum(s[k])}</b>${t ? ` of about ${t[k]}` : ''} g</span>`).join('')}</div>`);
+}
+function foodRow(){   // Log tab
+  const on = foodOn(), s = on ? foodSum(todayStr()) : null;
+  return `<button class="panel full" data-a="foodopen" style="display:flex;align-items:center;gap:10px;text-align:left"><span class="grow" style="min-width:0"><span class="h" style="display:block;margin-bottom:4px">Food</span>${on ? (s.n ? `<b>${foodNum(s.p)} g protein</b> <span class="muted">· ${foodNum(s.k)} calories today</span>` : '<span class="muted">Nothing logged today</span>') : '<span class="muted">Optional protein and calorie tracking</span>'}</span><span class="muted" style="font-size:20px">›</span></button>`;
+}
+function foodCard(){   // Status tab
+  if (!foodOn() || S.food.card === false) return '';
+  return `<div class="panel"><div class="row between"><button class="h" data-a="foodgo" style="margin:0;padding:4px 0;background:none;border:0">Food today ›</button><button class="sm" data-a="foodadd" data-today="1">+ Add</button></div>${foodBars(foodSum(todayStr()), foodTarget())}</div>`;
+}
+// One helpful note at most, never a scolding.
+function foodNote(t){
+  const b = bodyData(), pace = bodyPace(b), days = [], today = todayStr(); for (let i = 1; i <= 7; i++){ const s = foodSum(dayAgo(i)); if (s.full && s.n >= 2) days.push(s.k); }
+  const avg = days.length ? days.reduce((a, v) => a + v, 0)/days.length : 0, recent = b.w.length && daysBetween(b.w[b.w.length-1].d, today) <= 14;
+  if (t && days.length >= 4 && avg < t.floor) return 'Your logged days are low for someone who trains. If that\'s everything you ate, try eating closer to your target. If eating enough is hard, a doctor or dietitian can help.';
+  if (t && recent && pace != null && pace < -Math.max(0.6, bodyLast(b)*0.01)) return `Your weight is dropping quickly. Eating closer to ${foodNum(t.maint)} calories for a week or two helps protect your muscle and energy.`;
+  if (t && recent && pace != null && pace < -0.15 && !onVacation()){
+    const T = trainData().d, wk = a => { let n = 0; for (let i = a; i < a + 7; i++) n += (T[dayAgo(i)] || {}).n || 0; return n; }, now = wk(0), was = (wk(7) + wk(14))/2;
+    if (was >= 300 && wk(14) > 0 && now < was*0.7) return `You're losing weight and your reps are down this week. An easier week, or eating nearer ${foodNum(t.maint)} calories for a few days, can help you recover.`;
+  }
+  return '';
+}
+function foodWeek(t){
+  const L = []; for (let i = 6; i >= 0; i--) L.push({d:dayAgo(i), s:foodSum(dayAgo(i))});
+  const P = L.filter(x => x.s.n), K = L.filter(x => x.s.full), C = L.filter(x => x.s.mac), avg = (A, k) => A.length ? A.reduce((a, x) => a + x.s[k], 0)/A.length : null, pa = avg(P, 'p'), ka = avg(K, 'k');
+  const b = bodyData(), pace = bodyPace(b), goal = t && t.p, hi = Math.max(goal || 0, 40, ...L.map(x => x.s.p))*1.08, y = v => 74 - 62*v/hi;
+  return `<div class="panel"><div class="h">Last 7 days</div>
+    <div class="kpi"><div><span class="muted">Average protein</span><b>${pa == null ? '–' : foodNum(pa) + ' g'}</b><span class="muted" style="font-size:12px">${P.length} day${P.length === 1 ? '' : 's'} logged</span></div>
+      <div><span class="muted">Average calories</span><b>${ka == null ? '–' : foodNum(ka)}</b><span class="muted" style="font-size:12px">${pace == null ? 'on logged days' : 'weight ' + (Math.abs(pace) < 0.07 ? 'steady' : `${pace > 0 ? '+' : '−'}${wTxt(Math.abs(pace), b.unit)}/wk`)}</span></div></div>
+    ${C.length ? `<div class="row between" style="margin-top:10px"><span class="muted">Average carbs <b style="color:var(--text)">${foodNum(avg(C, 'c'))}</b> g</span><span class="muted">Average fat <b style="color:var(--text)">${foodNum(avg(C, 'f'))}</b> g</span></div>` : ''}
+    <div class="gshead"><span>Protein each day</span>${goal ? `<span class="muted"><span style="color:var(--gold)">- - -</span> ${goal} g</span>` : ''}</div>
+    <svg id="fchart" viewBox="0 0 312 92" width="100%" style="display:block" role="img" aria-label="Protein each day: ${L.map(x => Math.round(x.s.p) + ' g').join(', ')}">${L.map((x, i) => { const cx = 22 + i*44.6; return `<rect x="${(cx-13).toFixed(1)}" y="${y(x.s.p).toFixed(1)}" width="26" height="${(74 - y(x.s.p)).toFixed(1)}" rx="4" fill="${goal && x.s.p >= goal ? '#3ee08f' : '#4fd1ff'}"/>${x.s.p ? '' : `<rect x="${(cx-13).toFixed(1)}" y="72" width="26" height="2" fill="#1d3557"/>`}<text x="${cx.toFixed(1)}" y="88" text-anchor="middle" fill="#8ea3c2" font-size="11">${parseDay(x.d).toLocaleDateString(undefined, {weekday:'short'})}</text>`; }).join('')}${goal ? `<line x1="4" x2="308" y1="${y(goal).toFixed(1)}" y2="${y(goal).toFixed(1)}" stroke="#ffd166" stroke-width="1.5" stroke-dasharray="5 4"/>` : ''}</svg></div>`;
+}
+function foodPlan(t){
+  const F = foodData(), b = bodyData(), u = b.unit, cur = bodyLast(b);
+  if (!F.targets) return '';
+  if (!t) return `<div class="panel"><div class="h">Targets</div><p class="muted" style="margin:0">Add your height and weight to get protein and calorie targets.</p><button class="full mt" data-a="foodbody">Add height and weight</button></div>`;
+  let eta = ''; if (t.rate && b.goal != null){ const wk = (b.goal - cur)/t.rate; if (wk > 0 && wk <= 78){ const d = new Date(Date.now() + wk*7*864e5); eta = `, reaching ${wTxt(b.goal, u)} around ${d.toLocaleDateString(undefined, d.getFullYear() === new Date().getFullYear() ? {month:'long'} : {month:'long', year:'numeric'})}`; } }
+  const plan = t.dir < 0 ? (t.rate ? `Aims to lose about ${wTxt(Math.abs(t.rate), u)} a week${eta}.` : 'Kept close to what holds your weight, because less wouldn\'t be enough to train on.') : t.dir > 0 ? (t.rate ? `Aims to gain about ${wTxt(t.rate, u)} a week${eta}.` : 'Aims to support slow weight gain.') : 'Aims to hold your weight steady while you train.' + (b.goal == null ? ' Set a weight goal in Body Progress to change that.' : '');
+  return `<div class="panel"><div class="h">Your targets</div>
+    <div class="food4">${[['Calories', foodNum(t.kcal)], ['Protein', t.p + ' g'], ['Carbs', t.c + ' g'], ['Fat', t.f + ' g']].map(([l, v]) => `<div><span class="muted">${l}</span><b>${v}</b></div>`).join('')}</div>
+    <p style="margin:12px 0 0">${plan}${t.low && t.rate ? ' This is the lowest target the app will suggest for you.' : ''}</p>
+    <p class="muted" style="margin:8px 0 0">${t.own ? 'Adjusted using your own food and weight logs.' : 'An estimate from your weight, height, age and training. It adjusts to you after about 2 to 4 weeks of food and weight logs.'} Updates weekly. Being near it most days is plenty.</p></div>`;
+}
+function renderFood(){
+  const F = foodData(); if (foodEdit || !foodOn()) return renderFoodForm(F);
+  if (foodLib) return renderFoodLib();
+  const today = todayStr(); if (foodDay && (foodDay >= today || foodDay < dayAgo(FOOD_KEEP - 1))) foodDay = null;
+  const d = foodDay || today, s = foodSum(d), t = foodTarget(), note = foodNote(t), L = F.d[d] || [], M = foodMeals();
+  return `<div class="row between" style="margin-bottom:8px"><button class="sm" data-a="foodclose">‹ Log</button><b>Food</b><button class="sm" data-a="foodedit">Edit</button></div>
+  <div class="panel sys"><div class="row between"><button class="sm" data-a="foodday" data-n="-1" aria-label="Previous day" ${d <= dayAgo(FOOD_KEEP - 1) ? 'disabled' : ''}>‹</button><b>${d === today ? 'Today' : d === dayAgo(1) ? 'Yesterday' : parseDay(d).toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'})}</b><button class="sm" data-a="foodday" data-n="1" aria-label="Next day" ${d === today ? 'disabled' : ''}>›</button></div>
+    ${foodBars(s, t, true)}
+    ${s.n && !s.mac ? '<p class="muted" style="font-size:12px;margin:10px 0 0">Some of these have no carbs or fat filled in, so those totals may be low.</p>' : ''}
+    <div class="row mt" style="gap:8px"><button class="grow primary" data-a="foodadd">+ Add food</button><button class="grow" data-a="foodlib">Food library</button></div>
+    ${L.length ? `<div style="margin-top:10px">${L.map(e => `<div class="exi"><div class="grow" style="min-width:0;overflow-wrap:anywhere">${esc(e.n)}<div class="muted" style="font-size:12px">${foodLine(e)}</div></div><button class="sm" data-a="fooddel" data-i="${esc(e.i)}" aria-label="Remove ${esc(e.n)}">✕</button></div>`).join('')}</div>` : ''}
+  </div>
+  ${note ? `<div class="panel"><p style="margin:0">${note}</p></div>` : ''}
+  ${foodPlan(t)}
+  ${foodWeek(t)}
+  ${M.length ? `<div class="panel"><div class="h">Usual meals</div>${M.map(m => `<div class="exi"><div class="grow" style="min-width:0;overflow-wrap:anywhere">${esc(m.n)}<div class="muted" style="font-size:12px">${foodLine(m)}</div></div><button class="sm" data-a="foodmealdel" data-i="${esc(m.i)}" aria-label="Delete ${esc(m.n)}">✕</button></div>`).join('')}</div>` : ''}
+  <p class="muted center" style="font-size:12px">General estimates, not medical advice. Food never affects XP, gold, stats or streaks.</p>`;
+}
+function renderFoodForm(F){
+  const first = !foodOn(); if (!FF) FF = {age:foodAge(F) ? String(foodAge(F)) : '', sex:F.sex === undefined ? null : F.sex, act:F.act || 'sit', pace:F.pace || 'steady', targets:F.targets !== false, card:F.card !== false, err:'', dirty:false};
+  const ch = (k, L) => `<div class="chips">${L.map(([v, l]) => `<button class="chip ${String(FF[k]) === String(v) ? 'on' : ''}" data-a="foodset" data-k="${k}" data-v="${v}">${l}</button>`).join('')}</div>`;
+  return `<div class="row between" style="margin-bottom:8px"><button class="sm" data-a="${first ? 'foodclose' : 'foodcancel'}">‹ ${first ? 'Log' : 'Cancel'}</button><b>Food</b><span style="width:64px"></span></div>
+  <div class="panel sys"><div class="h">${first ? 'Set up' : 'Edit'}</div>
+    ${first ? '<p class="muted" style="margin-top:0">Log protein and calories in a few taps. It\'s optional, saved only on this phone and in backups you export, and never affects XP, gold, stats or streaks.</p>' : ''}
+    <label for="ffAge">Age <span class="muted">(18 or older)</span></label><input id="ffAge" data-ff="age" inputmode="numeric" maxlength="3" autocomplete="off" placeholder="30" value="${esc(FF.age)}">
+    <label>What do you want?</label>${ch('targets', [['true','Targets and log'],['false','Just log']])}
+    <p class="muted" style="margin:8px 0 0;font-size:13px">Pick Just log if you're pregnant or breastfeeding, have a condition that affects what you eat (such as kidney disease or diabetes), or already have a plan from a doctor or dietitian. If food tracking has ever been hard on you, it's fine to skip this.</p>
+    ${FF.targets ? `<label>Sex <span class="muted">(used only for the calorie formula)</span></label>${ch('sex', [['f','Female'],['m','Male'],['null','Skip']])}
+    <label>Your day, not counting workouts</label>${ch('act', Object.entries(FOOD_LIFE).map(([k, x]) => [k, x.n]))}
+    <label>Pace toward your weight goal</label>${ch('pace', [['gentle','Gentle'],['steady','Steady']])}` : ''}
+    <label>Show on Status</label>${ch('card', [['true','On'],['false','Off']])}
+    ${FF.err ? `<p role="alert" style="color:#ff8fa3;margin:10px 0 0;font-size:14px">${esc(FF.err)}</p>` : ''}
+    <button class="full primary mt" data-a="foodsave">${first ? 'Turn on' : 'Save'}</button>
+    ${first ? '' : '<button class="full mt" data-a="foodoff">Turn off food log</button>'}
+    ${!first || Object.keys(F.d).length || Object.keys(F.sum).length || F.meals.length ? '<button class="full danger mt" data-a="foodwipe">Delete all food data</button>' : ''}
+  </div>`;
+}
+function foodSave(){
+  const F = foodData(), a = readNum(FF.age), fail = m => { FF.err = m; render(); };
+  if (a == null || a < 5 || a > 110 || a % 1) return fail('Enter your age.');
+  if (a < 18) return fail('The food log is for adults, because growing bodies have different needs. A doctor or dietitian can help with eating well for training.');
+  if (a !== foodAge(F)){ F.age = a; F.ageAt = todayStr(); }
+  F.on = true; F.targets = FF.targets; F.sex = FF.sex; F.act = FF.act; F.pace = FF.pace; F.card = FF.card; F.t = null;
+  FF = null; foodEdit = false; save(); render(); window.scrollTo(0,0);
+}
+const foodTap = (e, msg) => { foodAdd(e); FA.msg = `${msg} · ${foodNum(foodSum(foodDay || todayStr()).p)} g protein so far`; FA.err = ''; foodRedraw(); };
+const FOOD_ACTIONS = {
+  foodopen: () => { foodView = true; foodEdit = foodLib = false; foodDay = null; FF = null; render(); window.scrollTo(0,0); },
+  foodgo: () => { tab = 'log'; bodyView = bodyEdit = false; BF = null; FOOD_ACTIONS.foodopen(); },
+  foodclose: () => { foodView = foodEdit = foodLib = false; foodDay = null; FF = null; render(); window.scrollTo(0,0); },
+  foodedit: () => { foodEdit = true; FF = null; render(); window.scrollTo(0,0); },
+  foodcancel: () => { foodEdit = false; FF = null; render(); },
+  foodset: d => { if (!FF) return; FF[d.k] = d.v === 'true' ? true : d.v === 'false' ? false : d.v === 'null' ? null : d.v; FF.dirty = true; FF.err = ''; render(); },
+  foodsave: () => foodSave(),
+  foodoff: () => confirmBox('Turn off food log?', '<p>Your entries and usual meals are kept in case you turn it on again.</p>', 'Turn off', () => { S.food.on = false; foodView = foodEdit = false; FF = null; save(); render(); }),
+  foodwipe: () => confirmBox('Delete all food data?', '<p>Your food entries, usual meals and food settings will be removed. Your game progress and weights stay.</p>', 'Delete', () => { delete S.food; foodView = foodEdit = false; foodDay = null; FF = null; save(); render(); }, true),
+  foodbody: () => { foodView = false; bodyView = true; bodyEdit = true; foodAfterBody = true; BF = null; render(); window.scrollTo(0,0); },
+  foodday: d => { const n = dayAgo(-d.n, foodDay || todayStr()); foodDay = n >= todayStr() ? null : n; render(); },
+  foodadd: d => { if (d.today) foodDay = null; foodAddModal(); },
+  foodlib: () => { if (MQ[0] && MQ[0].food){ MQ.shift(); drawModal(); } tab = 'log'; bodyView = bodyEdit = foodEdit = false; foodView = foodLib = true; FL = {q:'', cat:'', hi:'', msg:''}; render(); window.scrollTo(0,0); },
+  foodlibx: () => { foodLib = false; render(); window.scrollTo(0,0); },
+  flf: d => { FL[d.k] = FL[d.k] === d.v ? '' : d.v; render(); },
+  fladd: d => { const x = foodFind(d.i); if (x) foodLibAdd(x, 1); },
+  fltype: () => foodAddModal(),
+  flinfo: d => { const x = foodFind(d.i); if (!x) return; FL.sv = 1; modal({title:'Food', food1:x, body:foodInfoBody(x), btns:[{label:'Cancel'}, {label:'Add', primary:true, fn:() => foodLibAdd(x, FL.sv)}]}); },
+  fenew: () => foodForm(null, {cat:FOOD_CATS[FL.cat] ? FL.cat : '', n:FL.q.trim() && !foodFiltered().length ? FL.q.trim() : ''}),
+  fecopy: d => { const x = foodFind(d.i); if (!x) return; MQ.shift(); drawModal(); foodForm(x, {from:foodName(x), b:''}); },
+  feedit: d => { const x = foodFind(d.i); if (!x) return; MQ.shift(); drawModal(); foodForm(x, {id:x.id, meal:!x.food, from:''}); },
+  fecat: d => { FE.cat = FE.cat === d.v ? '' : d.v; if (MQ[0] && MQ[0].foodform) $('#modal .mbody').innerHTML = MQ[0].body = foodFormBody(); },
+  flsv: d => { const x = MQ[0] && MQ[0].food1; if (!x) return; FL.sv = +d.v; $('#modal .mbody').innerHTML = MQ[0].body = foodInfoBody(x); },
+  foodkeep: () => { FA.keep = !FA.keep; foodRedraw(); },
+  foodpick: d => { const x = foodFind(d.i); if (x){ foodUsed(x.id); foodTap(foodEntry(x, 1), `Added ${foodName(x)}`); } },
+  foodmeal: d => { const m = foodData().meals.find(x => x.i === d.i); if (!m) return; m.u = (m.u || 0) + 1; foodTap({n:m.n, k:m.k, p:m.p, c:m.c, f:m.f}, `Added ${m.n}`); },
+  fooddel: d => { const F = foodData(), day = foodDay || todayStr(); F.d[day] = (F.d[day] || []).filter(e => e.i !== d.i); foodPrune(); save(); render(); },
+  foodmealdel: d => { const F = foodData(), m = F.meals.find(x => x.i === d.i); if (!m) return; if (MQ[0] && MQ[0].food1){ MQ.shift(); drawModal(); }
+    confirmBox(m.food ? 'Delete food?' : 'Delete usual meal?', `<p>${esc(foodName(m))}</p><p class="muted">Days you already logged don't change.</p>`, 'Delete', () => { F.meals = F.meals.filter(x => x.i !== d.i); F.rec = F.rec.filter(x => x !== d.i); FL.msg = ''; save(); render(); }, true); }
 };
 
 /* ================= TRAINING METRICS ================= */
@@ -5079,6 +5651,7 @@ function paceLine(b){
 }
 
 function renderLog(){
+  if (foodView) return renderFood();
   if (bodyView) return renderBody();
   const p = S.p, c = S.counts;
   const day = t => new Date(t).toLocaleDateString(undefined, {month:'short', day:'numeric'}) + ' · ' + new Date(t).toLocaleTimeString(undefined, {hour:'numeric', minute:'2-digit'});
@@ -5095,6 +5668,7 @@ function renderLog(){
     </div>
   </div>
   ${bodyRow()}
+  ${foodRow()}
   ${gateRecordsPanel()}
   ${bossRecordsPanel()}
   <div class="panel listlog">
@@ -5154,8 +5728,8 @@ function renderSettings(){
 let introFit = 0, introG = 'm', avCat = 'body', shopCat = 'items';
 const A = {
   ...PLAN_ACTIONS,
-  ...BODY_ACTIONS,
-  tab: d => { tab = d.t; bodyView = bodyEdit = false; BF = null; render(); window.scrollTo(0,0); },
+  ...BODY_ACTIONS, ...FOOD_ACTIONS,
+  tab: d => { tab = d.t; bodyView = bodyEdit = foodView = foodEdit = foodLib = foodAfterBody = false; foodDay = null; BF = FF = null; render(); window.scrollTo(0,0); },
   howto: d => {
     const e = EXM[d.id]; if (!e) return;
     const h = e.custom ? {m:e.m.map(m => MUSCLES[m]).join(', '), s:e.steps.length ? e.steps.map(esc) : ['No steps written yet. Edit this exercise in the Library to add them.']} : (HOW[HOWMAP[e.id]] || {m:'', s:[]});
@@ -5453,10 +6027,15 @@ function swipeTo(dir){   // dir: 1 = next (finger moves left), -1 = previous / b
   if (!S.p || MQ.length) return null;
   const back = fn => dir < 0 ? fn : 'edge';
   if (tab === 'avatar') return back(() => { tab = 'status'; });
+  if (tab === 'log' && foodView){
+    if (foodLib && foodOn()) return back(() => { foodLib = false; });
+    if (FF && FF.dirty) return null;
+    return back(() => { if (foodEdit && foodOn()) foodEdit = false; else { foodView = foodEdit = false; foodDay = null; } FF = null; });
+  }
   if (tab === 'log' && bodyView){
     const F = BF, b = bodyData();
     if (F && (F.dirtyW || F.dirtyH || F.dirtyG || F.unit !== b.unit)) return null;
-    return back(() => { if (bodyEdit && b.w.length) bodyEdit = false; else bodyView = bodyEdit = false; BF = null; });
+    return back(() => { if (bodyEdit && b.w.length) bodyEdit = false; else bodyView = bodyEdit = false; BF = null; foodReturn(); });
   }
   if (tab === 'gates'){
     if (S.workout || S.cool) return null;
@@ -5464,12 +6043,12 @@ function swipeTo(dir){   // dir: 1 = next (finger moves left), -1 = previous / b
     if (gatesView !== 'quick') return back(() => { gatesView = gatesView === 'library' && LIBCTX.mode === 'plan' ? 'builder' : 'quick'; LIBCTX = {mode:'browse'}; });
   }
   const t = TAB_ORDER[TAB_ORDER.indexOf(tab) + dir];
-  return !TAB_ORDER.includes(tab) ? null : t ? () => { tab = t; bodyView = bodyEdit = false; BF = null; if (t === 'gates') gatesView = 'quick'; } : 'edge';
+  return !TAB_ORDER.includes(tab) ? null : t ? () => { tab = t; bodyView = bodyEdit = foodView = foodEdit = foodLib = false; foodDay = null; BF = FF = null; if (t === 'gates') gatesView = 'quick'; } : 'edge';
 }
 // The page a swipe would lead to, drawn without leaving the current one.
 function peekHTML(to){
-  const was = [tab, bodyView, bodyEdit, BF, gatesView, LIBCTX];
-  try { to(); return pageFn()(); } finally { [tab, bodyView, bodyEdit, BF, gatesView, LIBCTX] = was; }
+  const was = [tab, bodyView, bodyEdit, BF, gatesView, LIBCTX, foodView, foodEdit, foodDay, FF, foodAfterBody, foodLib];
+  try { to(); return pageFn()(); } finally { [tab, bodyView, bodyEdit, BF, gatesView, LIBCTX, foodView, foodEdit, foodDay, FF, foodAfterBody, foodLib] = was; }
 }
 let SW = null, SWEND = null, SWW = 390;   // the swipe in progress; how to finish a glide right away
 const swMove = (x, ms) => {
@@ -5539,8 +6118,13 @@ document.addEventListener('touchcancel', () => { if (SW && SW.on) swGlide(false)
 document.addEventListener('input', e => {
   const bf = e.target.dataset && e.target.dataset.bf;
   if (bf && BF){ BF[bf] = e.target.value; BF[bf === 'goal' ? 'dirtyG' : bf === 'w' ? 'dirtyW' : 'dirtyH'] = true; BF.err = ''; const er = $('#bferr'); if (er) er.hidden = true; }
+  const ds = e.target.dataset || {};
+  if (ds.ff && FF){ FF[ds.ff] = e.target.value; FF.dirty = true; }
+  if (ds.fa && FA) FA[ds.fa] = e.target.value;
+  if (ds.fe && FE) FE[ds.fe] = e.target.value;
   if (e.target.id === 'bwIn') BWV.w = e.target.value;
   if (e.target.id === 'bwDate') BWV.d = e.target.value;
+  if (e.target.id === 'flq'){ FL.q = e.target.value; $('#fllist').innerHTML = foodLibList(); $('#flcount').textContent = foodFiltered().length + ' shown'; }
   if (e.target.id === 'libq'){ LIB.q = e.target.value; const l = $('#liblist'), c = $('#libcount'); if (l) l.innerHTML = libListHTML(); if (c) c.textContent = libFiltered().length + ' shown'; }
 });
 document.addEventListener('change', e => {
