@@ -100,6 +100,11 @@ nav#tabs .dot{position:absolute;margin-left:18px;width:8px;height:8px;border-rad
 .foodb{text-align:left;padding:8px 10px;min-width:0;overflow-wrap:anywhere}
 .foodb b{display:block;font-size:14px;line-height:1.25}.foodb span{display:block;font-size:12px;color:var(--dim);margin-top:2px}
 .fln{flex:1;min-width:0;text-align:left;background:none;border:0;padding:2px 0;overflow-wrap:anywhere}.fln>span:last-child:not(.tag){display:block;font-size:12px;color:var(--dim);margin-top:2px}
+.catgrid.flcat .chip{font-size:min(13px,3.2vw);padding:9px 1px}
+.libmore{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.catgrid.lib3{grid-template-columns:repeat(3,1fr)}
+.catgrid.lib6{grid-template-columns:1.7fr repeat(5,1fr);align-items:center}
+.catgrid.flhi{grid-template-columns:repeat(3,1fr);margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
 .flb{color:var(--glow);font-size:13px}
 .fll{color:var(--glow);margin:14px 0 0}.fll:first-child{margin-top:0}
 #flmsg{position:sticky;top:calc(env(safe-area-inset-top) + 6px);z-index:3}#flmsg p{margin:0 0 8px;padding:10px 12px;background:#0f1e3a;border:1px solid var(--good);border-radius:10px;color:var(--good);font-weight:700;font-size:14px}
@@ -283,7 +288,7 @@ const SHOP = [
    desc:'+30 seconds of rest between sets for one boss fight. Used up when the fight starts.', where:'Use it from a boss preview.'}
 ];
 // Bonus caps: all gear, sets, pets and rings together. Consumables are one-time and sit outside the cap.
-const APP_VERSION = '3.27.0';
+const APP_VERSION = '3.30.0';
 const XP_CAP = 30, GOLD_CAP = 40, REST_CAP = 40;
 const MYTHIC_LV = 100;
 const SHOPM = {}; SHOP.forEach(i => SHOPM[i.id] = i);
@@ -4099,14 +4104,14 @@ function renderLibrary(){
   let banner = '';
   if (ctx.mode === 'plan') banner = `<div class="row between"><span>Adding to <b>${esc(PE.name || 'New plan')}</b> · ${PE.items.length}/${PLAN_MAX}</span><button class="sm primary" data-a="libdone">Done</button></div>`;
   if (ctx.mode === 'gate'){ const r = libGateRange(); banner = `<div class="row between" style="gap:8px"><span>Choose exercise ${ctx.slot+1} for your ${S.draft.boss ? 'boss fight' : `<b>${S.draft.rank}-Rank Gate</b>`}. Difficulty ${r[0]}–${r[1]} fits this rank.</span><button class="sm" data-a="libdone">Cancel</button></div>`; }
-  const chip = (k, v, l) => `<button class="chip sm ${LIB[k] === v ? 'on' : ''}" data-a="libf" data-k="${k}" data-v="${v}">${l}</button>`;
+  const chip = (k, v, l) => `<button class="chip ${LIB[k] === v ? 'on' : ''}" data-a="libf" data-k="${k}" data-v="${v}" aria-pressed="${LIB[k] === v}"${k === 'diff' ? ` aria-label="Difficulty ${v}"` : ''}>${l}</button>`;
   return `${banner ? `<div class="panel sys" style="font-size:14px">${banner}</div>` : ''}
   <div class="panel">
     <input id="libq" placeholder="Search ${Object.keys(EXM).length} exercises" value="${esc(LIB.q)}" autocomplete="off" aria-label="Search exercises">
-    <div class="scrollchips mt">${chip('muscle','','All muscles')}${Object.entries(MUSCLES).map(([k,l]) => chip('muscle',k,l)).join('')}</div>
-    <div class="scrollchips mt">${chip('pp','','Push & pull')}${chip('pp','push','Push')}${chip('pp','pull','Pull')}${chip('pp','none','Neither')}</div>
-    <div class="scrollchips mt">${chip('eq','','Any equipment')}${chip('eq','bw','Bodyweight')}${chip('eq','db','Dumbbells')}${chip('eq','gym','Gym')}</div>
-    <div class="scrollchips mt">${chip('diff',0,'Any difficulty')}${[1,2,3,4,5].map(n => chip('diff', n, '●'.repeat(n))).join('')}<button class="chip sm ${LIB.custom?'on':''}" data-a="libcustom">My exercises</button></div>
+    <div class="catgrid flcat mt">${chip('muscle','','All muscles')}${Object.entries(MUSCLES).map(([k,l]) => chip('muscle',k,l)).join('')}</div>
+    <div class="catgrid flcat libmore">${chip('pp','push','Push')}${chip('pp','pull','Pull')}${chip('pp','none','Neither')}<button class="chip ${LIB.custom?'on':''}" data-a="libcustom" aria-pressed="${LIB.custom}">Custom</button></div>
+    <div class="catgrid flcat libmore lib3">${chip('eq','bw','Bodyweight')}${chip('eq','db','Dumbbells')}${chip('eq','gym','Gym')}</div>
+    <div class="catgrid flcat libmore lib6"><span class="muted">Difficulty</span>${[1,2,3,4,5].map(n => chip('diff', n, n)).join('')}</div>
   </div>
   <div class="row between" style="margin:0 2px 8px"><span class="muted" id="libcount">${libFiltered().length} shown</span>${ctx.mode === 'gate' ? '' : '<button class="sm primary" data-a="cenew">+ Create exercise</button>'}</div>
   <div class="panel" id="liblist">${libListHTML()}</div>`;
@@ -4168,7 +4173,7 @@ function renderCreateEx(){
 /* ---------- actions ---------- */
 const PLAN_ACTIONS = {
   gview: d => { gatesView = d.v; if (d.v !== 'library') LIBCTX = {mode:'browse'}; if (d.v === 'library' && LIBCTX.mode !== 'browse') LIBCTX = {mode:'browse'}; render(); window.scrollTo(0,0); },
-  libf: d => { LIB[d.k] = d.k === 'diff' ? +d.v : d.v; render(); },
+  libf: d => { const v = d.k === 'diff' ? +d.v : d.v; LIB[d.k] = LIB[d.k] === v ? (d.k === 'diff' ? 0 : '') : v; render(); },   // tapping a filter that's on turns it off
   libcustom: () => { LIB.custom = !LIB.custom; render(); },
   libdone: () => { gatesView = LIBCTX.mode === 'plan' ? 'builder' : LIBCTX.mode === 'gate' ? 'quick' : 'library'; LIBCTX = {mode:'browse'}; render(); window.scrollTo(0,0); },
   planadd: d => { const e = EXM[d.id]; if (!e || !PE || PE.items.length >= PLAN_MAX) return; PE.items.push(defaultPlanItem(e)); render(); },
@@ -4978,7 +4983,7 @@ const BODY_ACTIONS = {
 const FOOD_KEEP = 60, FOOD_SUMS = 400, KCAL_KG = 7700;
 const FOOD_LIFE = {sit:{n:'Mostly sitting', v:1.2}, feet:{n:'On my feet a lot', v:1.4}, labor:{n:'Physical job', v:1.6}};
 // Food library: category|name|serving|calories|protein|carbs|fat|fiber. Values from the USDA National Nutrient Database, scaled to the serving.
-const FOOD_CATS = {meat:'Meat', fish:'Fish', dairy:'Dairy & eggs', plant:'Beans & soy', grain:'Grains', fruit:'Fruit', veg:'Vegetables', nuts:'Nuts, fats & sauces', snack:'Snacks & sweets', meal:'Meals', drink:'Drinks'};
+const FOOD_CATS = {meat:'Meat', fish:'Fish', dairy:'Dairy/eggs', plant:'Beans/soy', grain:'Grains', fruit:'Fruit', veg:'Veggies', nuts:'Nuts/fats', snack:'Snacks', meal:'Meals', drink:'Drinks'};
 const FOODS = `nuts|Almond butter|2 tbsp|196|7|6|18|3
 drink|Almond milk, unsweetened|1 cup|36|1|1|3|0
 nuts|Almonds|1 oz|162|6|6|14|4
@@ -5215,7 +5220,7 @@ dairy|Yogurt, plain low fat|1 cup|154|13|17|4|0
 veg|Zucchini|1 cup cooked|27|2|5|1|2`.split('\n').map(l => { const [cat, n, sv, k, p, c, f, fb] = l.split('|'); return {id:n.toLowerCase().replace(/[^a-z0-9]+/g, '-'), cat, n, sv, k:+k, p:+p, c:+c, f:+f, fb:+fb}; });
 const FOODM = {}; FOODS.forEach(x => FOODM[x.id] = x);
 const FOOD_HI = {p:['High protein', 10], fb:['High fiber', 5]};   // grams in one serving
-let foodLib = false, FL = {q:'', cat:'', hi:'', msg:''};
+let foodLib = false, FL = {q:'', cat:'', hi:'', mine:'', msg:''};
 let foodView = false, foodEdit = false, foodDay = null, foodAfterBody = false, FF = null, FA = null;
 function foodData(){
   if (!S.food || typeof S.food !== 'object') S.food = {on:false};
@@ -5333,14 +5338,14 @@ function foodLibAdd(x, q){
 const foodLibMsg = () => FL.msg ? `<p>✓ ${esc(FL.msg)}</p>` : '';
 // Always alphabetical, whatever the search or filters.
 function foodFiltered(){
-  const w = FL.q.trim().toLowerCase().split(/\s+/).filter(Boolean), mine = foodData().meals.map(m => foodFind(m.i)), L = FL.cat === 'mine' ? mine : FOODS.concat(mine).filter(x => !FL.cat || x.cat === FL.cat);
+  const w = FL.q.trim().toLowerCase().split(/\s+/).filter(Boolean), mine = foodData().meals.map(m => foodFind(m.i)), L = (FL.mine ? mine : FOODS.concat(mine)).filter(x => !FL.cat || x.cat === FL.cat);
   const hi = FOOD_HI[FL.hi], norm = t => ' ' + t.replace(/[^\p{L}\p{N}]+/gu, ' ').trim(), one = w.length > 1 && w.some(a => a.length < 2) ? norm(w.join(' ')) : '';   // a single letter (as in Brand B) only makes sense as part of the phrase
   return L.filter(x => { const t = foodName(x).toLowerCase(); return (one ? norm(t).includes(one) : w.every(a => t.includes(a) || (a.length > 3 && a.endsWith('s') && t.includes(a.slice(0, -1))))) && (!hi || fnum(x[FL.hi]) >= hi[1]); })
     .sort((a, b) => a.n.localeCompare(b.n, undefined, {sensitivity:'base'}) || (a.b || '').localeCompare(b.b || '', undefined, {sensitivity:'base'}));
 }
 function foodLibList(){
   const L = foodFiltered(), n = {}; (foodData().d[foodDay || todayStr()] || []).forEach(e => { if (e.x) n[e.x] = (n[e.x] || 0) + (e.q || 1); });
-  if (!L.length) return `<p class="muted" style="margin:0">${FL.cat === 'mine' && !foodData().meals.length ? 'Nothing here yet. Tap Create food to add one, or tap any food and choose Make my version.' : 'No foods match. Try another word or filter, or type it in.'}</p>`;
+  if (!L.length) return `<p class="muted" style="margin:0">${FL.mine && !foodData().meals.length ? 'Nothing here yet. Tap Create food to add one, or tap any food and choose Make my version.' : 'No foods match. Try another word or filter, or type it in.'}</p>`;
   let last = '';
   return L.map(x => {
     const ch = x.n.charAt(0).toUpperCase(), h = L.length > 24 && ch !== last ? `<div class="gshead fll">${esc(ch)}</div>` : ''; last = ch;
@@ -5390,20 +5395,20 @@ function foodFormSave(){
   if (!X.meal) Object.assign(e, {food:true, cat:X.cat || ''});
   if (old) Object.assign(old, e);
   else { if (F.meals.filter(m => m.food).length >= FOOD_MINE_MAX) return back(`You have ${FOOD_MINE_MAX} of your own foods already. Delete one first.`); F.meals.push(Object.assign({i:'m' + Date.now().toString(36) + Math.floor(Math.random()*1296).toString(36), u:0}, e)); }
-  FL.msg = `Saved ${foodName(e)}`; if (!old && !FL.q && FL.cat !== 'mine' && FL.cat !== e.cat) FL.cat = ''; save(); render();
+  FL.msg = `Saved ${foodName(e)}`; if (!old && !FL.q && FL.cat !== e.cat) FL.cat = ''; save(); render();
 }
 function renderFoodLib(){
-  const chip = (k, v, l) => `<button class="chip sm ${FL[k] === v ? 'on' : ''}" data-a="flf" data-k="${k}" data-v="${v}">${l}</button>`;
+  const chip = (k, v, l) => `<button class="chip ${FL[k] === v ? 'on' : ''}" data-a="flf" data-k="${k}" data-v="${v}" aria-pressed="${FL[k] === v}">${l}</button>`;
   return `<div class="row between" style="margin-bottom:8px"><button class="sm" data-a="foodlibx">‹ Food</button><b>Food Library</b><button class="sm primary" data-a="foodlibx">Done</button></div>
   <div class="panel">
     <input id="flq" placeholder="Search ${FOODS.length} foods" value="${esc(FL.q)}" autocomplete="off" aria-label="Search foods">
-    <div class="scrollchips mt">${chip('cat', '', 'All foods')}${chip('cat', 'mine', 'My foods')}${Object.entries(FOOD_CATS).map(([k, l]) => chip('cat', k, l)).join('')}</div>
-    <div class="scrollchips mt">${chip('hi', '', 'Any')}${Object.entries(FOOD_HI).map(([k, [l, g]]) => chip('hi', k, `${l} (${g} g+)`)).join('')}</div>
+    <div class="catgrid flcat mt">${chip('cat', '', 'All foods')}${Object.entries(FOOD_CATS).map(([k, l]) => chip('cat', k, l)).join('')}</div>
+    <div class="catgrid flhi">${chip('mine', '1', 'My foods')}${Object.entries(FOOD_HI).map(([k, [l]]) => chip('hi', k, l)).join('')}</div>
   </div>
   <div class="row between" style="margin:0 2px 8px"><span class="muted" id="flcount">${foodFiltered().length} shown</span><div class="row" style="gap:8px"><button class="sm" data-a="fltype">Type it in</button><button class="sm primary" data-a="fenew">+ Create food</button></div></div>
   <div id="flmsg" aria-live="polite">${foodLibMsg()}</div>
   <div class="panel" id="fllist">${foodLibList()}</div>
-  <p class="muted center" style="font-size:12px">Typical values from the USDA. Brands and cooking vary, so use the label if you have it. Tap a food for more servings or to make your own version.</p>`;
+  <p class="muted center" style="font-size:12px">Typical values from the USDA. Brands and cooking vary, so use the label if you have it. Tap a food for more servings or to make your own version. High protein is 10 g or more a serving, high fiber 5 g or more.</p>`;
 }
 // ---------- screens ----------
 function foodBars(s, t, all){
@@ -5513,7 +5518,7 @@ const FOOD_ACTIONS = {
   foodbody: () => { foodView = false; bodyView = true; bodyEdit = true; foodAfterBody = true; BF = null; render(); window.scrollTo(0,0); },
   foodday: d => { const n = dayAgo(-d.n, foodDay || todayStr()); foodDay = n >= todayStr() ? null : n; render(); },
   foodadd: d => { if (d.today) foodDay = null; foodAddModal(); },
-  foodlib: () => { if (MQ[0] && MQ[0].food){ MQ.shift(); drawModal(); } tab = 'log'; bodyView = bodyEdit = foodEdit = false; foodView = foodLib = true; FL = {q:'', cat:'', hi:'', msg:''}; render(); window.scrollTo(0,0); },
+  foodlib: () => { if (MQ[0] && MQ[0].food){ MQ.shift(); drawModal(); } tab = 'log'; bodyView = bodyEdit = foodEdit = false; foodView = foodLib = true; FL = {q:'', cat:'', hi:'', mine:'', msg:''}; render(); window.scrollTo(0,0); },
   foodlibx: () => { foodLib = false; render(); window.scrollTo(0,0); },
   flf: d => { FL[d.k] = FL[d.k] === d.v ? '' : d.v; render(); },
   fladd: d => { const x = foodFind(d.i); if (x) foodLibAdd(x, 1); },
