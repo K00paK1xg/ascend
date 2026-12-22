@@ -125,9 +125,11 @@ nav#tabs .dot{position:absolute;margin-left:18px;width:8px;height:8px;border-rad
 .finale{color:#ff5c7a !important;text-shadow:0 0 10px #ff5c7a}
 .trophy{flex:1;text-align:center;background:#071020;border:1px solid var(--line);border-radius:10px;padding:6px 4px}
 .trophy.none svg{filter:grayscale(1) brightness(.5);opacity:.6}
+.cx.rel{border:2px solid #ffd166 !important;box-shadow:0 0 12px rgba(255,209,102,.45),inset 0 0 14px rgba(255,209,102,.18)}
+.cx.rel span{color:#ffd166 !important;font-weight:700}
 .codex{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
 .cx{padding:4px 0 2px;display:flex;flex-direction:column;align-items:center;background:#071020;border-radius:10px;font-size:10px;color:var(--dim)}
-.cx.won{border-color:#5a4a1f;color:var(--gold)}
+.cx.won{border-color:#2b6f95;color:var(--text)}
 .cx.seen svg{filter:grayscale(.85) brightness(.6)}
 .cx.locked svg{filter:brightness(0);opacity:.55}
 .splitinfo{font-size:12.5px;color:var(--dim);background:#071020;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-top:8px;line-height:1.4}
@@ -236,7 +238,7 @@ const SHOP = [
    desc:'+30 seconds of rest between sets for one boss fight. Used up when the fight starts.', where:'Use it from a boss preview.'}
 ];
 // Bonus caps: all gear, sets, pets and rings together. Consumables are one-time and sit outside the cap.
-const APP_VERSION = '3.14.0';
+const APP_VERSION = '3.16.0';
 const XP_CAP = 30, GOLD_CAP = 40, REST_CAP = 40;
 const MYTHIC_LV = 100;
 const SHOPM = {}; SHOP.forEach(i => SHOPM[i.id] = i);
@@ -602,7 +604,9 @@ function newQuest(date){
   ]};
 }
 const questComplete = q => q.tasks.every(t => t.done >= t.target);
-function questReward(){ const p = S.p; const bonus = Math.min(0.5, p.streak*0.05), ring = gearFX().qxp; return {xp:Math.round(xpNeeded(p.level)*QUEST_XP_FRAC*(1+bonus)*(1+ring/100)), bonus, ring}; }
+function questReward(){ const p = S.p; const bonus = Math.min(0.5, p.streak*0.05), ring = gearFX().qxp; return {xp:Math.round(xpNeeded(p.level)*QUEST_XP_FRAC*(1+bonus)*(1+ring/100)), bonus, ring, lv:p.level, base:Math.round(xpNeeded(p.level)*QUEST_XP_FRAC)}; }
+// Where the XP came from: the level sets the base, then the streak and any ring or pet add to it.
+const questMath = r => `${r.base} base (Level ${r.lv})${r.bonus ? ` + ${Math.round(r.bonus*100)}% streak` : ''}${r.ring ? ` + ${r.ring}% gear` : ''}`;
 // Hidden challenge (once per player): double every Daily Quest task to earn the single Crimson Key. Never hinted at beforehand.
 // Quest counters max out at 2x the target until the key is found, then at the target itself.
 const questCap = t => (S.p && S.p.secretFound ? 1 : 2) * t.target;
@@ -649,7 +653,7 @@ function claimQuest(silent){
   log('quest', `Daily Quest complete (streak ${p.streak})`, r.xp);
   flawlessTick('q'); recordQuestDay(q);
   if (p.streak >= 30) setTimeout(() => grantSecret('unbroken', 'Thirty days without breaking your streak. Few hunters ever get here.'), 0);
-  if (!silent) modal({title:'Quest Complete', cls:'gold', body:`<div class="center"><div class="big" style="color:var(--gold)">+${r.xp} XP</div><p>+1 STR · +1 AGI · +1 VIT</p><p class="muted">Streak: ${p.streak} day${p.streak===1?'':'s'}${r.bonus?` (+${Math.round(r.bonus*100)}% streak bonus)`:''}</p></div>`});
+  if (!silent) modal({title:'Quest Complete', cls:'gold', body:`<div class="center"><div class="big" style="color:var(--gold)">+${r.xp} XP</div><p>+1 STR · +1 AGI · +1 VIT</p><p class="muted" style="margin-bottom:4px">${questMath(r)}</p><p class="muted" style="margin-top:0">Streak: ${p.streak} day${p.streak===1?'':'s'}</p></div>`});
   addXP(r.xp); comebackStep();
 }
 /* ================= VACATION ================= */
@@ -854,7 +858,7 @@ function gateXP(w, completion){
 }
 function startGate(warm, warmIds){
   const d = S.draft; if (!d || onVacation()) return;
-  if (d.boss && !hasBossKey(d.boss)) return;
+  if (d.boss && !(d.boss.redo ? canRedo(bossAt(d.boss.lv).id) : hasBossKey(d.boss))) return;
   const dmg = d.boss ? bossDmg(d.boss.stat) : 0;
   S.workout = {rank:d.rank, focus:d.focus, muscles:d.muscles || null, planName:d.planName || null, practice:!!d.practice || (!d.boss && workFactor(d) === 0), idx:0, started:Date.now(), boss:d.boss || null, dmg,
     items: d.boss ? d.items.map(it => Object.assign({}, it, {target: applyDmg(it, dmg)})) : d.items,
@@ -1151,6 +1155,34 @@ const bossLabel = b => `${b.splus?'S+ ':''}${bossAt(b.lv).name}`;
 const REL_FRAC = 0.10, REL_REP = 4, REL_GEAR = 15;
 function relRules(lv){ const b = lv === SECRET_LV ? 100 : bossAt(lv).lv; return b <= 25 ? {buf:40, slow:3} : b <= 50 ? {buf:35, slow:2} : b <= 75 ? {buf:30, slow:2} : {buf:25, slow:1}; }
 function relGold(lv){ const pr = rankIdx(S.p.level); return Math.round((pr >= 5 ? 500 : 150 + 50*pr) * (lv === 100 ? 2 : 1) * REL_FRAC); }   // from the boss's base gold: gear and charms don't raise it
+// Rematches: a boss you've beaten without the gold border can be fought again any time. They need no key, pay only the
+// Relentless bonus missed the first time (never more for waiting), and stay off Boss Records and the no-retreat run.
+const canRedo = id => !!((S.p.bossWins || {})[id] && !(S.p.relWins || {})[id]);
+function redoGold(D){ const m = (S.p.relMiss || {})[D.id]; if (m) return m; if (D.secret) return relGold(SECRET_LV); const pr = rankIdx(D.lv); return Math.round((pr >= 5 ? 500 : 150 + 50*pr) * (D.lv === 100 ? 2 : 1) * REL_FRAC); }
+const relPay = b => b.redo ? redoGold(bossAt(b.lv)) : relGold(b.lv);
+function earnBorder(id){ const p = S.p; if ((p.relWins || {})[id]) return false; (p.relWins = p.relWins || {})[id] = 1;
+  if (BOSS_LIST.every(b => p.relWins[b.id])) setTimeout(() => grantSecret('relent', 'A gold border on all twenty bosses. You never let up, and neither did they.'), 0);
+  return true; }
+function startRedo(id){
+  const b = id === 'warden' ? SECRET_BOSS : BOSS_LIST[BOSS_IDX[id]]; if (!b || !canRedo(id)) return;
+  if (S.workout || S.cool || onVacation()){ modal({title:'Not right now', body:`<p>${onVacation() ? 'Boss battles are paused while vacation mode is on.' : 'Finish what you\'re doing in the Gates tab first.'}</p>`}); return; }
+  tab = 'gates'; gatesView = 'quick'; generateBoss(null, b.secret ? SECRET_LV : b.lv, true);
+}
+function finishRedo(w, done, total, D, name, mins){
+  const news = recordTrain(w, mins), art = `${bossSVG(D.id,96)}`;
+  if (done < total){
+    if (done) log('boss', `Left a rematch with the ${name} (${Math.round(100*done/total)}%)`, 0);
+    modal({title:'Rematch Ended', body:`<div class="center">${art}<p>No harm done. You can try the <b style="color:${D.color}">${name}</b> again any time from the Boss Codex.</p></div>`});
+  } else {
+    const pay = redoGold(D), win = !!(w.rel && !w.rel.lost) && earnBorder(D.id), g = win ? addGold(pay) : 0;
+    log('boss', `Rematch: ${win ? 'earned the gold border on' : 'beat'} the ${name} · ${mins} min`, 0, g);
+    modal({title:win ? 'Relentless!' : 'So Close', cls:win ? 'gold' : '', body:`<div class="center">${art}${win
+      ? `<p style="font-size:18px;margin:6px 0">You kept up with the <b style="color:${D.color}">${name}</b>.</p>${avBig(130)}<p style="color:var(--gold);font-weight:700;font-size:18px;margin:6px 0">⚡ +${g} gold</p><p class="muted">Gold border added to the Boss Codex</p>`
+      : `<p style="margin:6px 0">You beat the <b style="color:${D.color}">${name}</b>, but not at a Relentless pace.</p><p class="muted">Try again any time from the Boss Codex.</p>`}${pbNews(news)}</div>`});
+    if (win) poseInModal(S.p.avatar.weapon ? 'spin' : 'victory');
+  }
+  save(); tab = 'status'; render(); offerCool(w);
+}
 function relSetSecs(it){   // time allowed for the set itself
   const e = EXM[it.id]; if (!e) return 60;
   return (e.unit === 'reps' && !it.fin ? it.target * REL_REP * (/per side/i.test(e.cue || '') ? 2 : 1) : it.target) + (e.eq !== 'bw' ? REL_GEAR : 0);
@@ -1166,13 +1198,14 @@ function relInfo(){
   const w = S.workout, d = S.draft, b = w && w.boss || d && d.boss; if (!b) return;
   const Q = relRules(b.lv), items = w ? w.items : d.items, it = items.find(x => !x.fin) || items[0], e = EXM[it.id];
   const tgt = w ? it : Object.assign({}, it, {target:applyDmg(it, bossDmg(b.stat))}), rest = w ? w.rest : bossRest() + gearFX().rest + (d.salts ? 30 : 0), set = relSetSecs(tgt), tot = rest + set + Q.buf;
-  modal({title:'⚡ Relentless', body:`<p style="margin-top:0">Keep up with the boss and earn <b style="color:var(--gold)">+${relGold(b.lv)} gold</b> when you win.</p>
+  modal({title:'⚡ Relentless', body:`<p style="margin-top:0">Keep up with the boss and earn <b style="color:var(--gold)">+${relPay(b)} gold</b> when you win.</p>
     <p>Each set has a time window that includes your rest:</p>
     <div class="exi"><div class="grow">Rest</div><b>${rest}s</b></div>
     <div class="exi"><div class="grow">${esc(e.name)}<div class="muted" style="font-size:12px">${it.fin || e.unit === 'sec' ? 'the full time' : `${REL_REP}s for each rep${/per side/i.test(e.cue || '') ? ', both sides' : ''}`}${e.eq !== 'bw' ? `, plus ${REL_GEAR}s to set up the weight` : ''}</div></div><b>${set}s</b></div>
     <div class="exi"><div class="grow">Setup time</div><b>${Q.buf}s</b></div>
     <div class="exi"><div class="grow"><b>Finish the set within</b></div><b style="color:var(--glow)">${fmtTime(tot)}</b></div>
     <p>You can go over <b>${Q.slow === 1 ? 'once' : Q.slow + ' times'}</b> against this boss and still get the bonus. Higher-level bosses allow less setup time and fewer slow sets.</p>
+    <p>Winning with it also gives that boss a <b style="color:var(--gold)">gold border</b> in the Boss Codex. If you beat a boss without it, tap that boss in the Codex to try again.</p>
     <p class="muted" style="font-size:13px">Missing it never costs you the fight, your key or your normal rewards. There's no need to rush: good form comes first. Armor, shields and Smelling Salts add rest, which makes every window longer. The full-body warm-up isn't timed.</p>`, btns:[{label:'Got it', primary:true}]});
 }
 function bossItem(ex, cfg){
@@ -1180,9 +1213,10 @@ function bossItem(ex, cfg){
   const target = ex.unit === 'sec' ? Math.max(10, Math.round(ex.base*m/5)*5) : Math.max(3, Math.round(ex.base*m));
   return {id:ex.id, sets:cfg.sets, target, done:0};
 }
-function generateBoss(stat, lvIn){
+function generateBoss(stat, lvIn, redo){
+  if (redo === undefined) redo = !!(S.draft && S.draft.boss && S.draft.boss.redo && S.draft.boss.lv === lvIn);   // changing form or equipment keeps it a rematch
   const lv = lvIn || nextBossLv(); if (!lv) return;
-  if (lv === SECRET_LV && !(S.p.secretKeys > 0)) return;
+  if (lv === SECRET_LV && !redo && !(S.p.secretKeys > 0)) return;
   const st = stat || weakestStat(), F = FOCUS_FORM[st], cfg = bossConfig(lv), used = new Set(), items = [];
   const others = ['upper','lower','core','cardio'].filter(g => !F.groups.includes(g));
   const nMain = Math.round(cfg.n * 2/3);
@@ -1194,12 +1228,13 @@ function generateBoss(stat, lvIn){
   shuffle(items);
   const fin = pickEx(F.groups[0], cfg.diff, equip(), used);
   if (fin) items.push({id:fin.id, sets:1, target:cfg.fin, done:0, fin:true});
-  S.draft = {boss:{lv, stat:st, splus:cfg.splus, rematch: lv > 100, secret: lv === SECRET_LV}, rank:cfg.rank, focus:'full', items};
+  S.draft = {boss:{lv, stat:st, splus:cfg.splus, rematch: lv > 100, secret: lv === SECRET_LV, redo:!!redo}, rank:cfg.rank, focus:'full', items};
   save(); render(); window.scrollTo(0,0);
 }
 function finishBoss(w, done, total){
   const p = S.p, D = bossAt(w.boss.lv), name = bossLabel(w.boss).replace(/^(S\+ )?The /, '$1');
   const mins = Math.max(1, Math.round((Date.now() - w.started)/60000));
+  if (w.boss.redo) return finishRedo(w, done, total, D, name, mins);
   if (done < total){
     if (done > 0){ log('boss', `Retreated from the ${name} (${Math.round(100*done/total)}%)`, 0); p.bossRetreated = true; recordGate(w, false, mins); recordTrain(w, mins); }
     modal({title:'Retreat', body:`<div class="center">${bossSVG(D.id,110)}<p>The <b style="color:${D.color}">${name}</b> still stands.</p><p class="muted">You kept your ${w.boss.lv === SECRET_LV ? 'Crimson Key' : 'Boss Key'}. Rest up and challenge it again when you're ready.</p></div>`});
@@ -1212,6 +1247,8 @@ function finishBoss(w, done, total){
   recordGate(w, true, mins);
   const news = recordTrain(w, mins);
   p.bossWins[D.id] = (p.bossWins[D.id] || 0) + 1;
+  const relNew = !!(w.rel && !w.rel.lost) && earnBorder(D.id);   // gold border in the Codex, kept for good
+  if (w.rel && w.rel.lost && canRedo(D.id)) (p.relMiss = p.relMiss || {})[D.id] = Math.max((p.relMiss[D.id] || 0), relGold(w.boss.lv));
   if (!p.bossRetreated && BOSS_LIST.every(b => p.bossWins[b.id])) setTimeout(() => grantSecret('valor', 'You defeated all twenty bosses without ever retreating.'), 0);
   w.items.forEach(i => { const grp = EXM[i.id].group, k = STAT_OF[grp]; p.stats[k] += 0.4; p.trained[k] += 0.4; if (grp === 'upper' || grp === 'lower') p.trainedUL[grp] += 0.4; });
   p.stats[w.boss.stat] += 3; p.trained[w.boss.stat] += 3; if (w.boss.stat === 'STR'){ p.trainedUL.upper += 1.5; p.trainedUL.lower += 1.5; }
@@ -1228,7 +1265,7 @@ function finishBoss(w, done, total){
   const finale = D.final && !w.boss.rematch;
   modal({title: finale ? 'The Abyss Falls' : D.secret ? 'Limit Broken' : 'Victory!', cls:'gold', body:`<div class="center">${bossSVG(D.id,96)}
     <p style="font-size:18px;margin:6px 0">${finale ? 'You have defeated the final boss.<br><b style="color:'+D.color+'">You have Ascended.</b>' : `The <b style="color:${D.color}">${name}</b> has fallen.`}</p>
-    ${avBig(130)}<div class="big" style="color:var(--gold)">+${r.xp} XP</div><p style="color:var(--gold);font-weight:700;font-size:18px;margin:6px 0">+${gold} gold${usedCharm ? ' <span style="font-size:13px">(Gold Charm ×2)</span>' : ''}</p>${relG ? `<p style="color:var(--gold);margin:2px 0 6px">⚡ Relentless: <b>+${relG} gold</b></p>` : ''}
+    ${avBig(130)}<div class="big" style="color:var(--gold)">+${r.xp} XP</div><p style="color:var(--gold);font-weight:700;font-size:18px;margin:6px 0">+${gold} gold${usedCharm ? ' <span style="font-size:13px">(Gold Charm ×2)</span>' : ''}</p>${relG ? `<p style="color:var(--gold);margin:2px 0 6px">⚡ Relentless: <b>+${relG} gold</b>${relNew ? '<br><span style="font-size:13px">Gold border added to the Boss Codex</span>' : ''}</p>` : w.rel && canRedo(D.id) ? '<p class="muted" style="font-size:13px;margin:2px 0 6px">⚡ Relentless missed. Rematch this boss from the Boss Codex to earn its gold border.</p>' : ''}
     <p style="margin:4px 0"><b>+3 ${w.boss.stat}</b> <span class="muted">· weakness strengthened</span></p>
     <p class="muted" style="margin:4px 0">Title earned: <b style="color:var(--text)">${D.title}</b> · ${mins} min</p>${pbNews(news)}${drop}
     ${finale ? '<p class="muted" style="font-size:13px">Every 5 levels from now on brings a rematch with a past boss.</p>' : ''}</div>`});
@@ -1238,11 +1275,13 @@ function finishBoss(w, done, total){
   offerCool(w);
 }
 function codexPanel(){
+  const rel = S.p.relWins || {}, relN = BOSS_LIST.filter(b => rel[b.id]).length;
   const p = S.p, beaten = BOSS_LIST.filter(b => (p.bossWins||{})[b.id]).length;
   return `<div class="panel">
     <div class="row between"><div class="h" style="margin:0">Boss Codex</div><span class="muted num">${beaten} / ${BOSS_LIST.length} defeated${p.secretFound ? ` <span style="color:#ff2d55">+ ${(p.bossWins||{}).warden ? 1 : 0} / 1 secret</span>` : ''}</span></div>
     <div class="codex mt">${BOSS_LIST.map(b => { const won = (p.bossWins||{})[b.id], seen = won || p.keysGranted >= b.lv;
-      return `<button class="cx ${won?'won':seen?'seen':'locked'}" data-a="codex" data-id="${b.id}" aria-label="${seen?b.name:'Unknown boss'}">${bossSVG(b.id,46)}<span>${b.lv}</span></button>`; }).join('')}${p.secretFound ? `<button class="cx ${(p.bossWins||{}).warden?'won':''}" style="border-color:#5b0f1c" data-a="codex" data-id="warden" aria-label="${SECRET_BOSS.name}">${bossSVG('warden',46)}<span style="color:#ff2d55">???</span></button>` : ''}</div>
+      return `<button class="cx ${won?'won':seen?'seen':'locked'}${won && rel[b.id] ? ' rel' : ''}" data-a="codex" data-id="${b.id}" aria-label="${seen?b.name:'Unknown boss'}${won && rel[b.id] ? ', beaten with Relentless' : ''}">${bossSVG(b.id,46)}<span>${b.lv}</span></button>`; }).join('')}${p.secretFound ? `<button class="cx ${(p.bossWins||{}).warden?'won':''}${rel.warden ? ' rel' : ''}" style="border-color:#5b0f1c" data-a="codex" data-id="warden" aria-label="${SECRET_BOSS.name}">${bossSVG('warden',46)}<span style="color:#ff2d55">???</span></button>` : ''}</div>
+    ${beaten || (p.bossWins||{}).warden ? `<div class="row between muted" style="font-size:12px;margin-top:10px"><span><b style="color:var(--gold)">Gold border</b> = won with Relentless</span><span class="num">⚡ ${relN} / ${BOSS_LIST.length}</span></div>` : ''}
   </div>`;
 }
 
@@ -1269,7 +1308,7 @@ const GEAR_FX = {
   // mythic
   ascplate:{rest:22, pen:50}, ascblade:{dmg:22}, ascmantle:{gold:8, xp:8}, ascaura:{xp:10, gold:5}, asccrown:{xp:10, gold:5}, eclipse:{xp:4, gold:4, bossxp:4},
   // secret rewards
-  unbroken:{xp:5, pen:10}, flawless:{xp:4, gold:4}, valor:{xp:6, bossxp:6},
+  unbroken:{xp:5, pen:10}, flawless:{xp:4, gold:4}, valor:{xp:6, bossxp:6}, relent:{dmg:22, xp:3},
   slime:{xp:1}, chick:{gold:2}, pup:{bossxp:3}, turtle:{pen:5}, fox:{xp:2, qxp:2}, owl:{gold:3, xp:1},
   golemling:{rest:4, bossxp:3}, spiritwolf:{xp:3, qxp:2}, wyvern:{bossxp:5, gold:2}, phoenix:{xp:3, gold:3}, voiddragon:{xp:4, bossxp:4}, stag:{qxp:5, gold:4},
   bandana:{gold:3}, leathercap:{xp:4}, hood:{gold:4, pen:5}, helm:{xp:3, pen:10}, kabuto:{xp:5, pen:15}, laurel:{gold:8}, dragonhelm:{xp:6, pen:20}, diadem:{xp:9}, halo:{xp:8, gold:6},
@@ -1291,6 +1330,7 @@ function titleList(){
   L.push({id:'allbosses', name:'Boss Hunter', how:'Defeat all 20 bosses', got:BOSS_LIST.every(b => w[b.id]), color:'#ff9f43'});
   if (p.owned && p.owned.flawless) L.push({id:'flawless', name:'Flawless', how:'A flawless week', got:true, color:'#a855f7', secret:true});
   if (p.owned && p.owned.valor) L.push({id:'valor', name:'Valiant', how:'All bosses, no retreats', got:true, color:'#f59e0b', secret:true});
+  if (p.owned && p.owned.relent) L.push({id:'relentless', name:'Relentless', how:'Gold border on all 20 bosses', got:true, color:'#ffd166', secret:true});
   if (p.level >= MYTHIC_LV) L.push({id:'mythic', name:'Ascendant', how:'Reach level 100', got:true, color:'#7dd3fc'});
   if (w.warden) L.push({id:'boss_warden', name:SECRET_BOSS.title, how:'???', got:true, color:SECRET_BOSS.color, secret:true});
   return L;
@@ -1601,6 +1641,7 @@ GEAR.push({slot:'aura', id:'limit', name:'Limit Breaker Aura', rank:'BOSS', pric
 // Secret rewards for effort: hidden until earned, never sold.
 GEAR.push({slot:'cape', id:'unbroken', name:'Cloak of the Unbroken', rank:'SECRET', price:0, secret:true, how:'Reach a 30-day Daily Quest streak'});
 GEAR.push({slot:'head', id:'flawless', name:'Circlet of Discipline', rank:'SECRET', price:0, secret:true, how:'A flawless week: Daily Quest and a cleared Gate, 7 days in a row'});
+GEAR.push({slot:'weapon', id:'relent', name:'The Relentless Edge', rank:'SECRET', price:0, secret:true, how:'Earn the gold border on all 20 bosses'});
 GEAR.push({slot:'aura', id:'valor', name:'Aura of Valor', rank:'SECRET', price:0, secret:true, how:'Defeat all 20 bosses without ever retreating'});
 const GEARM = {}; GEAR.forEach(g => GEARM[g.id] = g);
 const SLOTS = [['armor','Armor'],['weapon','Weapons'],['shield','Shields'],['cape','Capes'],['aura','Auras'],['head','Headgear'],['ring','Rings'],['amulet','Amulets'],['pet','Pets']];
@@ -1924,6 +1965,7 @@ function avatarSVG(av, h, opt){
       great:  `<rect x="-3.5" y="-10" width="7" height="36" rx="2" fill="${W}"/><circle cy="28" r="5.5" fill="${G}"/><path d="M-22,-16 L22,-16 L18,-9 L-18,-9 Z" fill="${G}" stroke="${OL}"/><path d="M-9,-16 L-9,-124 L0,-142 L9,-124 L9,-16 Z" fill="${ST}" stroke="${OL}" stroke-width="1.5"/><path d="M0,-20 L0,-124" stroke="#8b96a3" stroke-width="2"/>`,
       hammer: `<rect x="-3.5" y="-112" width="7" height="140" rx="3" fill="#3f2a1a" stroke="${OL}"/><rect x="-26" y="-138" width="52" height="30" rx="5" fill="#5b6370" stroke="#20242c" stroke-width="2"/><rect x="-26" y="-128" width="52" height="6" fill="#3b4250"/><path d="M-6,-132 L0,-124 L6,-132 L0,-114 Z" fill="#ff9f43" filter="url(#${u}gl)"/>`,
       sovend: `<rect x="-4" y="-10" width="8" height="36" rx="2" fill="#12001f"/><circle cy="28" r="6" fill="#ff1f4b" filter="url(#${u}gl)"/><path d="M-26,-14 Q-12,-26 0,-16 Q12,-26 26,-14 L18,-8 Q0,-16 -18,-8 Z" fill="#05000a" stroke="#b026ff" stroke-width="1.5"/><ellipse cy="-14" rx="4" ry="2.6" fill="#ff1f4b" filter="url(#${u}gl)"/><path d="M-10,-18 L-12,-120 L-4,-132 L0,-158 L4,-132 L12,-120 L10,-18 Z" fill="#05000a" stroke="#ff1f4b" stroke-width="2.2" filter="url(#${u}gl)"/><path d="M0,-24 L0,-140" stroke="#b026ff" stroke-width="2" filter="url(#${u}gl)"/>`,
+      relent:`<rect x="-4" y="-10" width="8" height="34" rx="2" fill="#1f1505" stroke="#ffd166" stroke-width="1.2"/><path d="M0,22 L6,28 L0,36 L-6,28 Z" fill="#ffd166" filter="url(#${u}gl)"/><path d="M-28,-24 L-9,-19 L0,-11 L9,-19 L28,-24 L17,-10 L5,-7 L-5,-7 L-17,-10 Z" fill="#ffd166" stroke="#8a6410" stroke-width="1.2"/><path d="M-9,-18 L-12,-62 L-7,-66 L-12,-108 L-6,-114 L0,-154 L6,-114 L12,-108 L7,-66 L12,-62 L9,-18 Z" fill="#fff3c4" stroke="#ffb020" stroke-width="2.2" filter="url(#${u}gl)"/><path d="M3,-132 L-5,-94 L2,-92 L-4,-54 L4,-56 L-1,-24" fill="none" stroke="#f59e0b" stroke-width="2.6" stroke-linejoin="round"/><circle cy="-14" r="3.4" fill="#fff" filter="url(#${u}gl)"/>`,
       ascblade:`<rect x="-3.5" y="-10" width="7" height="34" rx="2" fill="#e2e8f0" stroke="${OL}"/><circle cy="26" r="5.5" fill="#38bdf8" filter="url(#${u}gl)"/><path d="M-30,-18 Q-18,-30 -6,-16 L0,-14 L6,-16 Q18,-30 30,-18 L18,-10 Q8,-16 0,-12 Q-8,-16 -18,-10 Z" fill="#ffd166" stroke="#8a6410" stroke-width="1.2"/><path d="M-8,-16 L-9,-126 L0,-152 L9,-126 L8,-16 Z" fill="#e0f7ff" stroke="#38bdf8" stroke-width="2.2" filter="url(#${u}gl)"/><path d="M0,-22 L0,-138" stroke="#fff" stroke-width="2.5" filter="url(#${u}gl)"/><circle cy="-14" r="3" fill="#38bdf8" filter="url(#${u}gl)"/>`,
       mace:   `<rect x="-3" y="-60" width="6" height="86" rx="2.5" fill="${W}" stroke="${OL}"/><circle cy="22" r="4" fill="#5b6370"/><path d="M0,-92 L5,-82 L16,-84 L11,-74 L20,-66 L9,-62 L10,-50 L0,-56 L-10,-50 L-9,-62 L-20,-66 L-11,-74 L-16,-84 L-5,-82 Z" fill="#5b6370" stroke="${OL}" stroke-width="1.5"/><circle cy="-69" r="11" fill="${ST}" stroke="${OL}" stroke-width="1.5"/>`,
       twin:   `<g transform="rotate(-14)"><rect x="-2.5" y="-6" width="5" height="18" rx="2" fill="#1f1f27"/><rect x="-8" y="-10" width="16" height="4" rx="2" fill="#7dd3fc"/><path d="M-4,-10 L0,-62 L4,-10 Z" fill="${ST}" stroke="${OL}"/></g><g transform="translate(10,4) rotate(16)"><rect x="-2.5" y="-6" width="5" height="18" rx="2" fill="#1f1f27"/><rect x="-8" y="-10" width="16" height="4" rx="2" fill="#7dd3fc"/><path d="M-4,-10 L0,-62 L4,-10 Z" fill="${ST}" stroke="${OL}"/></g>`,
@@ -3997,7 +4039,7 @@ function renderQuest(){
   ${locked ? '' : `
   <div class="panel">
     <div class="row between"><span class="muted">Reward</span><b style="color:var(--gold)">+${r.xp} XP · +1 all stats</b></div>
-    ${r.bonus || r.ring ? `<p class="muted" style="margin:6px 0 0">Includes ${[r.bonus ? `+${Math.round(r.bonus*100)}% streak bonus` : '', r.ring ? `+${r.ring}% from your ring` : ''].filter(Boolean).join(' and ')}.</p>` : ''}
+    ${q.claimed || q.skipped ? '' : `<p class="muted" style="margin:6px 0 0">${questMath(r)}</p>`}
     ${vac ? '' : `<p class="muted" style="margin:6px 0 0">Warning: an unfinished quest at midnight costs ${Math.round(PENALTY_FRAC*100*(1 - gearFX().pen/100))}% of this level's XP${gearFX().pen?` (armor −${gearFX().pen}%)`:''} and resets your streak. Miss ${MISS_MAX} in a row and you lose a level.</p>${missWarning() ? `<p style="color:#ff9f43;margin:6px 0 0"><b>${missWarning()}</b></p>` : ''}${comebackLine()}`}
     <button class="full primary mt" data-a="claim" ${complete?'':'disabled'}>${complete?'Claim reward':'Complete all tasks to claim'}</button>
   </div>
@@ -4043,17 +4085,17 @@ function renderGates(){
     const B = bossAt(d.boss.lv), F = FOCUS_FORM[d.boss.stat], r = bossRewards(d.boss.lv), g0 = d.items.find(x => !x.fin) || {sets:0}, dropG = B.drop && !d.boss.rematch ? GEARM[B.drop] : null;
     html = gatesNav() + bossPanel() + `
     <div class="panel sys" style="border-color:${B.color}88">
-      <div class="row" style="gap:12px">${bossSVG(B.id,96)}<div class="grow"><div class="h" style="margin:0;color:${B.color}">${B.secret ? 'Secret Boss · Crimson Key' : `${d.boss.rematch ? 'Rematch' : B.final ? 'Final Boss' : `Boss ${BOSS_IDX[B.id]+1} of ${BOSS_LIST.length}`} · Lv ${d.boss.lv}`}</div><b style="font-size:19px">${bossLabel(d.boss)}</b>
+      <div class="row" style="gap:12px">${bossSVG(B.id,96)}<div class="grow"><div class="h" style="margin:0;color:${B.color}">${B.secret ? (d.boss.redo ? 'Secret Boss · Gold border rematch' : 'Secret Boss · Crimson Key') : `${d.boss.redo ? 'Gold border rematch' : d.boss.rematch ? 'Rematch' : B.final ? 'Final Boss' : `Boss ${BOSS_IDX[B.id]+1} of ${BOSS_LIST.length}`} · Lv ${d.boss.lv}`}</div><b style="font-size:19px">${bossLabel(d.boss)}</b>
         <div class="muted" style="font-size:12px"><b style="color:var(--text)">${F.label} form</b> · targets your weakest stat, ${d.boss.stat} · ${d.boss.splus?'S+':d.rank+'-Rank'}</div></div></div>
       <p class="muted" style="font-size:13px;margin:10px 0">${B.blurb}</p>
       <div class="kpi" style="margin-bottom:10px"><div><span class="muted">Rules</span><b style="font-size:14px;font-weight:600">${g0.sets} sets each · ${bossRest() + gearFX().rest + (d.salts ? 30 : 0)}s rest · ${d.items.find(x=>x.fin)?.target||60}s final phase</b></div>
-        <div><span class="muted">Rewards</span><b style="font-size:14px;font-weight:600;color:var(--gold)">+${r.xp} XP · +${r.gold * (d.charm ? 2 : 1)}g · +3 ${d.boss.stat}</b></div></div>
+        <div><span class="muted">Rewards</span><b style="font-size:14px;font-weight:600;color:var(--gold)">${d.boss.redo ? `Gold border · +${relPay(d.boss)}g, only with Relentless` : `+${r.xp} XP · +${r.gold * (d.charm ? 2 : 1)}g · +3 ${d.boss.stat}`}</b></div></div>
       ${boostRow(d)}
       ${dropG && !S.p.owned[dropG.id] ? `<p style="font-size:13px;margin:0 0 8px">First win drops: <b style="color:${B.color}">${dropG.name}</b></p>` : ''}
       ${(() => { const dm = bossDmg(d.boss.stat), fx = gearFX(); return `<div style="background:#071020;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:6px;font-size:13px">${dm || fx.rest ? `<b>Your gear:</b> ${dm ? `⚔ −${dm}% reps` : ''}${dm && fx.rest ? ' · ' : ''}${fx.rest ? `🛡 +${fx.rest}s rest` : ''}` : '<span class="muted">No weapon or armor equipped. Weapons cut boss reps and armor adds rest.</span>'}</div>`; })()}
       ${d.items.map((it,i) => { const e = EXM[it.id], eff = applyDmg(it, bossDmg(d.boss.stat)); return `<div class="exi"><div class="grow" style="min-width:0"><b>${esc(e.name)}</b><div class="muted">${it.fin ? `<span class="finale">Final phase</span> · ${it.target} s all-out` : `${it.sets} × ${eff !== it.target ? `<s>${it.target}</s> ` : ''}${amountText(e.unit,eff)}`}</div><div class="tagrow">${EQ_TAG[e.eq]?`<span class="tag" style="color:var(--gold);border-color:#5a4a1f">${EQ_TAG[e.eq]}</span>`:''}</div></div><button class="sm howbtn" data-a="howto" data-id="${e.id}" aria-label="How to do ${e.name}">?</button><button class="sm" data-a="pickslot" data-i="${i}" aria-label="Choose exercise">✎</button><button class="sm" data-a="swap" data-i="${i}" aria-label="Swap exercise">⇄</button></div>`; }).join('')}
-      <button class="relbtn" data-a="relinfo" aria-label="How the Relentless bonus works"><b style="color:var(--gold)">⚡ Relentless bonus: +${relGold(d.boss.lv)}g</b><span class="relq">?</span></button>
-      <p class="muted" style="font-size:12px;margin:10px 0 0">Your key is only used if you win. Retreat any time and keep it.</p>
+      <button class="relbtn" data-a="relinfo" aria-label="How the Relentless bonus works"><b style="color:var(--gold)">⚡ Relentless bonus: +${relPay(d.boss)}g</b><span class="relq">?</span></button>
+      <p class="muted" style="font-size:12px;margin:10px 0 0">${d.boss.redo ? 'Rematches don\'t use a key. There\'s no XP, stats or drops, and leaving early doesn\'t count as an early exit.' : 'Your key is only used if you win. Retreat any time and keep it.'}</p>
       <div class="row mt" style="gap:8px"><button class="grow" data-a="bosscancel">Back</button><button class="grow primary" data-a="start" style="border-color:${B.color}">Fight!</button></div>
     </div>`;
     return html;
@@ -4123,10 +4165,10 @@ function migrateRepsMode(st){ if (st && st.settings && !['auto','strength','musc
 function boostRow(d){
   const it = S.p.items, chip = (k, on, label) => { const n = it[k] || 0; return `<button class="chip sm ${on?'on':''}" data-a="boost" data-k="${k}" ${n || on ? '' : 'disabled'} style="display:inline-flex;align-items:center;gap:6px">${itemSVG(k,14)} ${label} <span class="muted">×${n}</span></button>`; };
   if (d.focus === 'plan' && d.practice) return '';
-  const opts = d.boss ? [chip('charm', d.charm, 'Gold Charm'), chip('salts', d.salts, 'Smelling Salts'), `<button class="chip sm" data-a="scroll" ${(it.scroll||0) ? '' : 'disabled'} style="display:inline-flex;align-items:center;gap:6px">${itemSVG('scroll',14)} Reroll form <span class="muted">×${it.scroll||0}</span></button>`]
+  const opts = d.boss ? [...(d.boss.redo ? [] : [chip('charm', d.charm, 'Gold Charm')]), chip('salts', d.salts, 'Smelling Salts'), `<button class="chip sm" data-a="scroll" ${(it.scroll||0) ? '' : 'disabled'} style="display:inline-flex;align-items:center;gap:6px">${itemSVG('scroll',14)} Reroll form <span class="muted">×${it.scroll||0}</span></button>`]
     : [chip('elixir', d.elixir, 'Elixir of Focus')];
   if (!d.boss && !(it.elixir || 0)) return '';
-  if (d.boss && !(it.charm || it.salts || it.scroll)) return '';
+  if (d.boss && !((it.charm && !d.boss.redo) || it.salts || it.scroll)) return '';
   return `<div style="margin:6px 0 8px"><div class="muted" style="font-size:12px;margin-bottom:4px">Boost (one per workout)</div><div class="chips">${opts.join('')}</div></div>`;
 }
 function reapplyDraft(resetReps){
@@ -4895,7 +4937,7 @@ const A = {
   start: () => {
     if (onVacation()) return;
     const d = S.draft; if (!d) return;
-    if (d.boss && !hasBossKey(d.boss)) return;
+    if (d.boss && !(d.boss.redo ? canRedo(bossAt(d.boss.lv).id) : hasBossKey(d.boss))) return;
     const wu = buildWarm(d.items);
     modal({title:'Warm Up First', body:warmBody(d.items, wu), btns:[{label:'Skip', fn:() => startGate(false)}, {label:'Guided warm-up', primary:true, fn:() => startGate(true, wu)}]});
   },
@@ -4927,9 +4969,10 @@ const A = {
     const b = d.id === 'warden' ? SECRET_BOSS : BOSS_LIST[BOSS_IDX[d.id]], p = S.p, won = (p.bossWins||{})[b.id] || 0, seen = won || (b.secret ? p.secretFound : p.keysGranted >= b.lv);
     const g = b.drop ? GEARM[b.drop] : null;
     modal({title: seen ? `${b.secret ? 'Secret' : 'Lv ' + b.lv} · ${b.name}` : `Lv ${b.lv} · ???`, body: seen ? `<div class="center"><div class="avstage" style="height:170px;align-items:center;border-color:${b.color}55">${bossSVG(b.id,150)}</div>
-      <p class="muted">${b.blurb}</p><p>${won ? `<b style="color:var(--gold)">Defeated ×${won}</b> · Title: <b>${b.title}</b>` : '<span class="muted">Not yet defeated</span>'}</p>
-      ${g ? `<p class="muted" style="font-size:13px">First-win drop: <b style="color:${b.color}">${g.name}</b>${p.owned[g.id]?' ✓':''}</p>` : ''}</div>`
-      : `<div class="center"><div class="avstage" style="height:170px;align-items:center"><div style="filter:brightness(0)">${bossSVG(b.id,150)}</div></div><p class="muted">Reach level ${b.lv} to reveal this boss.</p></div>`});
+      <p class="muted">${b.blurb}</p><p>${won ? `<b style="color:var(--gold)">Defeated ×${won}</b> · Title: <b>${b.title}</b>` : '<span class="muted">Not yet defeated</span>'}</p>${won ? `<p style="margin:6px 0">${(p.relWins||{})[b.id] ? '<b style="color:var(--gold)">⚡ Beaten with Relentless</b>' : '<span class="muted">⚡ Relentless not earned yet</span>'}</p>` : ''}
+      ${g ? `<p class="muted" style="font-size:13px">First-win drop: <b style="color:${b.color}">${g.name}</b>${p.owned[g.id]?' ✓':''}</p>` : ''}${canRedo(b.id) ? `<div class="splitinfo" style="text-align:left;margin-top:10px"><b style="color:var(--gold)">Rematch for the gold border.</b> Win with Relentless to earn it, plus ${redoGold(b)} gold. No key needed, and nothing else to gain or lose.</div>` : ''}</div>`
+      : `<div class="center"><div class="avstage" style="height:170px;align-items:center"><div style="filter:brightness(0)">${bossSVG(b.id,150)}</div></div><p class="muted">Reach level ${b.lv} to reveal this boss.</p></div>`,
+      btns:won && canRedo(b.id) ? [{label:'Close'}, {label:'Rematch', primary:true, fn:() => startRedo(b.id)}] : undefined});
   },
   bosscancel: () => { S.draft = null; save(); render(); },
   warmnext: () => { const w = S.workout; if (!w || !w.warm) return; w.warm.i++; T = null; startWarmStep(); save(); render(); },
@@ -4952,10 +4995,10 @@ const A = {
     if (done >= total){ finishGate(); return; }
     const pct = Math.round(100*done/total);
     if (w.boss){
-      modal({title:'Are you sure?', body:`<p>${esc(bossLabel(w.boss))} is at <b>${100-pct}% HP</b>.</p>${done
+      modal({title:'Are you sure?', body:`<p>${esc(bossLabel(w.boss))} is at <b>${100-pct}% HP</b>.</p>${w.boss.redo ? '<p>This is a rematch, so leaving won\'t count as an early exit.</p>' : done
           ? '<p>Retreating now goes on your Boss Records as an <b style="color:var(--bad)">early exit, permanently</b>.</p>'
           : '<p>You haven\'t finished a set yet, so leaving now won\'t count as an early exit.</p>'}
-        <p class="muted">You keep your ${w.boss.lv === SECRET_LV ? 'Crimson Key' : 'Boss Key'}, but earn no rewards for this attempt.</p>`,
+        <p class="muted">${w.boss.redo ? 'You can try again any time from the Boss Codex.' : `You keep your ${w.boss.lv === SECRET_LV ? 'Crimson Key' : 'Boss Key'}, but earn no rewards for this attempt.`}</p>`,
         btns:[{label:'Retreat', danger:true, fn:() => { if (S.workout) finishGate(); }}, {label:'Keep fighting', primary:true}]});
       return;
     }
