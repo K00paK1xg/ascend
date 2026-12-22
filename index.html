@@ -125,6 +125,33 @@ nav#tabs .dot{position:absolute;margin-left:18px;width:8px;height:8px;border-rad
 .finale{color:#ff5c7a !important;text-shadow:0 0 10px #ff5c7a}
 .trophy{flex:1;text-align:center;background:#071020;border:1px solid var(--line);border-radius:10px;padding:6px 4px}
 .trophy.none svg{filter:grayscale(1) brightness(.5);opacity:.6}
+.mbox.rival{border-color:#ff5d73;box-shadow:0 0 44px rgba(255,93,115,.35);background:linear-gradient(180deg,#1c1230,#0a0b18)}
+.mbox.rival>.h{color:#ff5d73}
+.mbox.rvfinal{border-color:#8b5cf6;box-shadow:0 0 70px rgba(139,92,246,.55);background:radial-gradient(circle at 50% 18%,#2b1550,#04040b 72%)}
+.rvstage{display:flex;justify-content:center;align-items:flex-end;height:196px;margin:-4px -10px 0}
+.rvstage:not(.one){height:146px}
+.rvfig{flex:1 1 0;min-width:0;display:flex;justify-content:center;filter:brightness(.38) saturate(.6);transition:filter .3s}
+.rvfig.on{filter:none}
+.rvfig svg{flex:none;overflow:visible}
+.rvsay{background:#070a16;border:1px solid;border-radius:12px;padding:10px 12px;margin-top:8px;min-height:92px}
+.rvsay p{margin:6px 0 0;font-size:16px;line-height:1.45}
+.rvport{flex:none;width:66px;height:74px;border:2px solid var(--rc);border-radius:12px;background:#0b0d1a;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.rvgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.rvcell{display:flex;flex-direction:column;align-items:center;padding:6px 0 5px;background:#071020;border-radius:12px;min-width:0}
+.rvcell b{font-size:12.5px;color:var(--rc)}
+.rvcell span{font-size:10.5px;color:var(--dim)}
+.rvcell.done{border-color:var(--rc)}
+.rvstrip{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:12px}
+.rvstrip>div{display:flex;justify-content:center;border:1px solid var(--line);border-radius:10px;background:#0b0d1a;opacity:.55;overflow:hidden;padding-top:3px}
+.rvstrip>.on{opacity:1;border:2px solid var(--rc)}
+.rvstrip>.down{opacity:.4;filter:grayscale(1);transform:rotate(-5deg) translateY(3px)}
+.rvbanner{position:relative;height:120px;display:flex;justify-content:center}
+.rvbanner svg{position:absolute;top:0;max-width:100%}
+.rvbanner.broken{height:158px}
+.rvbanner.broken .a{animation:rvA 1.8s .7s cubic-bezier(.5,0,.8,.6) both}
+.rvbanner.broken .b{animation:rvB 1.8s .7s cubic-bezier(.5,0,.8,.6) both}
+@keyframes rvA{0%{transform:none}18%{transform:translate(-5px,0) rotate(-1.5deg)}100%{transform:translate(-26px,20px) rotate(-13deg);opacity:.55}}
+@keyframes rvB{0%{transform:none}18%{transform:translate(5px,0) rotate(1.5deg)}100%{transform:translate(26px,24px) rotate(12deg);opacity:.55}}
 .cx.rel{border:2px solid #ffd166 !important;box-shadow:0 0 12px rgba(255,209,102,.45),inset 0 0 14px rgba(255,209,102,.18)}
 .cx.rel span{color:#ffd166 !important;font-weight:700}
 .codex{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
@@ -238,7 +265,7 @@ const SHOP = [
    desc:'+30 seconds of rest between sets for one boss fight. Used up when the fight starts.', where:'Use it from a boss preview.'}
 ];
 // Bonus caps: all gear, sets, pets and rings together. Consumables are one-time and sit outside the cap.
-const APP_VERSION = '3.16.0';
+const APP_VERSION = '3.17.0';
 const XP_CAP = 30, GOLD_CAP = 40, REST_CAP = 40;
 const MYTHIC_LV = 100;
 const SHOPM = {}; SHOP.forEach(i => SHOPM[i.id] = i);
@@ -859,8 +886,9 @@ function gateXP(w, completion){
 function startGate(warm, warmIds){
   const d = S.draft; if (!d || onVacation()) return;
   if (d.boss && !(d.boss.redo ? canRedo(bossAt(d.boss.lv).id) : hasBossKey(d.boss))) return;
+  if (d.rival && d.rival.i !== rvNow()){ S.draft = null; render(); return; }
   const dmg = d.boss ? bossDmg(d.boss.stat) : 0;
-  S.workout = {rank:d.rank, focus:d.focus, muscles:d.muscles || null, planName:d.planName || null, practice:!!d.practice || (!d.boss && workFactor(d) === 0), idx:0, started:Date.now(), boss:d.boss || null, dmg,
+  S.workout = {rank:d.rank, focus:d.focus, muscles:d.muscles || null, planName:d.planName || null, rival:d.rival || null, practice:!!d.practice || (!d.boss && !d.rival && workFactor(d) === 0), idx:0, started:Date.now(), boss:d.boss || null, dmg,
     items: d.boss ? d.items.map(it => Object.assign({}, it, {target: applyDmg(it, dmg)})) : d.items,
     rest: d.boss ? bossRest() + gearFX().rest + (d.salts ? 30 : 0) : S.settings.rest, warm: warm ? {i:0, list:warmIds || buildWarm(d.items)} : null,
     elixir: !d.boss && !!d.elixir && (S.p.items.elixir || 0) > 0, charm: !!d.boss && !!d.charm && (S.p.items.charm || 0) > 0};
@@ -885,7 +913,7 @@ function completeSet(){
   if (it.done >= it.sets){
     const n = nextIncomplete(w, w.idx);
     if (n === -1){ save(); finishGate(); return; }
-    w.idx = n;
+    rivalFall(w, it); w.idx = n;
   }
   const rest = w.rest || S.settings.rest;
   T = {kind:'rest', endAt:Date.now() + rest*1000, total:rest};
@@ -897,6 +925,7 @@ function finishGate(){
   const completion = total ? done/total : 0;
   S.workout = null; T = null; keepAwake(false);
   if (w.boss){ finishBoss(w, done, total); return; }
+  if (w.rival){ finishRival(w, done, total); return; }
   if (done === 0){ save(); render(); return; }
   const xp = gateXP(w, completion), p = S.p;
   w.items.forEach(i => { const grp = EXM[i.id].group, k = STAT_OF[grp], g = 0.4 * (i.done/i.sets); p.stats[k] += g; p.trained[k] += g; if (grp === 'upper' || grp === 'lower') p.trainedUL[grp] += g; });
@@ -1274,6 +1303,164 @@ function finishBoss(w, done, total){
   save(); tab = 'status'; render();
   offerCool(w);
 }
+/* ================= THE REAL ONES (rival gang) ================= */
+const RIV = {
+  arder:{n:'Arder', t:'The True Fed', c:'#4ade80', stat:'AGI', wn:'Match Point', w:'r_racket', bio:'Fast feet, faster mouth. Has never once admitted a ball was in.',
+    av:{skin:4, hair:'short', hairC:1, mouth:'smirk', eyes:'calm', eyeC:0, brows:'thick', nose:'wide', fh:'stache', mark:'stubble', jaw:1, top:'track', topC:4, bottom:'shorts', pantsC:0, shoeC:1, head:'headband', weapon:'r_racket', aura:'verdant'}, ph:{up:5, lo:5, core:3, agi:3}},
+  skippy:{n:'Skippy', t:'The Walking Inferno', c:'#fb923c', stat:'STR', wn:'Cinder Maul', w:'r_maul', bio:'Hits like a furnace door. Laughs the whole time.',
+    av:{skin:5, hair:'spiky', hairC:13, mouth:'grin', eyes:'cat', eyeC:7, brows:'angled', mark:'bandage', top:'tank', topC:0, pantsC:7, shoeC:0, weapon:'r_maul', aura:'ember'}, ph:{up:5, lo:4, core:3, agi:1}},
+  taxar:{n:'Taxar', t:'The Debt Collector', c:'#facc15', stat:'VIT', wn:'Final Notice', w:'r_stamp', bio:'Patient, polite, and always counting. He outlasts everyone.',
+    av:{skin:2, hair:'buzz', hairC:6, mouth:'frown', eyes:'calm', brows:'thick', nose:'wide', fh:'beard', jaw:1, top:'jacket', topC:0, pantsC:0, weapon:'r_stamp', aura:'golden', acc:'shades'}, ph:{up:6, lo:5, core:4, agi:0}},
+  kalcifer:{n:'Kalcifer', t:'The Hollow King', c:'#c4b5fd', stat:null, wn:'The Hollow Crown', w:'r_hollow', bio:'Leads The Real Ones. Studies your weakest stat before he says a word.',
+    av:{skin:0, hair:'long', hairC:7, mouth:'smirk', eyes:'glow', eyeC:5, brows:'angled', top:'tee', topC:0, pantsC:0, armor:'void', head:'horns', cape:'vcloak', weapon:'r_hollow', aura:'abyss'}, ph:{up:4, lo:4, core:4, agi:4}}
+};
+const RIV_IDS = ['arder','skippy','taxar','kalcifer'];
+// Two meetings per rank, then one last battle with each of them in S-Rank. None fall on a boss level.
+const RM = [[3,'arder'],[7,'skippy'],[12,'taxar'],[17,'kalcifer'],[23,'arder'],[28,'skippy'],[38,'taxar'],[43,'kalcifer'],[53,'arder'],[62,'skippy'],
+  [73,'arder','last'],[82,'skippy','last'],[91,'taxar','last'],[98,'kalcifer','finale']].map(([lv, who, last]) => ({lv, who, last:!!last, finale:last === 'finale'}));
+const RM_LAST = 10;   // index of the first S-Rank battle
+// Lines: [speaker, text, mood]. {n} is the player's name. Regular meetings use the set for how many times you've beaten that rival.
+const RV_INTRO = [
+  ['kalcifer','So this is the new one. {n}.'], ['skippy','Ha! It does push-ups! Can I hit it? Kal, can I hit it?'], ['taxar','Every push-up is a loan, {n}. We collect.'],
+  ['arder','Relax. I warm up with players like this.'], ['kalcifer','We are The Real Ones. Everyone else is just visiting. Arder, show them.']];
+const RV_TALK = {
+  arder:[
+    {i:[['arder','I\'m Arder. They call me The True Fed. My serve, {n}.']], o:[['arder','Out! That was out! ...Fine. It was in.']], l:[['arder','Game, set, walkover. Come back when you\'ve found your footwork.']]},
+    {i:[['arder','I watched the replay of last time. Forty times. You got lucky on every single point.'],['arder','I\'ve been doing sprints at 5 a.m. This one\'s for the mustache.']], o:[['arder','You read my drop shot? NOBODY reads my drop shot.']], l:[['arder','Leaving at deuce? Cold.']]},
+    {i:[['arder','No jokes today, {n}. You\'re the best player I\'ve faced.'],['arder','Don\'t tell the others I said that. Ready? Play.']], o:[['arder','...Good match. I mean it. Your movement is clean.']], l:[['arder','I\'ll keep the court warm for you.']]}],
+  skippy:[
+    {i:[['skippy','My turn, my turn! I\'m Skippy! Smell that? That\'s your eyebrows in five minutes.']], o:[['skippy','HA! You hit BACK! Kal! It hits back!']], l:[['skippy','Aww. I only just got warm.']]},
+    {i:[['skippy','{n}! I made the hammer bigger! It didn\'t need to be bigger! I did it anyway!']], o:[['skippy','Okay, ow. My everything. Do you do this EVERY day?']], l:[['skippy','Run, run! Fire\'s faster!']]},
+    {i:[['skippy','You know what I like about you, {n}? You keep showing up. Nobody keeps showing up.'],['skippy','So I\'m not holding back. That\'s a compliment!']], o:[['skippy','I\'m out of fire. That\'s never happened. That\'s... kind of great?']], l:[['skippy','I\'ll be here! Burning!']]}],
+  taxar:[
+    {i:[['taxar','{n}. Taxar. I handle outstanding balances.'],['taxar','You\'ve skipped effort before. We all have. Today it\'s due, with interest.']], o:[['taxar','Paid in full. How... irregular.']], l:[['taxar','Noted. I\'ll add it to your account.']]},
+    {i:[['taxar','I\'ve audited you. Every rep, every rest. The numbers say you should have quit by now.']], o:[['taxar','The numbers were wrong. My numbers are never wrong.']], l:[['taxar','An extension, then. I\'m a patient man.']]}],
+  kalcifer:[
+    {i:[['kalcifer','You beat three of mine. That is either talent or stubbornness.'],['kalcifer','I already know where you\'re weakest, {n}. Let\'s start there.']], o:[['kalcifer','Interesting. You trained the thing you hate. Few people do.']], l:[['kalcifer','Go. A crown can wait. It\'s what they do best.']]},
+    {i:[['kalcifer','They talk about you now. My own crew. At dinner.'],['kalcifer','I built The Real Ones so nobody could ever outwork us. And then there\'s you.']], o:[['kalcifer','...Get up there, {n}. Reach S-Rank. Then we finish this properly.']], l:[['kalcifer','Not today, then. But soon.']]}]
+};
+const RV_LAST = {
+  arder:{i:[['arder','Championship point, {n}. Last time we do this.'],['arder','Win, and Match Point is yours. I don\'t want it if I\'m second best.']], o:[['arder','Ace.','h'],['arder','Take the racket. Keep the ball in the air for me, yeah?','h']], l:[['arder','Rain delay. I\'ll wait.']]},
+  skippy:{i:[['skippy','They told me to go easy because Arder came home limping.'],['skippy','So I\'m bringing EVERYTHING! Last fire, {n}! Biggest one!']], o:[['skippy','It went out. The whole fire. You actually put it out.','h'],['skippy','Cinder Maul likes you. Carry it. It hums when you\'re brave.','h']], l:[['skippy','Embers stay hot! I can wait!']]},
+  taxar:{i:[['taxar','Two of my colleagues are injured. That is a considerable debt, {n}.'],['taxar','I have never lost a collection when it mattered. This one matters.']], o:[['taxar','...Balance: zero. You owe nothing. You never did.','h'],['taxar','The stamp is yours. Use it on anyone who says you can\'t.','h']], l:[['taxar','Final notice. Final final notice.']]},
+  kalcifer:{i:[['kalcifer','Look at them, {n}. Arder can barely stand. Skippy\'s gone cold. Taxar has stopped counting.'],['arder','We can stand fine.','h'],['skippy','One more round, Kal. Together.','h'],['taxar','The terms are acceptable.','h'],['kalcifer','You heard them. All of us, then. The Real Ones, one last time.']],
+    o:[['kalcifer','...So this is what it feels like. Losing to someone real.','h'],['skippy','{n} was the biggest fire the whole time, huh.','h'],['taxar','Closing the books. It was an honor.','h'],['arder','Game. Set. Match.','h'],['kalcifer','I wore a hollow crown because I had nothing to put in it. You do. Take it.','h'],['kalcifer','The Abyss is waiting at level 100. Go show it who the real one is.','h']],
+    l:[['kalcifer','We\'re not going anywhere, {n}. Finish it when you\'re ready.']]}
+};
+const RV_FALL = {arder:['arder','That\'s... my last set. Skippy, you\'re up.','h'], skippy:['skippy','I\'m okay! I\'m just gonna... lie down. Tax?','h'], taxar:['taxar','I am... overdrawn. Kalcifer. Your turn.','h']};
+function rv(){ const p = S.p; if (!p.rv) p.rv = {n:0, seen:-1, w:{}, late:Math.max(p.peak || 0, p.level) >= 7}; return p.rv; }
+const rvNow = () => { const r = rv(), m = RM[r.n]; return m && Math.max(S.p.peak || 0, S.p.level) >= m.lv ? r.n : -1; };   // the meeting that's open right now
+const rvTalk = i => { const m = RM[i]; if (m.last) return RV_LAST[m.who]; const L = RV_TALK[m.who]; return L[Math.min(L.length-1, rv().w[m.who] || 0)]; };
+const rvAv = (id, hurt) => Object.assign(defaultAvatar('m'), RIV[id].av, {phys:RIV[id].ph}, hurt ? {hurt:1, aura:null, mouth:'determined', weapon:(S.p.owned || {})[RIV[id].w] ? null : RIV[id].av.weapon} : {});   // hurt rivals have usually handed over their weapon already
+const RVP = {};   // small portraits, drawn once
+function rvFace(id){ return RVP[id] = RVP[id] || avatarSVG(Object.assign(rvAv(id), {weapon:null, aura:null, cape:null}), 60).replace(/viewBox="[^"]+"/, 'viewBox="42 4 116 132"').replace(/width="[^"]+"/, 'width="54"'); }
+// ---------- scenes: one line per pop-up, with Skip ----------
+let SCN = 0;
+function rvStage(cast, on, hurt, unarmed){
+  const one = cast.length === 1;
+  return `<div class="rvstage ${one ? 'one' : ''}">${cast.map(id => { const H = hurt === true || (hurt && hurt.includes(id)); return `<div class="rvfig ${!on || id === on ? 'on' : ''}">${avatarSVG(Object.assign(rvAv(id, H), unarmed ? {weapon:null} : {}), one ? 190 : 138, one ? {anim:true} : undefined)}</div>`; }).join('')}</div>`;
+}
+function rvScene(lines, cast, hurt, cls){
+  const id = ++SCN; lines.forEach(([who, text], i) => { const R = RIV[who], last = i === lines.length - 1;
+    modal({scn:id, title:'The Real Ones', cls:'rival ' + (cls || ''), body:`${rvStage(cast || [who], who, hurt)}<div class="rvsay" style="border-color:${R.c}"><b style="color:${R.c}">${R.n}</b> <span class="muted" style="font-size:12px">${R.t}</span><p>${esc(text.replace(/\{n\}/g, S.p.name || 'Player'))}</p></div>`,
+      btns:last ? [{label:'Continue', primary:true}] : [{label:'Skip', fn:() => { for (let k = MQ.length-1; k >= 0; k--) if (MQ[k].scn === id) MQ.splice(k, 1); drawModal(); }}, {label:'Next', primary:true}]}); });
+}
+const RV_BANNER = (broken) => !broken ? `<div class="rvbanner" aria-hidden="true"><svg viewBox="0 0 280 120" width="280" height="120"><path d="M10,8 L270,8 L254,58 L270,108 L10,108 L26,58 Z" fill="#1a0f2e" stroke="#ff5d73" stroke-width="2.5"/><text x="140" y="68" text-anchor="middle" fill="#f5f3ff" font-family="system-ui,sans-serif" font-weight="800" font-size="27" letter-spacing="1">THE REAL ONES</text></svg></div>` : `<div class="rvbanner ${broken ? 'broken' : ''}" aria-hidden="true">${['a','b'].map(k => `<svg class="${k}" viewBox="0 0 280 120" width="280" height="120"><path d="${k === 'a' ? 'M10,8 L148,8 L132,40 L152,62 L128,88 L140,108 L10,108 L26,58 Z' : 'M148,8 L270,8 L254,58 L270,108 L140,108 L128,88 L152,62 L132,40 Z'}" fill="#1a0f2e" stroke="#ff5d73" stroke-width="2.5"/><clipPath id="rvb${k}"><path d="${k === 'a' ? 'M10,8 L148,8 L132,40 L152,62 L128,88 L140,108 L10,108 Z' : 'M148,8 L270,8 L270,108 L140,108 L128,88 L152,62 L132,40 Z'}"/></clipPath><text x="140" y="68" clip-path="url(#rvb${k})" text-anchor="middle" fill="#f5f3ff" font-family="system-ui,sans-serif" font-weight="800" font-size="27" letter-spacing="1">THE REAL ONES</text></svg>`).join('')}</div>`;
+// ---------- arriving ----------
+let rvTimer = 0;
+function rivalCheck(){   // a rival walks in when the player is on Status or Gates and nothing else is going on
+  const free = () => S.p && !MQ.length && !S.workout && !S.cool && !onVacation() && ['status','gates'].includes(tab) && rvNow() >= 0 && rv().seen < rvNow() && !(S.draft && tab === 'gates') && !SW;
+  if (!free() || rvTimer) return;
+  rvTimer = setTimeout(() => { rvTimer = 0; if (free()) rivalArrive(rvNow()); }, 700);
+}
+function rivalArrive(i){
+  const m = RM[i], R = RIV[m.who], first = i === 0, r = rv(); r.seen = i; save();
+  if (first){ modal({title:'⚠ Warning', cls:'rival', body:`<div class="center">${RV_BANNER()}<p style="font-size:18px;margin:8px 0">Four figures step out of a Gate.</p><p class="muted">They've been watching you train.</p></div>`, btns:[{label:'Who are you?', primary:true}]}); rvScene(RV_INTRO, RIV_IDS); }
+  if (m.finale) modal({title:'⚠ The Final Battle', cls:'rival rvfinal', body:`<div class="center">${RV_BANNER()}<p style="font-size:18px;margin:8px 0">The sky over the Gate goes dark.</p><p class="muted">All four of them are here, and three of them are hurt.</p></div>`, btns:[{label:'Face them', primary:true}]});
+  rvScene(rvTalk(i).i, m.finale ? RIV_IDS : null, m.finale ? ['arder','skippy','taxar'] : false, m.finale ? 'rvfinal' : '');
+  const rw = rvRewards(i);
+  modal({title:m.finale ? 'The Real Ones' : 'Rival Challenge', cls:'rival ' + (m.finale ? 'rvfinal' : ''), body:`<div class="center"><p style="font-size:18px;margin:4px 0"><b style="color:${R.c}">${m.finale ? 'The Real Ones challenge you' : `${R.n} challenges you`}</b></p><p class="muted">${m.finale ? 'Beat all four, one after another.' : 'About half the length of a boss fight.'} No key needed, and no penalty for walking away.</p><p style="color:var(--gold);font-weight:700">+${rw.xp} XP · +${rw.gold} gold</p></div>`,
+    btns:[{label:'Later'}, {label:'Accept', primary:true, fn:() => rivalGo()}]});
+}
+// ---------- the fight ----------
+function rvRewards(i){ const pr = rankIdx(S.p.level), k = RM[i].finale ? 1 : 1/3, fx = gearFX(); return {xp:Math.round(xpNeeded(S.p.level)*0.9*k*(1 + fx.xp/100)), gold:Math.round((pr >= 5 ? 500 : 150 + 50*pr)*k*(1 + fx.gold/100))}; }
+function rivalGo(){ const i = rvNow(); if (i < 0 || onVacation() || S.workout || S.cool) return; tab = 'gates'; gatesView = 'quick'; generateRival(i); }
+function generateRival(i){
+  const m = RM[i], rank = RANKS[rankIdx(S.p.level)], diff = GATE[rank].diff, used = new Set(), items = [], stat = RIV[m.who].stat || weakestStat();
+  const add = (grp, r, sets) => { const ex = pickEx(grp, diff, equip(), used); if (!ex) return; used.add(ex.id); const it = makeItem(ex, rank); if (sets) it.sets = Math.min(it.sets, sets); it.r = r; items.push(it); };
+  const G = st => FOCUS_FORM[st].groups, other = st => ['upper','lower','core','cardio'].filter(g => !G(st).includes(g));
+  if (m.finale){
+    ['arder','skippy','taxar'].forEach(id => add(G(RIV[id].stat)[0], id, 3));
+    for (let k = 0; k < 3; k++) add(k < 2 ? G(stat)[k % G(stat).length] : other(stat)[0], 'kalcifer');
+    const fin = pickEx(G(stat)[0], diff, equip(), used); if (fin) items.push({id:fin.id, sets:1, target:60, done:0, fin:true, r:'kalcifer'});
+  } else for (let k = 0, n = m.last ? 5 : 4; k < n; k++) add(k < n-1 ? G(stat)[k % G(stat).length] : shuffle(other(stat).slice())[0], m.who);
+  S.draft = {rival:{i, stat}, rank, focus:'full', items}; save(); render(); window.scrollTo(0,0);
+}
+const rvStrip = (cast, on, down, h) => `<div class="rvstrip">${cast.map(id => `<div class="${id === on ? 'on' : ''} ${down.includes(id) ? 'down' : ''}" style="--rc:${RIV[id].c}">${rvFace(id)}</div>`).join('')}</div>`;
+function rivalPreview(d){
+  const m = RM[d.rival.i], R = RIV[m.who], rw = rvRewards(d.rival.i), F = FOCUS_FORM[d.rival.stat]; let prev = '';
+  return `<div class="panel sys" style="border-color:${R.c}88">
+    ${m.finale ? `<div class="center"><div class="h" style="margin:0;color:#ff5d73">The final battle</div>${rvStage(RIV_IDS, null, ['arder','skippy','taxar'])}<b style="font-size:19px">The Real Ones</b></div>`
+      : `<div class="row" style="gap:12px"><div style="flex:none">${avatarSVG(rvAv(m.who), 150)}</div><div class="grow"><div class="h" style="margin:0;color:${R.c}">Rival · Lv ${m.lv}</div><b style="font-size:20px">${R.n}</b><div style="font-weight:600">${R.t}</div><div class="muted" style="font-size:12px;margin-top:4px">${F.label} form · targets ${d.rival.stat}<br>Wields ${R.wn}</div></div></div>`}
+    <div class="kpi" style="margin:10px 0"><div><span class="muted">Rules</span><b style="font-size:14px;font-weight:600">${d.items.reduce((a, i) => a + i.sets, 0)} sets · ${S.settings.rest}s rest</b></div><div><span class="muted">Rewards</span><b style="font-size:14px;font-weight:600;color:var(--gold)">+${rw.xp} XP · +${rw.gold}g · +1 ${d.rival.stat}</b></div></div>
+    ${m.last ? `<p style="font-size:13px;margin:0 0 8px">Win to claim <b style="color:${R.c}">${R.wn}</b></p>` : ''}
+    ${d.items.map((it, i) => { const e = EXM[it.id], h = m.finale && it.r !== prev ? `<div class="gshead" style="color:${RIV[it.r].c}"><span>${RIV[it.r].n}</span></div>` : ''; prev = it.r; return h + `<div class="exi"><div class="grow" style="min-width:0"><b>${esc(e.name)}</b><div class="muted">${it.fin ? `<span class="finale">Final phase</span> · ${it.target} s all-out` : `${it.sets} × ${amountText(e.unit, it.target)}`}</div></div><button class="sm howbtn" data-a="howto" data-id="${e.id}" aria-label="How to do ${esc(e.name)}">?</button><button class="sm" data-a="pickslot" data-i="${i}" aria-label="Choose exercise">✎</button><button class="sm" data-a="swap" data-i="${i}" aria-label="Swap exercise">⇄</button></div>`; }).join('')}
+    <p class="muted" style="font-size:12px;margin:10px 0 0">No key needed. Walk away any time: it costs nothing and doesn't count as a boss retreat.</p>
+    <div class="row mt" style="gap:8px"><button class="grow" data-a="bosscancel">Back</button><button class="grow primary" data-a="start" style="border-color:${R.c}">Fight!</button></div></div>`;
+}
+function rivalHead(w, done, total){
+  const m = RM[w.rival.i], it = w.items[w.idx], who = it.r || m.who, R = RIV[who], hit = Date.now() - (w.lastHit || 0) < 700, mine = w.items.filter(x => (x.r || m.who) === who);
+  const t = mine.reduce((a, x) => a + x.sets, 0), d = mine.reduce((a, x) => a + x.done, 0), hp = Math.round(100*(1 - d/t)), down = RIV_IDS.filter(id => { const L = w.items.filter(x => x.r === id); return L.length && L.every(x => x.done >= x.sets); });
+  return `${m.finale ? rvStrip(RIV_IDS, who, down) : ''}<div class="row" style="gap:12px;margin-bottom:12px">${m.finale ? '' : `<div class="bossport ${hit ? 'hit' : ''}" style="--rc:${R.c}"><div class="rvport">${rvFace(who)}</div>${hit ? `<div class="dmg">−${Math.round(100/t)}</div>` : ''}</div>`}
+    <div class="grow"><div class="row between"><b style="color:${R.c}">${R.n} <span class="muted" style="font-weight:400;font-size:12px">${R.t}</span></b><span class="muted num">HP ${hp}%</span></div>
+    <div class="bar hp" style="margin-top:6px;height:12px"><i style="width:${hp}%"></i></div><div class="muted" style="font-size:12px;margin-top:5px">${m.finale ? 'The final battle' : 'Rival fight'} · ${w.rest}s rest · ${done}/${total} hits</div></div></div>`;
+}
+function rivalSwap(dr, i, by){ const it = dr.items[i]; it.r = by; if (dr.rival && RM[dr.rival.i].finale && by !== 'kalcifer') it.sets = Math.min(it.sets, 3); }
+function rivalFall(w, it){   // finale: each rival says something as they go down
+  if (!w.rival || !RM[w.rival.i].finale || !RV_FALL[it.r] || w.items.some(x => x.r === it.r && x.done < x.sets)) return;
+  rvScene([RV_FALL[it.r]], null, true, 'rvfinal');
+}
+function finishRival(w, done, total){
+  const i = w.rival.i, m = RM[i], R = RIV[m.who], p = S.p, r = rv(), mins = Math.max(1, Math.round((Date.now() - w.started)/60000)), talk = rvTalk(i);
+  if (!done){ save(); tab = 'gates'; render(); return; }
+  const news = recordTrain(w, mins);
+  if (done < total){
+    log('rival', `Walked away from ${m.finale ? 'The Real Ones' : R.n} (${Math.round(100*done/total)}%)`, 0);
+    rvScene(talk.l); save(); tab = 'gates'; render(); offerCool(w); return;
+  }
+  if (r.n !== i){ save(); tab = 'status'; render(); return; }   // already settled
+  w.items.forEach(x => { const grp = EXM[x.id].group, k = STAT_OF[grp]; p.stats[k] += 0.4; p.trained[k] += 0.4; if (grp === 'upper' || grp === 'lower') p.trainedUL[grp] += 0.4; });
+  p.stats[w.rival.stat] += 1; p.trained[w.rival.stat] += 1;
+  const rw = rvRewards(i), gold = addGold(rw.gold);
+  rvScene(talk.o, m.finale ? RIV_IDS : null, m.last, m.finale ? 'rvfinal' : '');
+  r.w[m.who] = (r.w[m.who] || 0) + 1; r.n = i + 1;
+  // Players who were already past level 7 when the gang first appeared skip the meetings they outgrew, but never the S-Rank battles.
+  if (r.late){ while (r.n < RM_LAST && RM[r.n].lv <= Math.max(p.peak || 0, p.level)) r.n++; r.late = false; }
+  log('rival', `Beat ${m.finale ? 'The Real Ones' : R.n} · ${mins} min`, rw.xp, gold);
+  if (m.finale) modal({title:'The Real Ones Have Fallen', cls:'rival rvfinal', body:`<div class="center">${RV_BANNER(true)}<p style="font-size:19px;margin:8px 0">Their banner breaks in two.</p><p class="muted">Title earned: <b style="color:var(--text)">The Realest One</b></p></div>`});
+  modal({title:m.finale ? 'Rivals Defeated' : 'Rival Defeated', cls:'gold', body:`<div class="center">${avBig(140)}<div class="big" style="color:var(--gold)">+${rw.xp} XP</div><p style="color:var(--gold);font-weight:700;font-size:18px;margin:6px 0">+${gold} gold</p><p style="margin:4px 0"><b>+1 ${w.rival.stat}</b> <span class="muted">· ${mins} min</span></p>${pbNews(news)}</div>`});
+  poseInModal(p.avatar.weapon ? 'spin' : 'victory');
+  if (m.last) grantSecret(R.w, `${R.n} hands you ${R.wn}.`);
+  addXP(rw.xp); save(); tab = 'status'; render(); offerCool(w);
+}
+// ---------- panels ----------
+function rivalWaiting(){   // Gates tab: the open challenge
+  const i = S.p ? rvNow() : -1; if (i < 0 || rv().seen < i) return '';
+  const m = RM[i], R = RIV[m.who];
+  return `<div class="panel" style="border-color:${R.c}88;box-shadow:0 0 22px ${R.c}22">${m.finale ? rvStrip(RIV_IDS, 'kalcifer', []) : ''}<div class="row" style="gap:12px">${m.finale ? '' : `<div class="rvport" style="--rc:${R.c}">${rvFace(m.who)}</div>`}<div class="grow"><div class="h" style="margin:0;color:${R.c}">${m.finale ? 'The final battle' : 'Rival challenge'}</div><b style="font-size:18px">${m.finale ? 'The Real Ones' : R.n}</b><div class="muted" style="font-size:12px">${m.finale ? 'All four are waiting for you' : `${R.t} is waiting for you`}</div></div></div>
+    <button class="full primary mt" data-a="rvgo">${m.finale ? 'Finish this' : 'Answer the challenge'}</button></div>`;
+}
+function rivalPanel(){   // Status tab: only after they've introduced themselves
+  const r = S.p.rv; if (!r || r.seen < 0) return '';
+  const nx = RM[r.n], open = rvNow() >= 0;
+  return `<div class="panel"><div class="row between"><div class="h" style="margin:0;color:#ff5d73">The Real Ones</div><span class="muted" style="font-size:12px">${!nx ? 'Defeated for good' : open ? 'Waiting for you' : `Next: level ${nx.lv}`}</span></div>
+    <div class="rvgrid mt">${RIV_IDS.map(id => `<button class="rvcell ${!nx || (S.p.owned || {})[RIV[id].w] ? 'done' : ''}" data-a="rvinfo" data-id="${id}" style="--rc:${RIV[id].c}">${rvFace(id)}<b>${RIV[id].n}</b><span>${r.w[id] ? `Beaten ×${r.w[id]}` : '—'}</span></button>`).join('')}</div>
+    ${open ? '<button class="full primary mt" data-a="rvgo">Answer the challenge</button>' : ''}</div>`;
+}
+function rivalInfo(id){
+  const R = RIV[id], r = rv(), own = !!(S.p.owned || {})[R.w];
+  modal({title:R.n, cls:'rival', body:`<div class="center">${rvStage([id], id, own)}<p style="margin:6px 0"><b style="color:${R.c};font-size:18px">${R.t}</b></p><p class="muted">${R.bio}</p><p style="font-size:14px">Style: <b>${R.stat ? FOCUS_FORM[R.stat].label + ' · ' + R.stat : 'Your weakest stat'}</b><br>Weapon: <b>${R.wn}</b>${own ? ' <span class="done">· yours now</span>' : ''}<br>Beaten: <b>${r.w[id] || 0}×</b></p></div>`});
+}
 function codexPanel(){
   const rel = S.p.relWins || {}, relN = BOSS_LIST.filter(b => rel[b.id]).length;
   const p = S.p, beaten = BOSS_LIST.filter(b => (p.bossWins||{})[b.id]).length;
@@ -1308,7 +1495,7 @@ const GEAR_FX = {
   // mythic
   ascplate:{rest:22, pen:50}, ascblade:{dmg:22}, ascmantle:{gold:8, xp:8}, ascaura:{xp:10, gold:5}, asccrown:{xp:10, gold:5}, eclipse:{xp:4, gold:4, bossxp:4},
   // secret rewards
-  unbroken:{xp:5, pen:10}, flawless:{xp:4, gold:4}, valor:{xp:6, bossxp:6}, relent:{dmg:22, xp:3},
+  unbroken:{xp:5, pen:10}, flawless:{xp:4, gold:4}, valor:{xp:6, bossxp:6}, relent:{dmg:22, xp:3}, r_racket:{dmg:18, form:{AGI:6}}, r_maul:{dmg:18, form:{STR:6}}, r_stamp:{dmg:18, form:{VIT:6}}, r_hollow:{dmg:23, bossxp:3},
   slime:{xp:1}, chick:{gold:2}, pup:{bossxp:3}, turtle:{pen:5}, fox:{xp:2, qxp:2}, owl:{gold:3, xp:1},
   golemling:{rest:4, bossxp:3}, spiritwolf:{xp:3, qxp:2}, wyvern:{bossxp:5, gold:2}, phoenix:{xp:3, gold:3}, voiddragon:{xp:4, bossxp:4}, stag:{qxp:5, gold:4},
   bandana:{gold:3}, leathercap:{xp:4}, hood:{gold:4, pen:5}, helm:{xp:3, pen:10}, kabuto:{xp:5, pen:15}, laurel:{gold:8}, dragonhelm:{xp:6, pen:20}, diadem:{xp:9}, halo:{xp:8, gold:6},
@@ -1330,6 +1517,7 @@ function titleList(){
   L.push({id:'allbosses', name:'Boss Hunter', how:'Defeat all 20 bosses', got:BOSS_LIST.every(b => w[b.id]), color:'#ff9f43'});
   if (p.owned && p.owned.flawless) L.push({id:'flawless', name:'Flawless', how:'A flawless week', got:true, color:'#a855f7', secret:true});
   if (p.owned && p.owned.valor) L.push({id:'valor', name:'Valiant', how:'All bosses, no retreats', got:true, color:'#f59e0b', secret:true});
+  if (p.owned && p.owned.r_hollow) L.push({id:'realest', name:'The Realest One', how:'Defeat The Real Ones', got:true, color:'#c4b5fd', secret:true});
   if (p.owned && p.owned.relent) L.push({id:'relentless', name:'Relentless', how:'Gold border on all 20 bosses', got:true, color:'#ffd166', secret:true});
   if (p.level >= MYTHIC_LV) L.push({id:'mythic', name:'Ascendant', how:'Reach level 100', got:true, color:'#7dd3fc'});
   if (w.warden) L.push({id:'boss_warden', name:SECRET_BOSS.title, how:'???', got:true, color:SECRET_BOSS.color, secret:true});
@@ -1641,6 +1829,8 @@ GEAR.push({slot:'aura', id:'limit', name:'Limit Breaker Aura', rank:'BOSS', pric
 // Secret rewards for effort: hidden until earned, never sold.
 GEAR.push({slot:'cape', id:'unbroken', name:'Cloak of the Unbroken', rank:'SECRET', price:0, secret:true, how:'Reach a 30-day Daily Quest streak'});
 GEAR.push({slot:'head', id:'flawless', name:'Circlet of Discipline', rank:'SECRET', price:0, secret:true, how:'A flawless week: Daily Quest and a cleared Gate, 7 days in a row'});
+[['r_racket','Match Point','Beat Arder in his S-Rank battle'],['r_maul','Cinder Maul','Beat Skippy in his S-Rank battle'],['r_stamp','Final Notice','Beat Taxar in his S-Rank battle'],['r_hollow','The Hollow Crown','Win the final battle against The Real Ones']]
+  .forEach(([id, name, how]) => GEAR.push({slot:'weapon', id, name, rank:'SECRET', price:0, secret:true, how}));
 GEAR.push({slot:'weapon', id:'relent', name:'The Relentless Edge', rank:'SECRET', price:0, secret:true, how:'Earn the gold border on all 20 bosses'});
 GEAR.push({slot:'aura', id:'valor', name:'Aura of Valor', rank:'SECRET', price:0, secret:true, how:'Defeat all 20 bosses without ever retreating'});
 const GEARM = {}; GEAR.forEach(g => GEARM[g.id] = g);
@@ -1888,6 +2078,7 @@ function avatarSVG(av, h, opt){
   if (av.top === 'track') arms += `<path d="M${sh[0]-4},${sh[1]+2} Q${el[0]-5},${el[1]} ${wr[0]-4},${wr[1]-6}" stroke="#e5e7eb" stroke-width="2" fill="none"/>`;
   const armsL = arms; arms = arms + mirror(arms);
   hands = `<circle cx="${wr[0]}" cy="${wr[1]+5}" r="${(fem?7.5:8.5) + pu*0.35}" fill="${skin}" stroke="${OL}" stroke-width="1.5"/>`;
+  if (av.hurt) hands += `<path d="M88,150 L95,160 L90,166 L99,178 M112,146 L107,156 L113,163" stroke="#05070f" stroke-width="2.6" fill="none" stroke-linejoin="round" opacity=".75"/><ellipse cx="111" cy="176" rx="8" ry="5" fill="#57534e" opacity=".45"/><ellipse cx="90" cy="218" rx="7" ry="6" fill="#57534e" opacity=".45"/><g transform="rotate(-8 100 190)"><path d="M79,186 Q100,192 121,186 L121,194 Q100,200 79,194Z" fill="#f5e6c8" stroke="#c8b48a"/></g>`;
   const handL = hands; hands += mirror(hands);
   // ---- jointed arm (animated avatars): shoulder -> elbow -> wrist, so arms bend smoothly ----
   const JE = mid, JW = wr, angD = (a, b) => Math.atan2(b[1]-a[1], b[0]-a[0]) * 180/Math.PI;
@@ -1965,6 +2156,11 @@ function avatarSVG(av, h, opt){
       great:  `<rect x="-3.5" y="-10" width="7" height="36" rx="2" fill="${W}"/><circle cy="28" r="5.5" fill="${G}"/><path d="M-22,-16 L22,-16 L18,-9 L-18,-9 Z" fill="${G}" stroke="${OL}"/><path d="M-9,-16 L-9,-124 L0,-142 L9,-124 L9,-16 Z" fill="${ST}" stroke="${OL}" stroke-width="1.5"/><path d="M0,-20 L0,-124" stroke="#8b96a3" stroke-width="2"/>`,
       hammer: `<rect x="-3.5" y="-112" width="7" height="140" rx="3" fill="#3f2a1a" stroke="${OL}"/><rect x="-26" y="-138" width="52" height="30" rx="5" fill="#5b6370" stroke="#20242c" stroke-width="2"/><rect x="-26" y="-128" width="52" height="6" fill="#3b4250"/><path d="M-6,-132 L0,-124 L6,-132 L0,-114 Z" fill="#ff9f43" filter="url(#${u}gl)"/>`,
       sovend: `<rect x="-4" y="-10" width="8" height="36" rx="2" fill="#12001f"/><circle cy="28" r="6" fill="#ff1f4b" filter="url(#${u}gl)"/><path d="M-26,-14 Q-12,-26 0,-16 Q12,-26 26,-14 L18,-8 Q0,-16 -18,-8 Z" fill="#05000a" stroke="#b026ff" stroke-width="1.5"/><ellipse cy="-14" rx="4" ry="2.6" fill="#ff1f4b" filter="url(#${u}gl)"/><path d="M-10,-18 L-12,-120 L-4,-132 L0,-158 L4,-132 L12,-120 L10,-18 Z" fill="#05000a" stroke="#ff1f4b" stroke-width="2.2" filter="url(#${u}gl)"/><path d="M0,-24 L0,-140" stroke="#b026ff" stroke-width="2" filter="url(#${u}gl)"/>`,
+      // The Real Ones' own weapons (never sold)
+      r_maul:`<rect x="-4" y="-104" width="8" height="134" rx="3" fill="#3b1d10" stroke="${OL}"/><circle cy="31" r="5" fill="#ff7a1a" filter="url(#${u}gl)"/><path d="M-27,-146 L27,-146 L33,-138 L33,-104 L27,-96 L-27,-96 L-33,-104 L-33,-138 Z" fill="#26161a" stroke="#ff7a1a" stroke-width="2.4" filter="url(#${u}gl)"/><path d="M-22,-138 L-10,-122 L-18,-112 L-8,-102 M24,-136 L12,-126 L20,-114 L8,-104 M-3,-142 L4,-124 L-3,-112 L2,-100" fill="none" stroke="#ffb020" stroke-width="2.6" stroke-linecap="round" filter="url(#${u}gl)"/><path d="M-24,-146 Q-30,-162 -17,-172 Q-18,-160 -9,-156 Q-10,-174 3,-184 Q1,-168 10,-160 Q14,-166 13,-174 Q27,-162 22,-146 Z" fill="#ff5a1f" filter="url(#${u}gl)"/><path d="M-13,-146 Q-14,-156 -5,-160 Q-3,-152 3,-164 Q6,-154 11,-158 Q14,-152 11,-146 Z" fill="#ffd166"/>`,
+      r_racket:`<rect x="-4.5" y="-14" width="9" height="42" rx="3" fill="#f8fafc" stroke="${OL}"/><path d="M-4.5,-6 L4.5,-1 M-4.5,2 L4.5,7 M-4.5,10 L4.5,15 M-4.5,18 L4.5,23" stroke="#16a34a" stroke-width="1.8"/><path d="M-3,-14 L-3,-34 L-15,-62 M3,-14 L3,-34 L15,-62" fill="none" stroke="#22c55e" stroke-width="5" stroke-linecap="round"/><ellipse cy="-98" rx="29" ry="41" fill="rgba(74,222,128,.12)"/><g stroke="#f1f5f9" stroke-width="1.1" opacity=".9">${[-20,-13,-6.5,0,6.5,13,20].map(x => { const y = 39*Math.sqrt(1 - x*x/729); return `<line x1="${x}" x2="${x}" y1="${(-98-y).toFixed(1)}" y2="${(-98+y).toFixed(1)}"/>`; }).join('')}${[-31,-23,-15,-7,1,9,17,25,32].map(y => { const x = 27*Math.sqrt(1 - y*y/1521); return `<line y1="${-98+y}" y2="${-98+y}" x1="${(-x).toFixed(1)}" x2="${x.toFixed(1)}"/>`; }).join('')}</g><ellipse cy="-98" rx="29" ry="41" fill="none" stroke="#22c55e" stroke-width="5.5" filter="url(#${u}gl)"/><path d="M-22,-126 A29,41 0 0 1 0,-139" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><circle cx="21" cy="-150" r="8" fill="#d9f452" stroke="#65a30d" filter="url(#${u}gl)"/><path d="M14.500,-154 Q20,-150 17,-143.500 M27.500,-146 Q22,-150 25,-156.500" fill="none" stroke="#fff" stroke-width="1.4"/>`,
+      r_stamp:`<rect x="-4" y="-92" width="8" height="122" rx="3" fill="#5b3413" stroke="${OL}"/><circle cy="30" r="5" fill="#facc15"/><path d="M-10,-92 L10,-92 L15,-106 L-15,-106 Z" fill="#facc15" stroke="#8a6410"/><rect x="-32" y="-138" width="64" height="33" rx="4" fill="#1f2937" stroke="#facc15" stroke-width="2.4"/><rect x="-32" y="-147" width="64" height="10" rx="2" fill="#dc2626" filter="url(#${u}gl)"/><text y="-116" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="800" font-size="13" fill="#facc15">DUE</text><path d="M-4,-20 Q-22,-14 -14,4" fill="none" stroke="#cbd5e1" stroke-width="2" stroke-dasharray="4 2"/><circle cx="-13" cy="12" r="8" fill="#facc15" stroke="#8a6410" stroke-width="1.5"/><path d="M-13,7 V17 M-10,9 Q-16,8 -15,11.500 Q-9,12.500 -11,15 Q-14,16 -16,14.500" fill="none" stroke="#8a6410" stroke-width="1.5"/>`,
+      r_hollow:`<rect x="-3.500" y="-10" width="7" height="36" rx="2" fill="#0b0b14" stroke="#a78bfa"/><path d="M0,24 L7,31 L0,40 L-7,31 Z" fill="none" stroke="#c4b5fd" stroke-width="2.4" filter="url(#${u}gl)"/><path d="M-30,-28 L-22,-13 L22,-13 L30,-28 L17,-21 L10,-31 L0,-20 L-10,-31 L-17,-21 Z" fill="#e7e5e4" stroke="#57534e" stroke-width="1.4"/><path fill-rule="evenodd" d="M-13,-28 L-17,-110 L-9,-134 L0,-166 L9,-134 L17,-110 L13,-28 L0,-20 Z M-5,-38 L-8.500,-106 L0,-138 L8.500,-106 L5,-38 L0,-32 Z" fill="#e7e5e4" stroke="#8b5cf6" stroke-width="2" filter="url(#${u}gl)"/><path d="M0,-44 L0,-126" stroke="#a78bfa" stroke-width="1.6" stroke-dasharray="3 7" filter="url(#${u}gl)"/>`,
       relent:`<rect x="-4" y="-10" width="8" height="34" rx="2" fill="#1f1505" stroke="#ffd166" stroke-width="1.2"/><path d="M0,22 L6,28 L0,36 L-6,28 Z" fill="#ffd166" filter="url(#${u}gl)"/><path d="M-28,-24 L-9,-19 L0,-11 L9,-19 L28,-24 L17,-10 L5,-7 L-5,-7 L-17,-10 Z" fill="#ffd166" stroke="#8a6410" stroke-width="1.2"/><path d="M-9,-18 L-12,-62 L-7,-66 L-12,-108 L-6,-114 L0,-154 L6,-114 L12,-108 L7,-66 L12,-62 L9,-18 Z" fill="#fff3c4" stroke="#ffb020" stroke-width="2.2" filter="url(#${u}gl)"/><path d="M3,-132 L-5,-94 L2,-92 L-4,-54 L4,-56 L-1,-24" fill="none" stroke="#f59e0b" stroke-width="2.6" stroke-linejoin="round"/><circle cy="-14" r="3.4" fill="#fff" filter="url(#${u}gl)"/>`,
       ascblade:`<rect x="-3.5" y="-10" width="7" height="34" rx="2" fill="#e2e8f0" stroke="${OL}"/><circle cy="26" r="5.5" fill="#38bdf8" filter="url(#${u}gl)"/><path d="M-30,-18 Q-18,-30 -6,-16 L0,-14 L6,-16 Q18,-30 30,-18 L18,-10 Q8,-16 0,-12 Q-8,-16 -18,-10 Z" fill="#ffd166" stroke="#8a6410" stroke-width="1.2"/><path d="M-8,-16 L-9,-126 L0,-152 L9,-126 L8,-16 Z" fill="#e0f7ff" stroke="#38bdf8" stroke-width="2.2" filter="url(#${u}gl)"/><path d="M0,-22 L0,-138" stroke="#fff" stroke-width="2.5" filter="url(#${u}gl)"/><circle cy="-14" r="3" fill="#38bdf8" filter="url(#${u}gl)"/>`,
       mace:   `<rect x="-3" y="-60" width="6" height="86" rx="2.5" fill="${W}" stroke="${OL}"/><circle cy="22" r="4" fill="#5b6370"/><path d="M0,-92 L5,-82 L16,-84 L11,-74 L20,-66 L9,-62 L10,-50 L0,-56 L-10,-50 L-9,-62 L-20,-66 L-11,-74 L-16,-84 L-5,-82 Z" fill="#5b6370" stroke="${OL}" stroke-width="1.5"/><circle cy="-69" r="11" fill="${ST}" stroke="${OL}" stroke-width="1.5"/>`,
@@ -1988,7 +2184,7 @@ function avatarSVG(av, h, opt){
   }
 
   // ---- head ----
-  const headPath = 'M63,80 Q63,37 100,37 Q137,37 137,80 Q137,108 119,119 Q100,128 81,119 Q63,108 63,80 Z';
+  const headPath = av.jaw ? 'M62,80 Q62,37 100,37 Q138,37 138,80 L137,101 Q136,111 124,122 Q116,129 100,129 Q84,129 76,122 Q64,111 63,101 Z' : 'M63,80 Q63,37 100,37 Q137,37 137,80 Q137,108 119,119 Q100,128 81,119 Q63,108 63,80 Z';
   head = `<ellipse cx="63" cy="86" rx="6.5" ry="9.5" fill="${skin}" stroke="${OL}" stroke-width="1.5"/><ellipse cx="137" cy="86" rx="6.5" ry="9.5" fill="${skin}" stroke="${OL}" stroke-width="1.5"/>
     <path d="${headPath}" fill="${skin}" stroke="${OL}" stroke-width="1.8"/>`;
 
@@ -2052,6 +2248,9 @@ function avatarSVG(av, h, opt){
     surprised: `<ellipse cx="100" cy="112" rx="4" ry="5" fill="#5a1f24" stroke="${mC}" stroke-width="1.5"/>`
   }[av.mouth] || '';
   if (av.fh === 'mustache' || av.fh === 'beard') face += `<path d="M88,108.5 Q93,102 100,105.5 Q107,102 112,108.5 Q106,106.5 100,108.5 Q94,106.5 88,108.5Z" fill="${fhC}" stroke="${shade(fhC,-.3)}" stroke-width="1"/>`;
+  if (av.jaw) face += `<path d="M96,123 Q100,126 104,123" stroke="${skD}" stroke-width="1.8" fill="none" stroke-linecap="round"/>`;
+  if (av.fh === 'stache') face += `<path d="M80,111 Q84,101 94,101.500 Q98,101.500 100,104 Q102,101.500 106,101.500 Q116,101 120,111 Q112,110 107,109 Q103,108.500 100,107.500 Q97,108.500 93,109 Q88,110 80,111Z" fill="${fhC}" stroke="${shade(fhC,-.35)}" stroke-width="1.2"/>`;
+  if (av.hurt) face += `<ellipse cx="118" cy="97" rx="9" ry="5" fill="#6d28d9" opacity=".28"/><path d="M72,98 L82,104 M74,103 L81,107 M121,70 L129,77" stroke="#9f3a3a" stroke-width="1.8" stroke-linecap="round"/><g transform="rotate(18 84 66)"><rect x="73" y="62" width="22" height="8" rx="3" fill="#f5e6c8" stroke="#c8b48a"/><path d="M81,62 V70 M87,62 V70" stroke="#c8b48a"/></g><circle cx="110" cy="114" r="3.500" fill="#3f3f46" opacity=".35"/>`;
   if (av.fh === 'goatee') face += `<path d="M91,108.5 Q96,104 100,106 Q104,104 109,108.5 Q104,107 100,108.2 Q96,107 91,108.5Z" fill="${fhC}"/>`;
   if (av.mark === 'freckles') face += [[76,99],[80,102],[73,103],[124,99],[120,102],[127,103]].map(([x,y]) => `<circle cx="${x}" cy="${y}" r="1.1" fill="${shade(skin,-.4)}"/>`).join('');
   if (av.mark === 'scar') face += `<path d="M77,76 L90,99" stroke="#b5485a" stroke-width="2.2" stroke-linecap="round"/><path d="M80,84 L85,82 M83,90 L88,88" stroke="#b5485a" stroke-width="1.5"/>`;
@@ -3815,6 +4014,7 @@ const PLAN_ACTIONS = {
     const r = libGateRange(); if (e.diff < r[0] || e.diff > r[1]) return;
     const old = dr.items[slot];
     dr.items[slot] = old.fin ? {id:e.id, sets:1, target:old.target, done:0, fin:true} : dr.boss ? bossItem(e, bossConfig(dr.boss.lv)) : makeItem(e, dr.rank);
+    if (old.r) rivalSwap(dr, slot, old.r);
     LIBCTX = {mode:'browse'}; gatesView = 'quick'; save(); render(); window.scrollTo(0,0);
   },
   plannew: () => { PE = {id:null, name:'', items:[]}; gatesView = 'builder'; render(); window.scrollTo(0,0); },
@@ -3944,6 +4144,7 @@ function render(){
   });
   syncGuide();
   tick();
+  rivalCheck();
 }
 
 function renderIntro(){
@@ -3995,6 +4196,7 @@ function renderStatus(){
   </div>
   ${physiquePanel()}
   ${powerPanel()}
+  ${rivalPanel()}
   ${codexPanel()}
   <div class="panel">
     <div class="h">Today</div>
@@ -4081,6 +4283,7 @@ function renderGates(){
     <div class="grid6">${RANKS.map((R,i) => `<button class="rbtn ${d&&d.rank===R?'on':''}" style="color:${RANK_COLORS[i]}" data-a="gen" data-r="${R}" ${i>maxR?'disabled':''}>${i>maxR?'🔒':R}</button>`).join('')}</div>
     <p class="muted" style="margin:10px 0 0;font-size:12px">Higher ranks: more exercises, more sets, harder moves, more XP. Gates below your rank give reduced XP.</p>
   </div>`;
+  if (d && d.rival) return gatesNav() + rivalPreview(d);
   if (d && d.boss){
     const B = bossAt(d.boss.lv), F = FOCUS_FORM[d.boss.stat], r = bossRewards(d.boss.lv), g0 = d.items.find(x => !x.fin) || {sets:0}, dropG = B.drop && !d.boss.rematch ? GEARM[B.drop] : null;
     html = gatesNav() + bossPanel() + `
@@ -4189,7 +4392,7 @@ function secretPanel(){
 function bossPanel(){
   const p = S.p, keys = p.bossQueue.length;
   if (S.draft && S.draft.boss) return '';
-  return secretPanel() + bossPanelMain();
+  return rivalWaiting() + secretPanel() + bossPanelMain();
 }
 function bossPanelMain(){
   const p = S.p, keys = p.bossQueue.length;
@@ -4239,19 +4442,20 @@ function renderWorkout(){
       <div class="grow"><div class="row between"><b style="color:${B.color}">${bossLabel(w.boss)}</b><span class="muted num">HP ${hp}%</span></div>
       <div class="bar hp" style="margin-top:6px;height:12px"><i style="width:${hp}%"></i></div>
       <div class="muted" style="font-size:12px;margin-top:5px">${FOCUS_FORM[w.boss.stat].label} form · ${w.boss.splus?'S+':w.rank+'-Rank'} · ${w.rest}s rest${w.dmg?` · ⚔ −${w.dmg}%`:''} · ${done}/${total} hits</div>${w.rel ? `<button class="relbtn" data-a="relinfo" aria-label="How the Relentless bonus works">${relStatus(w.rel)}<span class="relq">?</span></button>` : ''}</div></div>`;
-  } else {
+  } else if (w.rival) head = rivalHead(w, done, total);
+  else {
     head = `<div class="row between"><div class="h" style="margin:0"><span style="color:${RANK_COLORS[RANKS.indexOf(w.rank)]}">${w.rank}-Rank</span> ${focusOf(w.focus, w.muscles, w.planName).label} Gate</div><span class="muted num">${done}/${total} sets</span></div>
     <div class="bar" style="margin:10px 0 14px"><i style="width:${100*done/total}%"></i></div>`;
   }
   return `
-  <div class="panel sys" ${w.boss?`style="border-color:${bossAt(w.boss.lv).color}88"`:''}>
+  <div class="panel sys" ${w.boss?`style="border-color:${bossAt(w.boss.lv).color}88"`:w.rival?`style="border-color:${RIV[it.r || RM[w.rival.i].who].c}88"`:''}>
     ${head}
     ${main}
   </div>
   <div class="panel">
     ${w.items.map((x,i) => { const xe = EXM[x.id], ok = x.done >= x.sets; return `<div class="exi" data-a="jump" data-i="${i}" style="${i===w.idx?'color:var(--glow)':''}"><div class="grow"><b>${xe.name}</b><div class="muted">${x.fin ? `<span class="finale">Final phase</span> · ${x.target} s` : `${x.sets} × ${amountText(xe.unit,x.target)}`}</div></div><span class="num ${ok?'done':'muted'}">${ok?'✓':`${x.done}/${x.sets}`}</span></div>`; }).join('')}
   </div>
-  <div class="row" style="gap:8px"><button class="grow" data-a="skipex">Skip exercise</button><button class="grow ${done===total?'primary':''}" data-a="finish">${w.boss?'Retreat':'Finish Gate'}</button></div>`;
+  <div class="row" style="gap:8px"><button class="grow" data-a="skipex">Skip exercise</button><button class="grow ${done===total?'primary':''}" data-a="finish">${w.boss?'Retreat':w.rival?(done===total?'Finish':'Walk away'):'Finish Gate'}</button></div>`;
 }
 
 function renderAvatar(){
@@ -4924,7 +5128,7 @@ const A = {
     if (ms.length){ st.focus = 'custom'; st.muscles = ms; } else { st.focus = 'full'; st.muscles = []; }
     if (S.draft && !S.draft.boss) generate(S.draft.rank); else { save(); render(); }
   },
-  equip: d => { S.settings.equip = d.v; if (S.draft && S.draft.boss) generateBoss(S.draft.boss.stat, S.draft.boss.lv); else if (S.draft) generate(S.draft.rank); else { save(); render(); } },
+  equip: d => { S.settings.equip = d.v; if (S.draft && S.draft.rival) generateRival(S.draft.rival.i); else if (S.draft && S.draft.boss) generateBoss(S.draft.boss.stat, S.draft.boss.lv); else if (S.draft) generate(S.draft.rank); else { save(); render(); } },
   gen: d => { if (!onVacation()) generate(d.r); },
   swap: d => {
     if (onVacation()) return;
@@ -4932,7 +5136,7 @@ const A = {
     const cfg = dr.boss ? bossConfig() : null;
     const dff = cfg ? cfg.diff : GATE[dr.rank].diff, usedS = new Set(dr.items.map(x => x.id)), pp = dr.boss ? null : focusOf(dr.focus, dr.muscles, dr.planName).pp;
     const ex = pickMuscle(cur.m[0], dff, equip(), usedS, pp || cur.pp) || pickMuscle(cur.m[0], dff, equip(), usedS) || pickEx(cur.group, dff, equip(), usedS);
-    if (ex){ dr.items[i] = dr.items[i].fin ? {id:ex.id, sets:1, target:60, done:0, fin:true} : cfg ? bossItem(ex, cfg) : makeItem(ex, dr.rank); save(); render(); }
+    if (ex){ const by = dr.items[i].r; dr.items[i] = dr.items[i].fin ? {id:ex.id, sets:1, target:60, done:0, fin:true} : cfg ? bossItem(ex, cfg) : makeItem(ex, dr.rank); if (by) rivalSwap(dr, i, by); save(); render(); }
   },
   start: () => {
     if (onVacation()) return;
@@ -4981,6 +5185,8 @@ const A = {
   warmskip: () => { const w = S.workout; if (!w) return; w.warm = null; T = null; save(); render(); },
   setdone: () => completeSet(),
   relinfo: () => relInfo(),
+  rvgo: () => rivalGo(),
+  rvinfo: d => { if (RIV[d.id]) rivalInfo(d.id); },
   worktimer: () => { const it = S.workout.items[S.workout.idx]; T = {kind:'work', endAt:Date.now() + it.target*1000, total:it.target}; render(); },
   rest15: () => { if (T){ T.endAt += 15000; T.total += 15; tick(); } },
   skiprest: () => { T = null; render(); },
@@ -4994,6 +5200,7 @@ const A = {
     const w = S.workout; const total = w.items.reduce((a,i) => a + i.sets, 0), done = w.items.reduce((a,i) => a + i.done, 0);
     if (done >= total){ finishGate(); return; }
     const pct = Math.round(100*done/total);
+    if (w.rival){ confirmBox('Walk away?', `<p>You've done ${done} of ${total} sets.</p><p>There's no penalty. ${RM[w.rival.i].finale ? 'The Real Ones' : RIV[RM[w.rival.i].who].n} will wait for you, but you'll start over next time.</p>`, 'Walk away', () => { if (S.workout) finishGate(); }, true); return; }
     if (w.boss){
       modal({title:'Are you sure?', body:`<p>${esc(bossLabel(w.boss))} is at <b>${100-pct}% HP</b>.</p>${w.boss.redo ? '<p>This is a rematch, so leaving won\'t count as an early exit.</p>' : done
           ? '<p>Retreating now goes on your Boss Records as an <b style="color:var(--bad)">early exit, permanently</b>.</p>'
