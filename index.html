@@ -125,6 +125,14 @@ nav#tabs .dot{position:absolute;margin-left:18px;width:8px;height:8px;border-rad
 .finale{color:#ff5c7a !important;text-shadow:0 0 10px #ff5c7a}
 .trophy{flex:1;text-align:center;background:#071020;border:1px solid var(--line);border-radius:10px;padding:6px 4px}
 .trophy.none svg{filter:grayscale(1) brightness(.5);opacity:.6}
+.mbox.bosstalk{border-color:var(--bt,#8b5cf6);box-shadow:0 0 50px color-mix(in srgb,var(--bt,#8b5cf6) 45%,transparent);background:linear-gradient(180deg,#140f1f,#05060d)}
+.mbox.bosstalk>.h{color:var(--bt,#8b5cf6)}
+.mbox.bosstalk.final{background:radial-gradient(circle at 50% 22%,#2a0b45,#030208 74%)}
+.btstage{display:flex;justify-content:center;align-items:center;height:196px;margin:-4px 0 2px;background:radial-gradient(circle at 50% 55%,color-mix(in srgb,var(--bc) 24%,transparent),transparent 65%)}
+.btstage svg{animation:btfloat 3.4s ease-in-out infinite}
+.btstage.down svg{animation:none;transform:rotate(-9deg) translateY(12px) scale(.92);filter:saturate(.45) brightness(.72)}
+@keyframes btfloat{0%,100%{transform:translateY(3px)}50%{transform:translateY(-6px)}}
+@media (prefers-reduced-motion:reduce){.btstage svg{animation:none}}
 .mbox.rival{border-color:#ff5d73;box-shadow:0 0 44px rgba(255,93,115,.35);background:linear-gradient(180deg,#1c1230,#0a0b18)}
 .mbox.rival>.h{color:#ff5d73}
 .mbox.rvfinal{border-color:#8b5cf6;box-shadow:0 0 70px rgba(139,92,246,.55);background:radial-gradient(circle at 50% 18%,#2b1550,#04040b 72%)}
@@ -265,7 +273,7 @@ const SHOP = [
    desc:'+30 seconds of rest between sets for one boss fight. Used up when the fight starts.', where:'Use it from a boss preview.'}
 ];
 // Bonus caps: all gear, sets, pets and rings together. Consumables are one-time and sit outside the cap.
-const APP_VERSION = '3.18.0';
+const APP_VERSION = '3.19.0';
 const XP_CAP = 30, GOLD_CAP = 40, REST_CAP = 40;
 const MYTHIC_LV = 100;
 const SHOPM = {}; SHOP.forEach(i => SHOPM[i.id] = i);
@@ -1201,10 +1209,12 @@ function finishRedo(w, done, total, D, name, mins){
   const news = recordTrain(w, mins), art = `${bossSVG(D.id,96)}`;
   if (done < total){
     if (done) log('boss', `Left a rematch with the ${name} (${Math.round(100*done/total)}%)`, 0);
+    bossSays(w.boss, 'left');
     modal({title:'Rematch Ended', body:`<div class="center">${art}<p>No harm done. You can try the <b style="color:${D.color}">${name}</b> again any time from the Boss Codex.</p></div>`});
   } else {
     const pay = redoGold(D), win = !!(w.rel && !w.rel.lost) && earnBorder(D.id), g = win ? addGold(pay) : 0;
     log('boss', `Rematch: ${win ? 'earned the gold border on' : 'beat'} the ${name} · ${mins} min`, 0, g);
+    bossSays(w.boss, 'out');
     modal({title:win ? 'Relentless!' : 'So Close', cls:win ? 'gold' : '', body:`<div class="center">${art}${win
       ? `<p style="font-size:18px;margin:6px 0">You kept up with the <b style="color:${D.color}">${name}</b>.</p>${avBig(130)}<p style="color:var(--gold);font-weight:700;font-size:18px;margin:6px 0">⚡ +${g} gold</p><p class="muted">Gold border added to the Boss Codex</p>`
       : `<p style="margin:6px 0">You beat the <b style="color:${D.color}">${name}</b>, but not at a Relentless pace.</p><p class="muted">Try again any time from the Boss Codex.</p>`}${pbNews(news)}</div>`});
@@ -1266,6 +1276,7 @@ function finishBoss(w, done, total){
   if (w.boss.redo) return finishRedo(w, done, total, D, name, mins);
   if (done < total){
     if (done > 0){ log('boss', `Retreated from the ${name} (${Math.round(100*done/total)}%)`, 0); p.bossRetreated = true; recordGate(w, false, mins); recordTrain(w, mins); }
+    bossSays(w.boss, 'left');
     modal({title:'Retreat', body:`<div class="center">${bossSVG(D.id,110)}<p>The <b style="color:${D.color}">${name}</b> still stands.</p><p class="muted">You kept your ${w.boss.lv === SECRET_LV ? 'Crimson Key' : 'Boss Key'}. Rest up and challenge it again when you're ready.</p></div>`});
     save(); tab = 'gates'; render(); offerCool(w); return;
   }
@@ -1292,6 +1303,7 @@ function finishBoss(w, done, total){
   }
   log('boss', `${w.boss.rematch ? 'Rematch: defeated' : 'Defeated'} the ${name} · ${mins} min`, r.xp, gold + relG);
   const finale = D.final && !w.boss.rematch;
+  bossSays(w.boss, 'out');
   modal({title: finale ? 'The Abyss Falls' : D.secret ? 'Limit Broken' : 'Victory!', cls:'gold', body:`<div class="center">${bossSVG(D.id,96)}
     <p style="font-size:18px;margin:6px 0">${finale ? 'You have defeated the final boss.<br><b style="color:'+D.color+'">You have Ascended.</b>' : `The <b style="color:${D.color}">${name}</b> has fallen.`}</p>
     ${avBig(130)}<div class="big" style="color:var(--gold)">+${r.xp} XP</div><p style="color:var(--gold);font-weight:700;font-size:18px;margin:6px 0">+${gold} gold${usedCharm ? ' <span style="font-size:13px">(Gold Charm ×2)</span>' : ''}</p>${relG ? `<p style="color:var(--gold);margin:2px 0 6px">⚡ Relentless: <b>+${relG} gold</b>${relNew ? '<br><span style="font-size:13px">Gold border added to the Boss Codex</span>' : ''}</p>` : w.rel && canRedo(D.id) ? '<p class="muted" style="font-size:13px;margin:2px 0 6px">⚡ Relentless missed. Rematch this boss from the Boss Codex to earn its gold border.</p>' : ''}
@@ -1302,6 +1314,62 @@ function finishBoss(w, done, total){
   addXP(r.xp);
   save(); tab = 'status'; render();
   offerCool(w);
+}
+/* ---------- S-Rank bosses are strong enough to speak ---------- */
+// i = first meeting, a = trying again, l = when the player retreats, o = first defeat, r / ro = rematch before / after. {n} is the player's name.
+const BOSS_TALK = {
+  lich:{
+    i:['Surprised, {n}? The ones before me could only snarl. Past this door, we have words.','I was a king who feared the grave, so I stopped dying. You sweat, you ache, you wake up sore. Let me show you the easier way.'],
+    a:['Back to my throne, {n}? The dead are patient. I had begun to miss you.'], l:['Go and rest. I have not slept in nine hundred years, and I can wait.'],
+    o:['A thousand years without a single sore muscle... and without growing at all.','You kept the pain and got stronger. I see it now. Take the crown, kingslayer.'],
+    r:['Again, {n}? Dying was unpleasant. I have been practicing.'], ro:['Still the same end. Still worth it.']},
+  behemoth:{
+    i:['SMALL. WARM. LOUD HEART.','I AM MOUNTAIN. MOUNTAIN DOES NOT MOVE. YOU WILL TRY ANYWAY. GOOD.'],
+    a:['SMALL ONE RETURNS. MOUNTAIN STILL HERE.'], l:['GO. EAT. COME BACK BIGGER.'],
+    o:['MOUNTAIN... MOVED.','NOT SMALL. NEVER WAS SMALL. FIRE IS YOURS NOW.'],
+    r:['MOUNTAIN REMEMBERS YOU. MOUNTAIN IS HAPPY.'], ro:['GOOD FIGHT. MOUNTAIN SLEEPS.']},
+  kraken:{
+    i:['We see you, {n}. We saw every morning you almost stayed in bed.','We counted them. We know which day you will quit. Shall we tell you?'],
+    a:['We saw you coming back. We looked away, to be polite.'], l:['As we foresaw. ...Though we did not foresee you smiling.'],
+    o:['Impossible. We looked at every tomorrow, and you quit in all of them.','You made one we had never seen. Every eye closes, {n}. For you.'],
+    r:['We no longer look ahead when you are near. It spoils the surprise.'], ro:['Ah. That one surprised us too.']},
+  chimera:{
+    i:['LION: At last, a worthy meal!','GOAT: Must we? I wanted to talk first. Hello, {n}. SERPENT: Bite it. Bite it now.'],
+    a:['LION: The meal is back! GOAT: It has a name, you know. Hello again, {n}.'], l:['SERPENT: It got away. GOAT: It is resting. That is allowed. LION: ...Is it?'],
+    o:['LION: We lost? We had three heads! SERPENT: And three plans. That was the problem.','GOAT: {n} only ever had one. Well done, dear. Truly.'],
+    r:['GOAT: We agreed on a plan this time! LION: Mine! SERPENT: Mine.'], ro:['GOAT: We did not, in fact, agree on a plan.']},
+  dragon:{
+    i:['Hm. Another one with big dreams and a morning routine.','I have watched mountains grow, little one. They do it a grain at a time. So, I am told, do you. Show me your grains.'],
+    a:['You are awake early, {n}. I only blinked.'], l:['Leave, then. I will nap for a century. Or until Tuesday, knowing you.'],
+    o:['Ten thousand years, and I never once saw a mountain climb itself.','You did. A grain at a time. Go on, {n}. I should like to see how high you get.'],
+    r:['Oh, good. I was getting bored of eternity.'], ro:['Splendid. Same time next decade?']},
+  demonlord:{
+    i:['Stop there, {n}. One door left, and I am standing in front of it.','I will offer once. Turn around, keep every trophy, and never do another push-up. No one would blame you.','...No? Good. I would have been disappointed.'],
+    a:['The offer still stands. So, I see, do you.'], l:['Even now you walk away planning to return. How irritating.'],
+    o:['Every hunter before you took the deal. Every one.','Go through, {n}. And do not kneel to what waits there. It hates that.'],
+    r:['I have a better offer this time. ...You are not even listening.'], ro:['One day someone will take the deal. It will not be you.']},
+  sovereign:{
+    i:['So. You are the noise I have been hearing. Every rep. Every step. All the way down here.','I am what waits at the end of every excuse, {n}. I am "tomorrow." I am "just this once." I have never lost.','Come, then. Show me what you built while no one was watching.'],
+    a:['Tomorrow came, and so did you. I dislike that.'], l:['There it is. "Tomorrow." You said my name, {n}.'],
+    o:['No. No, I am the end. There is nothing after me.','...And yet you are already thinking about your next workout. I can hear it.','Then there was never an end at all. Only you. Rise, {n}. You have Ascended.'],
+    r:['You beat "tomorrow" once, {n}. Do it again today.'], ro:['Today, then. Always today, with you.']}
+};
+// One boss line per pop-up, with Skip. mood: '' or 'down' (beaten).
+function bossScene(id, lines, mood){
+  const D = BOSS_LIST[BOSS_IDX[id]], scn = ++SCN;
+  lines.forEach((text, i) => { const last = i === lines.length - 1;
+    modal({scn, title:D.final ? 'The Final Boss' : `Boss · Lv ${D.lv}`, cls:'bosstalk' + (D.final ? ' final' : ''), tint:D.color, body:`<div class="btstage ${mood || ''}" style="--bc:${D.color}">${bossSVG(id, D.final ? 190 : 170)}</div><div class="rvsay" style="border-color:${D.color}"><b style="color:${D.color}">${D.name}</b><p>${esc(text).replace(/\s*\b(LION|GOAT|SERPENT):/g, (m, h, at) => `${at ? '<br>' : ''}<b style="color:${D.color}">${h[0] + h.slice(1).toLowerCase()}:</b>`).replace(/\{n\}/g, () => esc(S.p.name || 'Player'))}</p></div>`,
+      btns:last ? [{label:'Continue', primary:true}] : [{label:'Skip', fn:() => { for (let k = MQ.length-1; k >= 0; k--) if (MQ[k].scn === scn) MQ.splice(k, 1); drawModal(); }}, {label:'Next', primary:true}]}); });
+}
+function bossSays(b, when){   // when: 'in' (Fight! was tapped), 'out' (won), 'left' (retreated)
+  const id = bossAt(b.lv).id, L = BOSS_TALK[id]; if (!L) return;
+  const p = S.p, again = b.redo || b.rematch;
+  if (when === 'left') return bossScene(id, L.l);
+  if (when === 'out') return bossScene(id, again ? L.ro : L.o, 'down');
+  const met = (p.bossMet = p.bossMet || {}); let lines = again ? L.r : met[id] ? L.a : L.i;
+  // the final boss has heard about The Real Ones
+  if (id === 'sovereign' && !again && !met[id] && (p.owned || {}).r_hollow) lines = lines.slice(0, 2).concat(['You carry the Hollow King\'s blade. Kalcifer sat where you are standing, once. He turned back. I wonder if he told you.'], lines.slice(2));
+  met[id] = 1; save(); bossScene(id, lines);
 }
 /* ================= THE REAL ONES (rival gang) ================= */
 const RIV = {
@@ -4118,7 +4186,7 @@ function drawModal(){
   if (!o){ m.hidden = true; m.innerHTML = ''; return; }
   const btns = o.btns || [{label:'OK', primary:true}];
   m.hidden = false;
-  m.innerHTML = `<div class="mbox ${o.cls||''}" role="dialog"><div class="h">${o.title}</div><div class="mbody">${o.body}</div><div class="mbtns">${btns.map((b,i) => `<button class="${b.primary?'primary':''} ${b.danger?'danger':''}" data-mi="${i}">${b.label}</button>`).join('')}</div></div>`;
+  m.innerHTML = `<div class="mbox ${o.cls||''}" ${o.tint ? `style="--bt:${o.tint}"` : ''} role="dialog"><div class="h">${o.title}</div><div class="mbody">${o.body}</div><div class="mbtns">${btns.map((b,i) => `<button class="${b.primary?'primary':''} ${b.danger?'danger':''}" data-mi="${i}">${b.label}</button>`).join('')}</div></div>`;
   const inp = m.querySelector('input,textarea'); if (inp) setTimeout(() => inp.focus(), 50);
   if (o.demo) startDemo(o.demo);
   if (o.poses) schedulePoses(o);
@@ -5164,6 +5232,7 @@ const A = {
     if (onVacation()) return;
     const d = S.draft; if (!d) return;
     if (d.boss && !(d.boss.redo ? canRedo(bossAt(d.boss.lv).id) : hasBossKey(d.boss))) return;
+    if (d.boss) bossSays(d.boss, 'in');
     const wu = buildWarm(d.items);
     modal({title:'Warm Up First', body:warmBody(d.items, wu), btns:[{label:'Skip', fn:() => startGate(false)}, {label:'Guided warm-up', primary:true, fn:() => startGate(true, wu)}]});
   },
