@@ -94,6 +94,10 @@ nav#tabs .dot{position:absolute;margin-left:18px;width:8px;height:8px;border-rad
 .gsn{text-align:right;font-variant-numeric:tabular-nums}
 .kpi div{background:#071020;border:1px solid var(--line);border-radius:10px;padding:10px}
 .kpi b{display:block;font-size:22px}
+.msets{margin-top:6px;display:grid;grid-template-columns:1fr 1fr;gap:10px 18px;font-size:14px}
+.msets>div{display:grid;grid-template-columns:1fr auto;gap:4px}
+.msets>div>i{grid-column:1/-1;display:block;height:5px;background:#071020;border-radius:99px;overflow:hidden}
+.msets i>i{display:block;height:100%;border-radius:99px}
 .sw{width:34px;height:34px;border-radius:50%;padding:0;border:2px solid var(--line)}
 .sw.on{border-color:var(--glow);box-shadow:0 0 0 2px var(--glow)}
 .scenebg{position:absolute;inset:0;width:100%;height:100%;z-index:0}
@@ -226,7 +230,7 @@ const SHOP = [
    desc:'+30 seconds of rest between sets for one boss fight. Used up when the fight starts.', where:'Use it from a boss preview.'}
 ];
 // Bonus caps: all gear, sets, pets and rings together. Consumables are one-time and sit outside the cap.
-const APP_VERSION = '3.10.4';
+const APP_VERSION = '3.11.1';
 const XP_CAP = 30, GOLD_CAP = 40, REST_CAP = 40;
 const MYTHIC_LV = 100;
 const SHOPM = {}; SHOP.forEach(i => SHOPM[i.id] = i);
@@ -613,7 +617,7 @@ function claimQuest(silent){
   q.claimed = true; p.streak++; p.best = Math.max(p.best, p.streak); S.counts.quests++;
   ['STR','AGI','VIT'].forEach(k => { p.stats[k] += 1; p.trained[k] += 1; }); p.trainedUL.upper += 0.5; p.trainedUL.lower += 0.5;
   log('quest', `Daily Quest complete (streak ${p.streak})`, r.xp);
-  flawlessTick('q');
+  flawlessTick('q'); recordQuestDay(q);
   if (p.streak >= 30) setTimeout(() => grantSecret('unbroken', 'Thirty days without breaking your streak. Few hunters ever get here.'), 0);
   if (!silent) modal({title:'Quest Complete', cls:'gold', body:`<div class="center"><div class="big" style="color:var(--gold)">+${r.xp} XP</div><p>+1 STR · +1 AGI · +1 VIT</p><p class="muted">Streak: ${p.streak} day${p.streak===1?'':'s'}${r.bonus?` (+${Math.round(r.bonus*100)}% streak bonus)`:''}</p></div>`});
   addXP(r.xp);
@@ -831,6 +835,7 @@ function nextIncomplete(w, from){
 function completeSet(){
   const w = S.workout; if (!w) return;
   const it = w.items[w.idx];
+  if (T && T.kind === 'work') it.held = Math.max(it.held || 0, clamp(T.total - Math.max(0, T.endAt - Date.now())/1000, 0, T.total));
   it.done = Math.min(it.sets, it.done + 1);
   w.lastHit = Date.now();
   T = null;
@@ -856,17 +861,18 @@ function finishGate(){
   const mins = Math.max(1, Math.round((Date.now() - w.started)/60000));
   const cleared = completion >= 1;
   recordGate(w, cleared, mins);
+  const news = recordTrain(w, mins);
   const gold = cleared && !w.practice ? addGold(gateGold(w.rank, w.items)) : 0;
   if (cleared && !w.practice) flawlessTick('g');
   const usedElixir = w.elixir && cleared && !w.practice && (p.items.elixir || 0) > 0;
   if (usedElixir){ p.items.elixir--; }
   if (w.practice){
     log('gate', `Practice: ${focusOf(w.focus, w.muscles, w.planName).label} ${cleared ? 'finished' : `(${Math.round(completion*100)}%)`} · ${mins} min`, 0, 0);
-    modal({title:'Practice Complete', body:`<div class="center"><p style="font-size:18px;margin:6px 0">${esc(focusOf(w.focus, w.muscles, w.planName).label)}</p><p>${done}/${total} sets · ${mins} min</p><p class="muted">Practice plans count toward your stats and physique. Build the plan up to E-Rank standard to earn XP and gold.</p></div>`});
+    modal({title:'Practice Complete', body:`<div class="center"><p style="font-size:18px;margin:6px 0">${esc(focusOf(w.focus, w.muscles, w.planName).label)}</p><p>${done}/${total} sets · ${mins} min</p>${pbNews(news)}<p class="muted">Practice plans count toward your stats and physique. Build the plan up to E-Rank standard to earn XP and gold.</p></div>`});
     save(); tab = 'status'; render(); offerCool(w); return;
   }
   log('gate', `${w.rank}-Rank ${focusOf(w.focus, w.muscles, w.planName).label} Gate ${cleared?'cleared':`exited (${Math.round(completion*100)}%)`} · ${mins} min`, xp, gold);
-  modal({title:cleared?'Gate Cleared':'Gate Exited', cls:cleared?'gold':'', body:`<div class="center">${cleared ? avBig(140) : ''}<div class="big" style="color:var(--gold)">+${xp} XP</div>${usedElixir ? '<p style="color:#c084fc;margin:2px 0">Elixir of Focus: +25% XP</p>' : ''}${cleared?`<p style="color:var(--gold);font-weight:700;font-size:18px">+${gold} gold</p>`:'<p class="muted">No gold: Gates only pay gold when fully cleared.</p>'}<p>${w.rank}-Rank · ${focusOf(w.focus, w.muscles, w.planName).label} · ${mins} min</p><p class="muted">${done}/${total} sets completed</p></div>`});
+  modal({title:cleared?'Gate Cleared':'Gate Exited', cls:cleared?'gold':'', body:`<div class="center">${cleared ? avBig(140) : ''}<div class="big" style="color:var(--gold)">+${xp} XP</div>${usedElixir ? '<p style="color:#c084fc;margin:2px 0">Elixir of Focus: +25% XP</p>' : ''}${cleared?`<p style="color:var(--gold);font-weight:700;font-size:18px">+${gold} gold</p>`:'<p class="muted">No gold: Gates only pay gold when fully cleared.</p>'}<p>${w.rank}-Rank · ${focusOf(w.focus, w.muscles, w.planName).label} · ${mins} min</p><p class="muted">${done}/${total} sets completed</p>${pbNews(news)}</div>`});
   if (cleared) poseInModal('victory');
   addXP(xp);
   save(); tab = 'status'; render();
@@ -1126,7 +1132,7 @@ function finishBoss(w, done, total){
   const p = S.p, D = bossAt(w.boss.lv), name = bossLabel(w.boss).replace(/^(S\+ )?The /, '$1');
   const mins = Math.max(1, Math.round((Date.now() - w.started)/60000));
   if (done < total){
-    if (done > 0){ log('boss', `Retreated from the ${name} (${Math.round(100*done/total)}%)`, 0); p.bossRetreated = true; recordGate(w, false, mins); }
+    if (done > 0){ log('boss', `Retreated from the ${name} (${Math.round(100*done/total)}%)`, 0); p.bossRetreated = true; recordGate(w, false, mins); recordTrain(w, mins); }
     modal({title:'Retreat', body:`<div class="center">${bossSVG(D.id,110)}<p>The <b style="color:${D.color}">${name}</b> still stands.</p><p class="muted">You kept your ${w.boss.lv === SECRET_LV ? 'Crimson Key' : 'Boss Key'}. Rest up and challenge it again when you're ready.</p></div>`});
     save(); tab = 'gates'; render(); offerCool(w); return;
   }
@@ -1135,6 +1141,7 @@ function finishBoss(w, done, total){
   p.bossKeys = p.bossQueue.length;
   S.counts.bosses = (S.counts.bosses || 0) + 1;
   recordGate(w, true, mins);
+  const news = recordTrain(w, mins);
   p.bossWins[D.id] = (p.bossWins[D.id] || 0) + 1;
   if (!p.bossRetreated && BOSS_LIST.every(b => p.bossWins[b.id])) setTimeout(() => grantSecret('valor', 'You defeated all twenty bosses without ever retreating.'), 0);
   w.items.forEach(i => { const grp = EXM[i.id].group, k = STAT_OF[grp]; p.stats[k] += 0.4; p.trained[k] += 0.4; if (grp === 'upper' || grp === 'lower') p.trainedUL[grp] += 0.4; });
@@ -1154,7 +1161,7 @@ function finishBoss(w, done, total){
     <p style="font-size:18px;margin:6px 0">${finale ? 'You have defeated the final boss.<br><b style="color:'+D.color+'">You have Ascended.</b>' : `The <b style="color:${D.color}">${name}</b> has fallen.`}</p>
     ${avBig(130)}<div class="big" style="color:var(--gold)">+${r.xp} XP</div><p style="color:var(--gold);font-weight:700;font-size:18px;margin:6px 0">+${gold} gold${usedCharm ? ' <span style="font-size:13px">(Gold Charm ×2)</span>' : ''}</p>
     <p style="margin:4px 0"><b>+3 ${w.boss.stat}</b> <span class="muted">· weakness strengthened</span></p>
-    <p class="muted" style="margin:4px 0">Title earned: <b style="color:var(--text)">${D.title}</b> · ${mins} min</p>${drop}
+    <p class="muted" style="margin:4px 0">Title earned: <b style="color:var(--text)">${D.title}</b> · ${mins} min</p>${pbNews(news)}${drop}
     ${finale ? '<p class="muted" style="font-size:13px">Every 5 levels from now on brings a rematch with a past boss.</p>' : ''}</div>`});
   poseInModal(S.p.avatar.weapon ? 'spin' : 'victory');
   addXP(r.xp);
@@ -1394,8 +1401,8 @@ function tick(){
     const bar = $('#tbar'); if (bar) bar.style.width = (100 * (1 - Math.max(0,left)/T.total)) + '%';
     if (T.sides && !T.half && left > 0 && left <= T.total/2){ T.half = true; beep(1); const sd = $('#gside'); if (sd) sd.textContent = sideText(); }
     if (left <= 0){
-      const kind = T.kind; T = null; beep(kind === 'work' ? 3 : 2);
-      if (kind === 'work') completeSet();
+      const kind = T.kind, ended = T; T = null; beep(kind === 'work' ? 3 : 2);
+      if (kind === 'work'){ T = ended; completeSet(); }
       else if (kind === 'warm' && S.workout && S.workout.warm){ S.workout.warm.i++; startWarmStep(); save(); render(); }
       else if (kind === 'cool' && S.cool) nextCool();
       else render();
@@ -4296,7 +4303,8 @@ function bodyPace(b){
   const n = b.w.length; if (n < 3) return null;
   const last = b.w[n-1], t = parseDay(last.d).getTime(), rec = b.w.filter(x => t - parseDay(x.d).getTime() <= 28*864e5);
   const days = (t - parseDay(rec[0].d).getTime())/864e5; if (rec.length < 3 || days < 13) return null;
-  return (last.kg - rec[0].kg)/days*7;
+  const xs = rec.map(x => (parseDay(x.d).getTime() - t)/864e5), mx = xs.reduce((a, v) => a + v, 0)/xs.length, my = rec.reduce((a, x) => a + x.kg, 0)/rec.length;
+  return rec.reduce((a, x, i) => a + (xs[i]-mx)*(x.kg-my), 0)/xs.reduce((a, v) => a + (v-mx)*(v-mx), 0)*7;
 }
 function sparkSVG(b){
   const L = b.w.slice(-12); if (L.length < 2) return '';
@@ -4306,7 +4314,7 @@ function sparkSVG(b){
 function bodyRow(){
   const b = bodyData(), cur = bodyLast(b), g = bodyGoalInfo(b);
   return `<button class="panel full" data-a="bodyopen" style="display:flex;align-items:center;gap:10px;text-align:left">
-    <span class="grow" style="min-width:0"><span class="h" style="display:block;margin-bottom:4px">Body progress</span>${cur == null ? '<span class="muted">' + (BUILDS[b.build] ? `Build goal: ${BUILDS[b.build].n}` : 'Optional: track your weight and build goal') + '</span>'
+    <span class="grow" style="min-width:0"><span class="h" style="display:block;margin-bottom:4px">Body progress</span>${cur == null ? '<span class="muted">' + (BUILDS[b.build] ? `Build goal: ${BUILDS[b.build].n}` : 'Weight, goals and training stats') + '</span>'
       : `<b>${wTxt(cur, b.unit)}</b>${b.goal != null ? ` <span class="muted">· ${g.done ? 'goal reached' : 'goal ' + wTxt(b.goal, b.unit)}</span>` : ''}${BUILDS[b.build] ? ` <span class="muted">· ${BUILDS[b.build].n}</span>` : ''}`}</span>${sparkSVG(b)}<span class="muted" style="font-size:20px">›</span></button>`;
 }
 function bodyChart(b){
@@ -4345,11 +4353,14 @@ function renderBody(){
     <div class="row between" style="align-items:flex-end"><div><span style="font-size:32px;font-weight:800">${wNum(cur, u)}</span> <span class="muted">${u}</span></div>
       <div style="text-align:right">${g ? `<b${g.done ? ' style="color:var(--good)"' : ''}>${g.done ? 'Goal reached' : wTxt(g.left, u) + ' to goal'}</b>` : ''}<div class="muted">${Math.abs(diff) < 0.05 ? 'Started here' : `${diff > 0 ? '+' : '−'}${wTxt(Math.abs(diff), u)} since ${wTxt(st, u)}`}</div></div></div>
     ${bodyChart(b)}
+    ${paceLine(b)}
     ${b.w.length > 1 ? `<div class="chips" style="margin-top:10px">${BODY_RANGES.map(r => `<button class="chip ${bodyRange === r[0] ? 'on' : ''}" data-a="bodyrange" data-r="${r[0]}">${r[1]}</button>`).join('')}</div>` : ''}
     <button class="full primary mt" data-a="bodylog">Log weight</button>
     ${pace != null && pace < -0.95 ? '<p class="muted" style="margin-bottom:0">Your weight is dropping faster than the 1–2 lb (0.5–1 kg) a week the CDC suggests. Eat enough to fuel your Gates, and check with a doctor if you didn\'t plan this.</p>' : ''}
   </div>
+  ${weekPanel()}
   ${buildPanel(b)}
+  ${pbPanel()}
   <div class="panel"><div class="h">Entries</div>
     ${shown.map(x => `<div class="exi"><div class="grow">${day(x.d)}</div><b class="num">${wTxt(x.kg, u)}</b><button class="sm" data-a="bodydel" data-d="${x.d}" aria-label="Delete entry for ${day(x.d)}">✕</button></div>`).join('')}
     ${list.length > 3 ? `<button class="sm mt" data-a="bodyall">${bodyAll ? 'Show less' : `Show all ${list.length}`}</button>` : ''}
@@ -4375,7 +4386,7 @@ function renderBodyForm(b){
     <p id="bferr" role="alert" style="color:#ff8fa3;margin:10px 0 0;font-size:14px" ${F.err ? '' : 'hidden'}>${esc(F.err)}</p>
     <button class="full primary mt" data-a="bodysave">Save</button>
     ${F.first ? '' : '<button class="full danger mt" data-a="bodywipe">Delete all body data</button>'}
-  </div>${F.first ? buildPanel(b) : ''}`;
+  </div>${F.first ? buildPanel(b) + weekPanel() + pbPanel() : ''}`;
 }
 function bodyFormH(F){   // height in cm, null when empty, NaN when it isn't a real height
   if (!F.dirtyH && F.h0) return F.h0;
@@ -4442,11 +4453,12 @@ function bodySuggest(){
     }}]});
 }
 const BODY_ACTIONS = {
-  bodyopen: () => { bodyView = true; bodyEdit = false; bodyAll = false; BF = null; render(); window.scrollTo(0,0); },
+  bodyopen: () => { bodyView = true; bodyEdit = false; bodyAll = pbAll = false; BF = null; render(); window.scrollTo(0,0); },
   bodyclose: () => { bodyView = false; bodyEdit = false; BF = null; render(); window.scrollTo(0,0); },
   bodyedit: () => { bodyEdit = true; BF = null; render(); window.scrollTo(0,0); },
   bodycancel: () => { bodyEdit = false; BF = null; render(); },
   bodyrange: d => { bodyRange = d.r; render(); },
+  pball: () => { pbAll = !pbAll; render(); },
   bodyall: () => { bodyAll = !bodyAll; render(); },
   bodylog: () => bodyLogModal(),
   bodysave: () => bodySave(),
@@ -4467,6 +4479,119 @@ const BODY_ACTIONS = {
     confirmBox('Delete entry?', `<p>${wTxt(x.kg, b.unit)} on ${parseDay(x.d).toLocaleDateString(undefined, {month:'short', day:'numeric', year:'numeric'})}</p>`, 'Delete', () => { b.w = b.w.filter(e => e.d !== d.d); save(); render(); }, true); },
   bodywipe: () => confirmBox('Delete all body data?', '<p>Your height, weights, goals and graph will be removed. Your game progress stays.</p>', 'Delete', () => { delete S.body; BF = null; bodyEdit = false; bodyView = false; save(); render(); }, true)
 };
+
+/* ================= TRAINING METRICS ================= */
+// S.train = {d:{day:{m:{muscle:sets}, min, g, q, s, r}}, pb:{exercise:{v, d}}, r}. For information only: never affects XP, gold or stats.
+// r = reps weighted by the share of bodyweight each one moves (rough published or estimated shares), so pounds follow the player's logged weight.
+const BW_SHARE = {ipush:.41, kpush:.5, push:.64, wpush:.64, dpush:.64, hindu:.64, spider:.64, archer:.64, clap:.64, typew:.64, ppush:.7, decl:.74, pike:.7, epike:.8, dips:.6,
+  doorrow:.3, tablerow:.6, uhrow:.6, elevrow:.7, archrow:.6, onerow:.6, pullup:.95, chinup:.95, wpullup:.95, pdips:.95, wdips:.95,
+  sq:.88, sumo:.88, jsq:.88, jsq180:.88, rlunge:.85, curtsy:.85, latlunge:.85, jlunge:.85, stepup:.88, bss:.85, cossack:.85, pistol:.9, pistolf:.9, skater:.9, shrimp:.9, sissy:.7,
+  slrdl:.6, bridge:.5, slbridge:.5, calf:.95, slcalf:.95, burpee:.64, bbj:.64, btj:.64, tuck:.88, star:.88};
+const SET_AIM = {lean:6, athletic:8, muscular:10, power:8};
+const TRAIN_KEEP = 120;   // days of daily detail kept
+let pbAll = false;
+function trainData(){
+  if (!S.train || typeof S.train !== 'object') S.train = {};
+  const t = S.train; t.d = t.d || {}; t.pb = t.pb || {}; t.r = t.r || 0; return t;
+}
+function trainDay(day){
+  const t = trainData(), x = t.d[day] = t.d[day] || {m:{}, min:0, g:0, q:0, s:0, r:0}, keys = Object.keys(t.d).sort();
+  while (keys.length > TRAIN_KEEP) delete t.d[keys.shift()];
+  return x;
+}
+// Called once when a Gate or boss ends. Returns the personal bests that were beaten.
+function recordTrain(w, mins){
+  try {
+    const sets = w.items.reduce((a, i) => a + i.done, 0), news = []; if (!sets) return news;
+    const t = trainData(), day = todayStr(), x = trainDay(day), load = muscleLoad(w.items, 'done');
+    for (const m in load) x.m[m] = (x.m[m] || 0) + load[m];
+    x.g++; x.min += Math.min(Math.max(1, mins || 1), sets*6 + 10);   // a Gate left open for hours doesn't count as hours of training
+    if (Object.keys(load).some(m => m !== 'cardio')) x.s = 1;
+    w.items.forEach(it => {
+      const e = EXM[it.id]; if (!e || !it.done) return;
+      if (e.unit === 'reps' && !it.fin){   // (the final phase is timed, so its reps aren't known)
+        const n = it.done * it.target * (/per side/i.test(e.cue) ? 2 : 1); x.n = (x.n || 0) + n;
+        if (BW_SHARE[e.id]){ const r = n * BW_SHARE[e.id]; x.r += r; t.r += r; }
+      }
+      if (e.eq !== 'bw' && e.unit === 'reps') return;   // without the weight used, reps alone aren't a fair record
+      const v = e.unit === 'sec' ? Math.floor(it.held || 0) : it.fin ? 0 : it.target, old = t.pb[e.id]; if (!v) return;
+      if (!old || v > old.v){ t.pb[e.id] = {v, d:day}; if (old) news.push(e.id); }
+    });
+    return news;
+  } catch(err){ console.log('training metrics skipped', err); return []; }
+}
+function recordQuestDay(q){
+  try {
+    const t = trainData(), x = trainDay(q.date || todayStr()); x.q = 1; x.s = 1;
+    q.tasks.forEach(k => { if (k.unit === 'reps') x.n = (x.n || 0) + Math.max(k.done, k.target); const sh = {push:.64, squat:.88}[k.k]; if (sh && k.unit === 'reps'){ const r = Math.max(k.done, k.target)*sh; x.r += r; t.r += r; } });
+  } catch(err){ console.log('training metrics skipped', err); }
+}
+// First run: fill in training days and minutes from the History log. (Muscles and records weren't saved before, so those start now.)
+function migrateTrain(st){
+  if (!st || !st.p || st.train) return;
+  const d = {}, day = t => { const k = todayStr(new Date(t)); return d[k] = d[k] || {m:{}, min:0, g:0, q:0, s:0, r:0}; };
+  (st.logs || []).forEach(l => {
+    const m = (l.text || '').match(/ · (\d+) min/), mins = m ? Math.min(+m[1], 120) : 0;
+    if (l.kind === 'gate' || (l.kind === 'boss' && /^(Retreated|Defeated|Rematch: defeated)/.test(l.text))){ const x = day(l.t); x.g++; x.min += mins; x.s = 1; }
+    else if (l.kind === 'quest' && /^Daily Quest complete/.test(l.text)){ const x = day(l.t); x.q = 1; x.s = 1; }
+  });
+  Object.keys(d).sort().slice(0, -TRAIN_KEEP).forEach(k => delete d[k]);
+  st.train = {d, pb:{}, r:0, from:todayStr()};
+}
+function trainWeek(){
+  const t = trainData(), o = {m:{}, min:0, days:0, s:0, r:0, n:0}, now = new Date();
+  for (let i = 0; i < 7; i++){
+    const x = t.d[todayStr(new Date(now.getFullYear(), now.getMonth(), now.getDate() - i))]; if (!x) continue;
+    if (x.g || x.q) o.days++; if (x.s) o.s++; o.min += x.min; o.r += x.r; o.n += x.n || 0; for (const m in x.m) o.m[m] = (o.m[m] || 0) + x.m[m];
+  }
+  return o;
+}
+function weightLike(kg){
+  const L = [[36000,'loaded semi truck'],[5000,'elephant'],[1500,'car'],[450,'grand piano']].find(x => kg >= x[0]); if (!L) return '';
+  const n = Math.round(kg/L[0]); return `about ${n === 1 ? (/^[aeiou]/.test(L[1]) ? 'an ' : 'a ') + L[1] : n + ' ' + L[1] + 's'}`;
+}
+const bigW = (kg, u) => { const v = u === 'kg' ? kg : kg/LB, k = v >= 10000 ? 100 : v >= 100 ? 10 : 1; return `${(Math.round(v/k)*k).toLocaleString()} ${u}`; };   // rounded: it's an estimate
+function weekPanel(){
+  const w = trainWeek(), b = bodyData(), t = trainData(), aim = SET_AIM[b.build] || 6, cur = bodyLast(b);
+  const n1 = v => String(Math.round(v*2)/2), ms = Object.keys(MUSCLES).filter(m => m !== 'cardio'), tot = ms.reduce((a, m) => a + (w.m[m] || 0), 0);
+  const low = ms.filter(m => (w.m[m] || 0) < aim*0.34).sort((x, y) => (w.m[x] || 0) - (w.m[y] || 0)).slice(0, 3);
+  return `<div class="panel"><div class="h">Last 7 days</div>
+    <div class="kpi"><div><span class="muted">Training days</span><b>${w.days}</b><span class="muted" style="font-size:12px">${w.s >= 2 ? '✓ ' : ''}${w.s} strength · aim 2+</span></div>
+      <div><span class="muted">Active minutes</span><b>${w.min}</b><span class="muted" style="font-size:12px">${w.min >= 150 ? '✓ ' : ''}aim 150</span></div></div>
+    <div class="gshead"><span>Sets per muscle</span><span class="muted">aim ${aim}${BUILDS[b.build] ? ' · ' + BUILDS[b.build].n : ''}</span></div>
+    <div class="msets">${ms.map(m => { const v = w.m[m] || 0; return `<div><span>${MUSCLES[m]}</span><span class="num${v ? '' : ' muted'}">${n1(v)}</span><i><i style="width:${Math.min(100, 100*v/aim)}%;background:${v >= aim ? 'var(--good)' : 'var(--glow)'}"></i></i></div>`; }).join('')}</div>
+    ${tot >= 12 && low.length && !onVacation() ? `<p class="muted" style="margin:10px 0 0">Trained least: <b style="color:var(--text)">${low.map(m => MUSCLES[m]).join(', ')}</b></p>` : tot ? '' : '<p class="muted" style="margin:10px 0 0">Fills in as you clear Gates.</p>'}
+    ${w.r || t.r ? `<div class="gshead"><span>Bodyweight moved</span><span class="muted">estimate</span></div>${cur == null ? '<p class="muted" style="margin:0">Log your weight to see this.</p>'
+      : `<div><b style="font-size:20px">${bigW(w.r*cur, b.unit)}</b> <span class="muted">${weightLike(w.r*cur)}</span></div>${t.r > w.r + 0.5 ? `<div class="muted" style="font-size:12px">${bigW(t.r*cur, b.unit)} since tracking began</div>` : ''}`}` : ''}
+    ${w.n ? `<div class="row between" style="margin-top:10px"><span class="muted">Total reps this week</span><b class="num">${Math.round(w.n).toLocaleString()}</b></div>` : ''}
+  </div>`;
+}
+function pbPanel(){
+  const t = trainData(), L = Object.entries(t.pb).filter(([id]) => EXM[id]).sort((a, b) => a[1].d < b[1].d ? 1 : a[1].d > b[1].d ? -1 : EXM[a[0]].name < EXM[b[0]].name ? -1 : 1);
+  const day = d => parseDay(d).toLocaleDateString(undefined, {month:'short', day:'numeric'});
+  return `<div class="panel"><div class="h">Personal bests</div>
+    ${L.length ? (pbAll ? L : L.slice(0, 3)).map(([id, x]) => `<div class="exi"><div class="grow">${esc(EXM[id].name)}<div class="muted" style="font-size:12px">${day(x.d)}</div></div><b class="num">${amountText(EXM[id].unit, x.v)}</b></div>`).join('') : '<p class="muted" style="margin:0">Your best single set of each bodyweight and timed exercise will show here.</p>'}
+    ${L.length > 3 ? `<button class="sm mt" data-a="pball">${pbAll ? 'Show less' : `Show all ${L.length}`}</button>` : ''}
+  </div>`;
+}
+const pbNews = ids => ids.length ? `<p style="color:var(--good);font-weight:700;margin:6px 0">New best: ${ids.slice(0, 2).map(id => `${esc(EXM[id].name)}, ${amountText(EXM[id].unit, S.train.pb[id].v)}`).join(' · ')}${ids.length > 2 ? ` +${ids.length - 2} more` : ''}</p>` : '';
+// One line under the graph: the trend and, when it makes sense, roughly when the goal would be reached.
+function paceLine(b){
+  const pace = bodyPace(b), g = bodyGoalInfo(b), u = b.unit, cur = bodyLast(b);
+  if (pace == null) return b.w.length > 1 ? '<p class="muted" style="margin:10px 0 0">Log at least 3 weights over 2 weeks to see your pace.</p>' : '';
+  const last = parseDay(b.w[b.w.length-1].d), old = (Date.now() - last.getTime())/864e5 > 21, flat = Math.abs(pace) < 0.07;
+  const head = flat ? 'Holding steady' : `${pace > 0 ? '+' : '−'}${wTxt(Math.abs(pace), u)} a week`;
+  let tail = '';
+  if (old) tail = 'as of your last entries';
+  else if (g && !g.done && pace >= -0.95){
+    const dir = Math.sign(b.goal - cur), wk = g.left/Math.abs(pace);
+    if (!flat && Math.sign(pace) === dir){
+      if (wk > 78) tail = 'goal is over a year away at this pace';
+      else { const d = new Date(last.getTime() + wk*7*864e5), n = d.getDate(); tail = `goal around ${n <= 10 ? 'early' : n <= 20 ? 'mid' : 'late'} ${d.toLocaleDateString(undefined, d.getFullYear() === new Date().getFullYear() ? {month:'long'} : {month:'long', year:'numeric'})}`; }
+    } else if (!flat) tail = 'moving away from your goal lately';
+  }
+  return `<p style="margin:10px 0 0"><b>${head}</b>${tail ? ` <span class="muted">· ${tail}</span>` : ''}</p>`;
+}
 
 function renderLog(){
   if (bodyView) return renderBody();
@@ -4807,7 +4932,7 @@ function importSave(text){
     const s = JSON.parse(text);
     if (!s || !s.v || !s.p || typeof s.p.level !== 'number') throw new Error('bad');
     confirmBox('Import save?', `<p>Replace current progress with <b>${esc(s.p.name)}</b> — Lv ${s.p.level}?</p>`, 'Import', () => {
-      S = mergeSave(s); migrateBossQueue(S); migrateRepsMode(S); try { migrateGateStats(S); } catch(e){} cleanCool(S); T = null; save(); rollover(); tab = 'status'; render();
+      S = mergeSave(s); migrateBossQueue(S); migrateRepsMode(S); try { migrateGateStats(S); } catch(e){} try { migrateTrain(S); } catch(e){} cleanCool(S); T = null; save(); rollover(); tab = 'status'; render();
       modal({title:'Imported', body:'<p>Save loaded.</p>'});
     });
   } catch(e){ modal({title:'Import failed', cls:'bad', body:"<p>That doesn't look like an Ascend save.</p>"}); }
@@ -4849,6 +4974,7 @@ document.addEventListener('visibilitychange', () => {
 try { migrateBossQueue(S); } catch(e){ console.log('boss migration failed', e); }
 try { migrateRepsMode(S); } catch(e){}
 try { migrateGateStats(S); } catch(e){ console.log('gate records migration failed', e); }
+try { migrateTrain(S); } catch(e){ console.log('training metrics migration failed', e); }
 (S.customEx || []).forEach(c => { try { registerCustom(c); } catch(e){ console.log('custom exercise skipped', e); } });
 if (S.p && !S.p.physStage) S.p.physStage = physique();
 if (S.p && !Array.isArray(S.p.bossQueue)){ S.p.bossQueue = []; S.p.keysGranted = S.p.keysGranted || 0; }
