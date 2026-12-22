@@ -230,7 +230,7 @@ const SHOP = [
    desc:'+30 seconds of rest between sets for one boss fight. Used up when the fight starts.', where:'Use it from a boss preview.'}
 ];
 // Bonus caps: all gear, sets, pets and rings together. Consumables are one-time and sit outside the cap.
-const APP_VERSION = '3.11.1';
+const APP_VERSION = '3.11.2';
 const XP_CAP = 30, GOLD_CAP = 40, REST_CAP = 40;
 const MYTHIC_LV = 100;
 const SHOPM = {}; SHOP.forEach(i => SHOPM[i.id] = i);
@@ -4538,6 +4538,11 @@ function migrateTrain(st){
   Object.keys(d).sort().slice(0, -TRAIN_KEEP).forEach(k => delete d[k]);
   st.train = {d, pb:{}, r:0, from:todayStr()};
 }
+// A Daily Quest claimed earlier today, before this version tracked reps, still has its amounts: count it once.
+function backfillQuest(st){
+  const q = st && st.p && st.quest; if (!q || !q.claimed || q.skipped || !st.train) return;
+  const x = trainDay(q.date); if (!x.r && !x.n) recordQuestDay(q);
+}
 function trainWeek(){
   const t = trainData(), o = {m:{}, min:0, days:0, s:0, r:0, n:0}, now = new Date();
   for (let i = 0; i < 7; i++){
@@ -4561,9 +4566,9 @@ function weekPanel(){
     <div class="gshead"><span>Sets per muscle</span><span class="muted">aim ${aim}${BUILDS[b.build] ? ' · ' + BUILDS[b.build].n : ''}</span></div>
     <div class="msets">${ms.map(m => { const v = w.m[m] || 0; return `<div><span>${MUSCLES[m]}</span><span class="num${v ? '' : ' muted'}">${n1(v)}</span><i><i style="width:${Math.min(100, 100*v/aim)}%;background:${v >= aim ? 'var(--good)' : 'var(--glow)'}"></i></i></div>`; }).join('')}</div>
     ${tot >= 12 && low.length && !onVacation() ? `<p class="muted" style="margin:10px 0 0">Trained least: <b style="color:var(--text)">${low.map(m => MUSCLES[m]).join(', ')}</b></p>` : tot ? '' : '<p class="muted" style="margin:10px 0 0">Fills in as you clear Gates.</p>'}
-    ${w.r || t.r ? `<div class="gshead"><span>Bodyweight moved</span><span class="muted">estimate</span></div>${cur == null ? '<p class="muted" style="margin:0">Log your weight to see this.</p>'
-      : `<div><b style="font-size:20px">${bigW(w.r*cur, b.unit)}</b> <span class="muted">${weightLike(w.r*cur)}</span></div>${t.r > w.r + 0.5 ? `<div class="muted" style="font-size:12px">${bigW(t.r*cur, b.unit)} since tracking began</div>` : ''}`}` : ''}
-    ${w.n ? `<div class="row between" style="margin-top:10px"><span class="muted">Total reps this week</span><b class="num">${Math.round(w.n).toLocaleString()}</b></div>` : ''}
+    <div class="gshead"><span>Bodyweight moved</span><span class="muted">estimate</span></div>${!(w.r || t.r) ? '<p class="muted" style="margin:0">Fills in after your next Gate or Daily Quest.</p>' : cur == null ? '<p class="muted" style="margin:0">Log your weight to see this.</p>'
+      : `<div><b style="font-size:20px">${bigW(w.r*cur, b.unit)}</b> <span class="muted">${weightLike(w.r*cur)}</span></div>${t.r > w.r + 0.5 ? `<div class="muted" style="font-size:12px">${bigW(t.r*cur, b.unit)} since tracking began</div>` : ''}`}
+    <div class="row between" style="margin-top:10px"><span class="muted">Total reps this week</span><b class="num">${Math.round(w.n).toLocaleString()}</b></div>
   </div>`;
 }
 function pbPanel(){
@@ -4974,7 +4979,7 @@ document.addEventListener('visibilitychange', () => {
 try { migrateBossQueue(S); } catch(e){ console.log('boss migration failed', e); }
 try { migrateRepsMode(S); } catch(e){}
 try { migrateGateStats(S); } catch(e){ console.log('gate records migration failed', e); }
-try { migrateTrain(S); } catch(e){ console.log('training metrics migration failed', e); }
+try { migrateTrain(S); backfillQuest(S); } catch(e){ console.log('training metrics migration failed', e); }
 (S.customEx || []).forEach(c => { try { registerCustom(c); } catch(e){ console.log('custom exercise skipped', e); } });
 if (S.p && !S.p.physStage) S.p.physStage = physique();
 if (S.p && !Array.isArray(S.p.bossQueue)){ S.p.bossQueue = []; S.p.keysGranted = S.p.keysGranted || 0; }
