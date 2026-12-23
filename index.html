@@ -293,7 +293,7 @@ const SHOP = [
    desc:'+30 seconds of rest between sets for one boss fight. Used up when the fight starts.', where:'Use it from a boss preview.'}
 ];
 // Bonus caps: all gear, sets, pets and rings together. Consumables are one-time and sit outside the cap.
-const APP_VERSION = '3.33.0';
+const APP_VERSION = '3.34.0';
 const XP_CAP = 30, GOLD_CAP = 40, REST_CAP = 40;
 const MYTHIC_LV = 100;
 const SHOPM = {}; SHOP.forEach(i => SHOPM[i.id] = i);
@@ -618,7 +618,7 @@ function addXP(n){
     const qr0 = questReps(peak, p.fit), qr1 = questReps(p.level, p.fit);
     const qu = S.settings.dist === 'mi' ? 'mi' : 'km', qd0 = kmIn(questKm(peak, p.fit), qu), qd1 = kmIn(questKm(p.level, p.fit), qu);
     const qup = [qr1 > qr0 ? `${qr0} → ${qr1} reps` : '', qd1 > qd0 ? `${qd0} → ${qd1} ${qu}` : ''].filter(Boolean);
-    if (qup.length) body += `<p class="center" style="margin:8px 0 0">Daily Quest increased: <b>${qup.join(' · ')}</b><br><span class="muted" style="font-size:13px">${p.level >= QUEST_REP_FULL_LV ? 'That is the maximum. Starts' : 'Starts'} with your next quest.</span></p>`;
+    if (qup.length) body += `<p class="center" style="margin:8px 0 0">Daily Quest increased: <b>${qup.join(' · ')}</b><br><span class="muted" style="font-size:13px">${qr1 === questReps(999, p.fit) && questKm(p.level, p.fit) === questKm(999, p.fit) ? 'That is the maximum. Starts' : 'Starts'} with your next quest.</span></p>`;
     const newKeys = grantKeys(p);
     if (newKeys){ const nb = bossAt(p.keysGranted); body += `<div class="center" style="margin-top:8px">${bossSVG(nb.id,64)}<p style="color:#ff9f43;font-weight:700;margin:4px 0">🗝 +${newKeys} Boss Key${newKeys>1?'s':''}</p><p class="muted" style="margin:0">${p.keysGranted > 100 ? 'A past boss returns for a rematch.' : `The <b style="color:${nb.color}">${nb.name}</b> awaits in the Gates tab.`}</p></div>`; log('key', `Earned ${newKeys} Boss Key${newKeys>1?'s':''}`, 0); }
     if (nr > oldRank){
@@ -655,9 +655,9 @@ function missWarning(){   // shown while the player is on a run of missed days
 function loseXP(n){ const p = S.p; const lost = Math.min(p.xp, Math.round(n)); p.xp -= lost; return lost; }
 
 /* ================= DAILY QUEST ================= */
-// Reps step up every 5 levels and reach the 50-rep maximum at level 50, whatever the starting fitness.
-const QUEST_REP_MAX = 50, QUEST_REP_FULL_LV = 50;
-function questReps(l, fit){ const b = [10,25,50][fit], step = Math.min(1, Math.floor(l/5)*5/QUEST_REP_FULL_LV); return Math.round(b + (QUEST_REP_MAX - b)*step); }
+// Reps step up every 5 levels: beginners reach 25 at S rank (level 70), intermediates 50 at level 50, advanced stay at 50.
+const QUEST_REP_FULL_LV = 50, QUEST_REPS = [[10,25,70], [25,50,50], [50,50,50]];   // [start, max, level the max is reached]
+function questReps(l, fit){ const [b, top, full] = QUEST_REPS[fit]; return Math.round(b + (top - b)*Math.min(1, Math.floor(l/5)*5/full)); }
 // The run follows the same steps: up to 3 km for beginner and intermediate, a flat 4 km for advanced.
 function questKm(l, fit){ const b = [1,2,4][fit], top = [3,3,4][fit], step = Math.min(1, Math.floor(l/5)*5/QUEST_REP_FULL_LV); return Math.round((b + (top - b)*step)*2)/2; }
 const kmIn = (km, u) => u === 'mi' ? Math.max(0.5, Math.round(km/KM_PER_MI*2)/2) : km;
