@@ -104,6 +104,11 @@ nav#tabs .dot{position:absolute;margin-left:18px;width:8px;height:8px;border-rad
 .libmore{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
 .catgrid.lib3{grid-template-columns:repeat(3,1fr)}
 .catgrid.lib6{grid-template-columns:1.7fr repeat(5,1fr);align-items:center}
+.rcg{padding:10px 0;border-bottom:1px solid var(--line)}.rcg:first-child{padding-top:0}.rcg:last-child{border:0;padding-bottom:0}
+@media(max-width:350px){input.rcin{width:58px!important}select.rcu{padding:8px 2px!important}}
+.chips.fiq{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}.chips.fiq .chip{padding:9px 0;text-align:center;justify-content:center}
+select.rcu{flex:1;min-width:0;width:auto;padding:8px 6px;text-overflow:ellipsis}
+input.rcin{width:72px;flex:none;text-align:center;padding:8px 4px}
 .catgrid.flhi{grid-template-columns:repeat(3,1fr);margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
 .flb{color:var(--glow);font-size:13px}
 .fll{color:var(--glow);margin:14px 0 0}.fll:first-child{margin-top:0}
@@ -288,7 +293,7 @@ const SHOP = [
    desc:'+30 seconds of rest between sets for one boss fight. Used up when the fight starts.', where:'Use it from a boss preview.'}
 ];
 // Bonus caps: all gear, sets, pets and rings together. Consumables are one-time and sit outside the cap.
-const APP_VERSION = '3.30.0';
+const APP_VERSION = '3.33.0';
 const XP_CAP = 30, GOLD_CAP = 40, REST_CAP = 40;
 const MYTHIC_LV = 100;
 const SHOPM = {}; SHOP.forEach(i => SHOPM[i.id] = i);
@@ -4982,242 +4987,242 @@ const BODY_ACTIONS = {
 // Entry: {i:id, n:name, k:kcal or null, p:protein g, c, f}. Never affects XP, gold, stats, streaks or penalties.
 const FOOD_KEEP = 60, FOOD_SUMS = 400, KCAL_KG = 7700;
 const FOOD_LIFE = {sit:{n:'Mostly sitting', v:1.2}, feet:{n:'On my feet a lot', v:1.4}, labor:{n:'Physical job', v:1.6}};
-// Food library: category|name|serving|calories|protein|carbs|fat|fiber. Values from the USDA National Nutrient Database, scaled to the serving.
+// Food library: category|name|serving|calories|protein|carbs|fat|fiber|grams in a serving. Values from the USDA National Nutrient Database, scaled to the serving.
 const FOOD_CATS = {meat:'Meat', fish:'Fish', dairy:'Dairy/eggs', plant:'Beans/soy', grain:'Grains', fruit:'Fruit', veg:'Veggies', nuts:'Nuts/fats', snack:'Snacks', meal:'Meals', drink:'Drinks'};
-const FOODS = `nuts|Almond butter|2 tbsp|196|7|6|18|3
-drink|Almond milk, unsweetened|1 cup|36|1|1|3|0
-nuts|Almonds|1 oz|162|6|6|14|4
-dairy|American cheese|1 slice|78|4|1|7|0
-fruit|Apple|1 medium|95|0|25|0|4
-drink|Apple juice|1 cup|114|0|28|0|0
-fruit|Applesauce, unsweetened|1 cup|102|0|27|0|3
-veg|Asparagus|1 cup cooked|40|4|7|0|4
-fruit|Avocado|½ fruit|160|2|9|15|7
-meat|Bacon|2 slices|75|5|0|6|0
-grain|Bagel|1 medium|289|11|56|2|2
-plant|Baked beans|½ cup|119|6|27|0|5
-fruit|Banana|1 medium|105|1|27|0|3
-meal|Bean burrito|1 burrito|225|7|36|7|0
-meat|Beef jerky|1 oz|115|9|3|7|1
-meal|Beef stew|1 cup|194|9|15|11|2
-meal|Beef taco, hard shell|1 taco|156|6|14|9|3
-meal|Beef taco, soft|1 taco|210|9|21|10|3
-drink|Beer|1 can (12 oz)|153|2|13|0|0
-veg|Bell pepper, red|1 medium|37|1|7|0|2
-meat|Bison, ground|4 oz cooked|202|29|0|10|0
-plant|Black beans|1 cup cooked|227|15|41|1|15
-fruit|Blackberries|1 cup|62|2|14|1|8
-fruit|Blueberries|1 cup|84|1|21|0|4
-grain|Bran flakes with raisins|1 cup|188|5|46|2|7
-veg|Broccoli|1 cup cooked|55|4|11|1|5
-grain|Brown rice|1 cup cooked|248|6|52|2|3
-snack|Brownie|1 square|227|3|36|9|1
-veg|Brussels sprouts|1 cup cooked|56|4|11|1|4
-grain|Bulgur|1 cup cooked|151|6|34|0|8
-nuts|Butter|1 tbsp|102|0|0|12|0
-veg|Butternut squash|1 cup cooked|82|2|22|0|7
-veg|Cabbage|1 cup raw|22|1|5|0|2
-fruit|Cantaloupe|1 cup|54|1|13|0|1
-veg|Carrots|1 cup|52|1|12|0|4
-nuts|Cashews|1 oz|161|4|9|13|1
-fish|Catfish|4 oz cooked|163|21|0|8|0
-veg|Cauliflower|1 cup cooked|29|2|5|1|3
-veg|Celery|1 cup|16|1|3|0|2
-dairy|Cheddar cheese|1 oz|113|6|1|9|0
-meal|Cheese pizza|1 slice|285|12|36|10|2
-meal|Cheeseburger|1 sandwich|367|20|33|18|2
-snack|Cheesecake|1 slice|257|4|20|18|0
-fruit|Cherries|1 cup|87|1|22|0|3
-nuts|Chia seeds|1 oz|136|5|12|9|10
-meat|Chicken breast|4 oz cooked|186|35|0|4|0
-meat|Chicken drumstick, with skin|1 drumstick|201|25|0|11|0
-meal|Chicken noodle soup|1 cup|60|3|7|2|1
-meal|Chicken nuggets|6 pieces|313|17|19|19|1
-meal|Chicken quesadilla|1 quesadilla|529|27|43|27|3
-meal|Chicken taco, soft|1 taco|185|13|19|6|1
-meat|Chicken thigh, skinless|4 oz cooked|202|28|0|9|0
-meat|Chicken wings, with skin|3 wings|259|24|0|17|0
-plant|Chickpeas|1 cup cooked|269|15|45|4|12
-meal|Chili with beans|1 cup|259|14|32|8|8
-snack|Chocolate chip cookies|2 medium|144|2|22|6|1
-dairy|Chocolate milk, 2%|1 cup|190|7|30|5|2
-snack|Chocolate pudding|1 container|153|2|25|5|0
-nuts|Coconut oil|1 tbsp|121|0|0|13|0
-drink|Coconut water|1 cup|46|2|9|0|3
-fish|Cod|4 oz cooked|119|26|0|1|0
-drink|Coffee, black|1 cup|2|0|0|0|0
-drink|Cola|1 can (12 oz)|155|0|38|1|0
-meal|Cold cut sub|6 inch|417|21|40|20|2
-meal|Coleslaw|½ cup|146|1|14|9|2
-veg|Corn|1 cup|134|4|32|1|4
-grain|Corn flakes|1 cup|100|2|24|0|1
-grain|Corn tortilla|2 small|105|3|21|1|3
-dairy|Cottage cheese, 2%|1 cup|183|24|11|5|0
-grain|Couscous|1 cup cooked|176|6|36|0|2
-fish|Crab|4 oz cooked|94|20|0|1|0
-dairy|Cream cheese|1 tbsp|51|1|1|5|0
-meal|Crispy chicken sandwich|1 sandwich|468|30|39|21|3
-grain|Croissant|1 medium|231|5|26|12|1
-veg|Cucumber|1 cup|16|1|4|0|1
-snack|Dark chocolate, 70–85%|1 oz|167|2|13|12|3
-fruit|Dates, medjool|1 date|66|0|18|0|2
-meal|Double hamburger|1 large|540|34|40|27|0
-snack|Doughnut, glazed|1 medium|242|4|27|14|1
-fruit|Dried cranberries|¼ cup|123|0|33|0|2
-plant|Edamame|1 cup|188|18|14|8|8
-dairy|Egg|1 large|78|6|1|5|0
-grain|Egg noodles|1 cup cooked|221|7|40|3|2
-meal|Egg roll, pork|1 roll|189|8|25|6|2
-dairy|Egg white|1 large|17|4|0|0|0
-veg|Eggplant|1 cup cooked|35|1|9|0|2
-grain|English muffin|1 muffin|134|4|26|1|2
-dairy|Feta|1 oz|74|4|1|6|0
-fish|Fish sticks|3 sticks|233|9|18|14|1
-nuts|Flaxseed, ground|1 tbsp|37|1|2|3|2
-grain|Flour tortilla|1 medium (8 in)|147|4|24|4|2
-meal|French fries|1 medium|365|4|48|17|4
-meal|Fried chicken breast|1 breast|467|48|12|25|0
-meal|Fried rice|1 cup|238|6|45|4|2
-snack|Graham crackers|2 crackers|129|2|23|3|1
-grain|Granola|½ cup|298|8|33|15|5
-snack|Granola bar|1 bar|132|3|18|6|1
-fruit|Grapefruit|½ fruit|52|1|13|0|2
-fruit|Grapes|1 cup|104|1|27|0|1
-dairy|Greek yogurt, plain nonfat|6 oz|100|17|6|1|0
-dairy|Greek yogurt, plain whole|6 oz|165|15|7|8|0
-veg|Green beans|1 cup cooked|44|2|10|0|4
-meal|Grilled chicken sandwich|1 sandwich|419|40|39|11|2
-meat|Ground beef 80%|4 oz cooked|305|29|0|20|0
-meat|Ground beef 85%|4 oz cooked|282|29|0|17|0
-meat|Ground beef 93%|4 oz cooked|218|30|0|10|0
-meat|Ground chicken|4 oz cooked|214|26|0|12|0
-meat|Ground turkey 93%|4 oz cooked|234|29|0|13|0
-fish|Halibut|4 oz cooked|125|25|0|2|0
-meat|Ham deli slices|2 oz|91|9|2|5|1
-grain|Hamburger bun|1 bun|123|4|22|2|1
-meal|Hamburger, plain|1 sandwich|232|13|25|9|1
-meal|Hash brown patty|1 patty|144|1|15|9|1
-snack|Honey|1 tbsp|64|0|17|0|0
-meat|Hot dog, beef|1 link|148|5|1|14|0
-plant|Hummus|2 tbsp|50|2|4|3|2
-snack|Ice cream, vanilla|½ cup|137|2|16|7|0
-meat|Italian sausage|1 link|286|16|4|23|0
-snack|Jam|1 tbsp|56|0|14|0|0
-veg|Kale, raw|2 cups|21|2|4|0|2
-dairy|Kefir, plain low fat|1 cup|100|9|11|2|0
-nuts|Ketchup|1 tbsp|17|0|5|0|0
-plant|Kidney beans|1 cup cooked|225|15|40|1|13
-veg|Kimchi|½ cup|11|1|2|0|1
-fruit|Kiwi|1 fruit|42|1|10|0|2
-meat|Lamb|4 oz cooked|205|31|0|8|0
-meal|Lasagna with meat|1 cup|324|17|37|12|4
-plant|Lentils|1 cup cooked|226|18|39|1|16
-veg|Lettuce, romaine|2 cups|16|1|3|0|2
-fish|Lobster|4 oz cooked|101|21|0|1|0
-meal|Macaroni and cheese, boxed|1 cup|310|13|44|9|2
-fruit|Mango|1 cup|99|1|25|1|3
-veg|Mashed potatoes|1 cup|237|4|35|9|3
-nuts|Mayonnaise|1 tbsp|94|0|0|10|0
-snack|Milk chocolate|1 bar|235|3|26|13|1
-dairy|Milk, 1%|1 cup|102|8|12|2|0
-dairy|Milk, 2%|1 cup|122|8|12|5|0
-dairy|Milk, skim|1 cup|83|8|12|0|0
-dairy|Milk, whole|1 cup|149|8|12|8|0
-nuts|Mixed nuts|1 oz|166|5|7|14|3
-dairy|Mozzarella, part skim|1 oz|71|7|1|4|0
-veg|Mushrooms|1 cup raw|15|2|2|0|1
-grain|Oatmeal|1 cup cooked|166|6|28|4|4
-nuts|Olive oil|1 tbsp|119|0|0|14|0
-veg|Onion|1 medium|44|1|10|0|2
-meal|Onion rings|1 order|481|5|51|30|3
-fruit|Orange|1 medium|62|1|15|0|3
-drink|Orange juice|1 cup|122|2|29|0|1
-grain|Pancakes|2 (4 in)|173|5|22|7|0
-dairy|Parmesan, grated|1 tbsp|21|1|1|1|0
-grain|Pasta|1 cup cooked|196|7|38|1|2
-grain|Pasta, whole wheat|1 cup cooked|174|7|35|2|5
-fruit|Peach|1 medium|58|1|14|0|2
-nuts|Peanut butter|2 tbsp|191|7|7|16|2
-nuts|Peanuts|1 oz|164|7|6|14|2
-fruit|Pear|1 medium|101|1|27|0|6
-veg|Peas|1 cup cooked|125|8|23|0|7
-nuts|Pecans|1 oz|193|3|4|20|3
-meal|Pepperoni pizza|1 slice|313|13|35|13|3
-fruit|Pineapple|1 cup|82|1|22|0|2
-plant|Pinto beans|1 cup cooked|245|15|45|1|15
-nuts|Pistachios|1 oz|159|6|8|13|3
-grain|Pita, white|1 large|165|5|33|1|1
-fruit|Plum|1 fruit|30|0|8|0|1
-snack|Popcorn, air-popped|3 cups|93|3|19|1|3
-meat|Pork chop|4 oz cooked|195|31|0|7|0
-meat|Pork ribs|4 oz cooked|330|26|0|24|0
-meat|Pork tenderloin|4 oz cooked|162|30|0|4|0
-snack|Potato chips|1 oz|150|2|15|10|1
-meal|Potato salad|½ cup|196|2|20|12|2
-veg|Potato, baked|1 medium|168|5|37|0|4
-snack|Pretzels|1 oz|108|3|23|1|1
-meat|Pulled pork with barbecue sauce|1 cup|418|33|47|11|3
-nuts|Pumpkin seeds|1 oz|161|8|4|14|2
-grain|Quinoa|1 cup cooked|222|8|39|4|5
-fruit|Raisins|1 small box|129|1|34|0|2
-nuts|Ranch dressing|2 tbsp|129|0|2|13|0
-fruit|Raspberries|1 cup|64|1|15|1|8
-plant|Refried beans|½ cup|100|6|16|1|6
-meat|Ribeye steak|4 oz cooked|264|32|0|14|0
-snack|Rice cakes|2 cakes|70|1|15|1|1
-grain|Rice noodles|1 cup cooked|190|3|42|0|2
-meat|Roast beef deli slices|2 oz|64|10|0|2|0
-meal|Roast beef sub|6 inch|296|23|39|5|1
-grain|Rolled oats, dry|½ cup|152|5|27|3|4
-grain|Rye bread|1 slice|83|3|15|1|2
-fish|Salmon, farmed|4 oz cooked|233|25|0|14|0
-fish|Salmon, smoked|3 oz|99|16|0|4|0
-fish|Salmon, sockeye|4 oz cooked|176|30|0|6|0
-nuts|Salsa|2 tbsp|10|1|2|0|1
-snack|Saltine crackers|5 crackers|62|1|11|1|0
-fish|Sardines, canned in oil|1 can, drained|191|23|0|11|0
-fish|Scallops|4 oz cooked|125|23|6|1|0
-dairy|Scrambled eggs|2 eggs|182|12|2|13|0
-fish|Shrimp|4 oz cooked|112|27|0|0|0
-meat|Sirloin steak|4 oz cooked|207|35|0|7|0
-nuts|Sour cream|2 tbsp|48|1|1|5|0
-plant|Soy milk, unsweetened|1 cup|80|7|4|4|1
-veg|Spinach, raw|2 cups|14|2|2|0|1
-drink|Sports drink|12 oz|95|0|24|0|0
-fruit|Strawberries|1 cup|49|1|12|0|3
-snack|Sugar|1 tsp|16|0|4|0|0
-nuts|Sunflower seeds|1 oz|163|5|7|14|3
-veg|Sweet potato, baked|1 medium|105|2|24|0|4
-dairy|Swiss cheese|1 oz|110|8|0|9|0
-fruit|Tangerine|1 small|40|1|10|0|1
-drink|Tea, unsweetened|1 cup|2|0|1|0|0
-plant|Tempeh|4 oz|217|23|9|12|0
-fish|Tilapia|4 oz cooked|145|30|0|3|0
-plant|Tofu, firm|½ cup|98|11|4|5|1
-veg|Tomato|1 medium|22|1|5|0|1
-meal|Tomato soup|1 cup|79|2|18|1|1
-snack|Tortilla chips|1 oz|132|2|19|6|2
-snack|Trail mix|¼ cup|176|5|17|11|0
-fish|Trout|4 oz cooked|190|27|0|8|0
-meal|Tuna salad|½ cup|191|16|10|9|0
-fish|Tuna steak|4 oz cooked|147|33|0|1|0
-meal|Tuna sub|6 inch|517|29|38|29|2
-fish|Tuna, canned in oil|3 oz, drained|168|25|0|7|0
-fish|Tuna, canned in water|1 can, drained|124|27|0|1|0
-meat|Turkey breast|4 oz cooked|166|34|0|2|0
-meat|Turkey deli slices|2 oz|56|9|1|1|0
-plant|Veggie burger|1 patty|124|11|10|4|3
-grain|Waffles, frozen|2 waffles|200|5|30|7|2
-nuts|Walnuts|1 oz|183|4|4|18|2
-fruit|Watermelon|1 cup|46|1|11|0|1
-dairy|Whey protein powder|1 scoop|106|23|2|0|1
-grain|White bread|1 slice|77|3|14|1|1
-grain|White rice|1 cup cooked|205|4|45|0|1
-grain|Whole wheat bread|1 slice|81|4|14|1|2
-drink|Wine, red|5 oz|125|0|4|0|0
-dairy|Yogurt, fruit low fat|6 oz|173|7|32|2|0
-dairy|Yogurt, plain low fat|1 cup|154|13|17|4|0
-veg|Zucchini|1 cup cooked|27|2|5|1|2`.split('\n').map(l => { const [cat, n, sv, k, p, c, f, fb] = l.split('|'); return {id:n.toLowerCase().replace(/[^a-z0-9]+/g, '-'), cat, n, sv, k:+k, p:+p, c:+c, f:+f, fb:+fb}; });
+const FOODS = `nuts|Almond butter|2 tbsp|196.48|6.71|6.02|17.76|3.3|32
+drink|Almond milk, unsweetened|1 cup|36|1.42|1.39|2.64|0|240
+nuts|Almonds|1 oz|162.12|5.92|6.03|13.98|3.5|28
+dairy|American cheese|1 slice|77.91|3.81|0.78|6.68|0|21
+fruit|Apple|1 medium|94.64|0.47|25.13|0.31|4.37|182
+drink|Apple juice|1 cup|114.08|0.25|28.02|0.32|0.5|248
+fruit|Applesauce, unsweetened|1 cup|102.48|0.41|27.5|0.24|2.68|244
+veg|Asparagus|1 cup cooked|39.6|4.32|7.4|0.4|3.6|180
+fruit|Avocado|½ fruit|160|2|8.53|14.66|6.7|100
+meat|Bacon|2 slices|74.88|5.43|0.27|5.61|0|16
+grain|Bagel|1 medium|288.75|11.03|56.07|1.68|2.41|105
+plant|Baked beans|½ cup|119.38|6.03|26.85|0.47|5.21|127
+fruit|Banana|1 medium|105.02|1.29|26.95|0.39|3.07|118
+meal|Bean burrito|1 burrito|224.54|7.06|35.88|6.78|0|109
+meat|Beef jerky|1 oz|114.8|9.3|3.08|7.17|0.5|28
+meal|Beef stew|1 cup|194.04|8.64|15.39|10.84|1.76|196
+meal|Beef taco, hard shell|1 taco|155.94|6.11|13.7|8.76|2.69|69
+meal|Beef taco, soft|1 taco|210.12|9.44|20.63|9.95|2.96|102
+drink|Beer|1 can (12 oz)|153.08|1.64|12.64|0|0|356
+veg|Bell pepper, red|1 medium|36.89|1.18|7.18|0.36|2.5|119
+meat|Bison, ground|4 oz cooked|202.27|28.76|0|9.74|0|113
+plant|Black beans|1 cup cooked|227.04|15.24|40.78|0.93|14.96|172
+fruit|Blackberries|1 cup|61.92|2|13.84|0.71|7.63|144
+fruit|Blueberries|1 cup|84.36|1.1|21.45|0.49|3.55|148
+grain|Bran flakes with raisins|1 cup|187.62|4.55|45.6|1.6|6.73|59
+veg|Broccoli|1 cup cooked|54.6|3.71|11.2|0.64|5.15|156
+grain|Brown rice|1 cup cooked|248.46|5.53|51.67|1.96|3.23|202
+snack|Brownie|1 square|226.8|2.69|35.78|9.13|1.18|56
+veg|Brussels sprouts|1 cup cooked|56.16|3.98|11.08|0.78|4.06|156
+grain|Bulgur|1 cup cooked|151.06|5.61|33.82|0.44|8.19|182
+nuts|Butter|1 tbsp|101.81|0.12|0.01|11.52|0|14.2
+veg|Butternut squash|1 cup cooked|82|1.84|21.5|0.18|6.56|205
+veg|Cabbage|1 cup raw|22.25|1.14|5.16|0.09|2.23|89
+fruit|Cantaloupe|1 cup|54.4|1.34|13.06|0.3|1.44|160
+veg|Carrots|1 cup|52.48|1.19|12.26|0.31|3.58|128
+nuts|Cashews|1 oz|160.72|4.29|9.15|12.98|0.84|28
+fish|Catfish|4 oz cooked|162.72|20.84|0|8.12|0|113
+veg|Cauliflower|1 cup cooked|28.52|2.28|5.1|0.56|2.85|124
+veg|Celery|1 cup|16.16|0.7|3|0.17|1.62|101
+dairy|Cheddar cheese|1 oz|113.12|6.4|0.87|9.33|0|28
+meal|Cheese pizza|1 slice|284.62|12.19|35.66|10.37|2.46|107
+meal|Cheeseburger|1 sandwich|366.52|19.65|33.36|17.52|2.38|119
+snack|Cheesecake|1 slice|256.8|4.4|20.4|18|0.32|80
+fruit|Cherries|1 cup|86.94|1.46|22.09|0.28|2.9|138
+nuts|Chia seeds|1 oz|136.08|4.63|11.79|8.61|9.63|28
+meat|Chicken breast|4 oz cooked|186.45|35.05|0|4.03|0|113
+meat|Chicken drumstick, with skin|1 drumstick|200.55|24.52|0|10.66|0|105
+meal|Chicken noodle soup|1 cup|59.52|2.88|7.37|1.88|1.24|248
+meal|Chicken nuggets|6 pieces|313.2|17.23|19.49|18.5|0.84|120
+meal|Chicken quesadilla|1 quesadilla|529.2|27.09|43.27|27.45|3.06|180
+meal|Chicken taco, soft|1 taco|185.22|13.03|19.3|6.22|1.18|98
+meat|Chicken thigh, skinless|4 oz cooked|202.27|27.98|0|9.21|0|113
+meat|Chicken wings, with skin|3 wings|259.08|24.27|0|17.21|0|102
+plant|Chickpeas|1 cup cooked|268.96|14.53|44.97|4.25|12.46|164
+meal|Chili with beans|1 cup|258.94|14.04|31.7|8.4|7.99|242
+snack|Chocolate chip cookies|2 medium|144.32|1.91|21.6|5.73|0.96|32
+dairy|Chocolate milk, 2%|1 cup|190|7.47|30.32|4.75|1.75|250
+snack|Chocolate pudding|1 container|153.36|2.26|24.85|4.97|0|108
+nuts|Coconut oil|1 tbsp|121.31|0|0|13.47|0|13.6
+drink|Coconut water|1 cup|45.6|1.73|8.9|0.48|2.64|240
+fish|Cod|4 oz cooked|118.65|25.8|0|0.97|0|113
+drink|Coffee, black|1 cup|2.37|0.28|0|0.05|0|237
+drink|Cola|1 can (12 oz)|154.56|0|38.12|0.92|0|368
+meal|Cold cut sub|6 inch|417.48|20.62|40.04|19.68|2.35|196
+meal|Coleslaw|½ cup|146.12|0.91|14.22|9.46|1.81|95.5
+veg|Corn|1 cup|133.65|4.21|31.84|1.11|3.96|165
+grain|Corn flakes|1 cup|99.96|2.1|23.55|0.11|0.92|28
+grain|Corn tortilla|2 small|104.64|2.74|21.43|1.37|3.02|48
+dairy|Cottage cheese, 2%|1 cup|183.06|23.62|10.76|5.13|0|226
+grain|Couscous|1 cup cooked|175.84|5.95|36.46|0.25|2.2|157
+fish|Crab|4 oz cooked|93.79|20.2|0|0.84|0|113
+dairy|Cream cheese|1 tbsp|50.75|0.89|0.8|4.99|0|14.5
+meal|Crispy chicken sandwich|1 sandwich|467.5|30.44|39.06|20.93|2.62|187
+grain|Croissant|1 medium|231.42|4.67|26.11|11.97|1.48|57
+veg|Cucumber|1 cup|15.6|0.68|3.78|0.11|0.52|104
+snack|Dark chocolate, 70–85%|1 oz|167.44|2.18|12.85|11.94|3.05|28
+fruit|Dates, medjool|1 date|66.48|0.43|17.99|0.04|1.61|24
+meal|Double hamburger|1 large|540.14|34.28|40.27|26.55|0|226
+snack|Doughnut, glazed|1 medium|241.8|3.84|26.58|13.68|0.72|60
+fruit|Dried cranberries|¼ cup|123.2|0.07|33.12|0.44|2.12|40
+plant|Edamame|1 cup|187.55|18.46|13.81|8.06|8.06|155
+dairy|Egg|1 large|77.5|6.29|0.56|5.3|0|50
+grain|Egg noodles|1 cup cooked|220.8|7.26|40.26|3.31|1.92|160
+meal|Egg roll, pork|1 roll|188.7|8.45|25.07|6.09|1.78|85
+dairy|Egg white|1 large|17.16|3.6|0.24|0.06|0|33
+veg|Eggplant|1 cup cooked|34.65|0.82|8.64|0.23|2.48|99
+grain|English muffin|1 muffin|133.95|4.39|26.22|1.03|1.54|57
+dairy|Feta|1 oz|73.92|3.98|1.15|5.96|0|28
+fish|Fish sticks|3 sticks|232.68|9.25|18.19|13.63|1.26|84
+nuts|Flaxseed, ground|1 tbsp|37.38|1.28|2.02|2.95|1.91|7
+grain|Flour tortilla|1 medium (8 in)|146.88|3.94|23.7|3.84|1.68|48
+meal|French fries|1 medium|365.04|4.01|48.48|17.23|4.45|117
+meal|Fried chicken breast|1 breast|466.9|47.73|12.24|25.25|0.2|203
+meal|Fried rice|1 cup|238.38|5.55|44.92|4.06|1.51|137
+snack|Graham crackers|2 crackers|129|2.01|23.3|3.18|1.02|30
+grain|Granola|½ cup|298.29|8.34|32.87|14.83|5.43|61
+snack|Granola bar|1 bar|131.88|2.83|18.03|5.54|1.48|28
+fruit|Grapefruit|½ fruit|51.66|0.95|13.11|0.17|1.97|123
+fruit|Grapes|1 cup|104.19|1.09|27.33|0.24|1.36|151
+dairy|Greek yogurt, plain nonfat|6 oz|100.3|17.32|6.12|0.66|0|170
+dairy|Greek yogurt, plain whole|6 oz|164.9|15.3|6.77|8.5|0|170
+veg|Green beans|1 cup cooked|43.75|2.36|9.85|0.35|4|125
+meal|Grilled chicken sandwich|1 sandwich|418.6|39.88|38.59|10.51|2.07|230
+meat|Ground beef 80%|4 oz cooked|305.1|29.1|0|20.09|0|113
+meat|Ground beef 85%|4 oz cooked|282.5|29.3|0|17.41|0|113
+meat|Ground beef 93%|4 oz cooked|218.09|29.63|0|10.1|0|113
+meat|Ground chicken|4 oz cooked|213.57|26.31|0|12.34|0|113
+meat|Ground turkey 93%|4 oz cooked|233.91|29.22|0|12.94|0|113
+fish|Halibut|4 oz cooked|125.43|25.47|0|1.82|0|113
+meat|Ham deli slices|2 oz|91.28|9.3|2.14|4.82|0.73|56
+grain|Hamburger bun|1 bun|122.76|4.3|22.05|1.72|0.79|44
+meal|Hamburger, plain|1 sandwich|231.66|12.89|24.57|9.37|1.33|78
+meal|Hash brown patty|1 patty|144.16|1.37|15.31|9.03|1.43|53
+snack|Honey|1 tbsp|63.84|0.06|17.3|0|0.04|21
+meat|Hot dog, beef|1 link|148.05|5.11|1.25|13.62|0|45
+plant|Hummus|2 tbsp|49.8|2.37|4.29|2.88|1.8|30
+snack|Ice cream, vanilla|½ cup|136.62|2.31|15.58|7.26|0.46|66
+meat|Italian sausage|1 link|285.52|15.87|3.54|22.67|0.08|83
+snack|Jam|1 tbsp|55.6|0.07|13.77|0.01|0.22|20
+veg|Kale, raw|2 cups|20.58|1.8|3.67|0.39|1.51|42
+dairy|Kefir, plain low fat|1 cup|99.63|9.21|10.89|2.26|0|243
+nuts|Ketchup|1 tbsp|17.17|0.18|4.66|0.02|0.05|17
+plant|Kidney beans|1 cup cooked|224.79|15.35|40.36|0.89|13.1|177
+veg|Kimchi|½ cup|11.25|0.82|1.8|0.38|1.2|75
+fruit|Kiwi|1 fruit|42.09|0.79|10.12|0.36|2.07|69
+meat|Lamb|4 oz cooked|204.53|31.28|0|7.92|0|113
+meal|Lasagna with meat|1 cup|324|17.47|36.86|11.81|4.08|240
+plant|Lentils|1 cup cooked|225.72|17.86|38.69|0.75|15.64|198
+veg|Lettuce, romaine|2 cups|15.98|1.16|3.09|0.28|1.97|94
+fish|Lobster|4 oz cooked|100.57|21.47|0|0.97|0|113
+meal|Macaroni and cheese, boxed|1 cup|309.96|12.63|43.66|9.43|2.27|189
+fruit|Mango|1 cup|99|1.35|24.72|0.63|2.64|165
+veg|Mashed potatoes|1 cup|237.3|3.91|35.3|8.86|3.15|210
+nuts|Mayonnaise|1 tbsp|93.84|0.13|0.08|10.33|0|13.8
+snack|Milk chocolate|1 bar|235.4|3.37|26.14|13.05|1.5|44
+dairy|Milk, 1%|1 cup|102.48|8.22|12.18|2.37|0|244
+dairy|Milk, 2%|1 cup|122|8.05|11.71|4.83|0|244
+dairy|Milk, skim|1 cup|83.3|8.26|12.15|0.2|0|245
+dairy|Milk, whole|1 cup|148.84|7.69|11.71|7.93|0|244
+nuts|Mixed nuts|1 oz|166.32|4.84|7.1|14.41|2.52|28
+dairy|Mozzarella, part skim|1 oz|71.12|6.79|0.78|4.46|0|28
+veg|Mushrooms|1 cup raw|15.4|2.16|2.28|0.24|0.7|70
+grain|Oatmeal|1 cup cooked|166.14|5.94|28.08|3.56|3.98|234
+nuts|Olive oil|1 tbsp|119.34|0|0|13.5|0|13.5
+veg|Onion|1 medium|44|1.21|10.27|0.11|1.87|110
+meal|Onion rings|1 order|480.87|4.52|50.99|29.52|3.16|117
+fruit|Orange|1 medium|61.57|1.23|15.39|0.16|3.14|131
+drink|Orange juice|1 cup|122.01|1.69|28.73|0.3|0.75|249
+grain|Pancakes|2 (4 in)|172.52|4.86|21.51|7.37|0|76
+dairy|Parmesan, grated|1 tbsp|21|1.42|0.7|1.39|0|5
+grain|Pasta|1 cup cooked|195.92|7.19|38.27|1.15|2.23|124
+grain|Pasta, whole wheat|1 cup cooked|174.33|7.01|35.18|2|4.56|117
+fruit|Peach|1 medium|58.5|1.36|14.31|0.38|2.25|150
+nuts|Peanut butter|2 tbsp|191.36|7.11|7.14|16.44|1.6|32
+nuts|Peanuts|1 oz|164.36|6.82|5.95|13.9|2.35|28
+fruit|Pear|1 medium|101.46|0.64|27.11|0.25|5.52|178
+veg|Peas|1 cup cooked|124.8|8.24|22.82|0.43|7.2|160
+nuts|Pecans|1 oz|193.48|2.57|3.88|20.15|2.69|28
+meal|Pepperoni pizza|1 slice|313.02|13.03|35.5|13.22|2.55|111
+fruit|Pineapple|1 cup|82.5|0.89|21.65|0.2|2.31|165
+plant|Pinto beans|1 cup cooked|244.53|15.41|44.84|1.11|15.39|171
+nuts|Pistachios|1 oz|159.32|5.89|7.71|12.83|2.88|28
+grain|Pita, white|1 large|165|5.46|33.42|0.72|1.32|60
+fruit|Plum|1 fruit|30.36|0.46|7.54|0.18|0.92|66
+snack|Popcorn, air-popped|3 cups|92.88|3.11|18.67|1.09|3.48|24
+meat|Pork chop|4 oz cooked|195.49|31.17|0|6.87|0|113
+meat|Pork ribs|4 oz cooked|329.96|26|0|24.31|0|113
+meat|Pork tenderloin|4 oz cooked|161.59|29.57|0|3.97|0|113
+snack|Potato chips|1 oz|150.08|1.96|14.81|9.69|1.34|28
+meal|Potato salad|½ cup|196.25|2.45|20.23|11.75|1.62|125
+veg|Potato, baked|1 medium|167.81|4.55|37.09|0.22|3.98|173
+snack|Pretzels|1 oz|107.52|2.81|22.51|0.82|0.95|28
+meat|Pulled pork with barbecue sauce|1 cup|418.32|32.84|46.66|11.01|2.99|249
+nuts|Pumpkin seeds|1 oz|160.72|8.36|4.12|13.73|1.82|28
+grain|Quinoa|1 cup cooked|222|8.14|39.41|3.55|5.18|185
+fruit|Raisins|1 small box|128.57|1.32|34.05|0.2|1.59|43
+nuts|Ranch dressing|2 tbsp|129|0.4|1.77|13.36|0|30
+fruit|Raspberries|1 cup|63.96|1.48|14.69|0.8|8|123
+plant|Refried beans|½ cup|100.43|6.39|16.34|1.05|5.69|121
+meat|Ribeye steak|4 oz cooked|264.42|31.58|0|14.36|0|113
+snack|Rice cakes|2 cakes|69.66|1.48|14.67|0.5|0.76|18
+grain|Rice noodles|1 cup cooked|190.08|3.15|42.26|0.35|1.76|176
+meat|Roast beef deli slices|2 oz|64.4|10.43|0.36|2.07|0|56
+meal|Roast beef sub|6 inch|296.4|23.12|38.65|5.19|1.33|190
+grain|Rolled oats, dry|½ cup|151.6|5.26|27.08|2.61|4.04|40
+grain|Rye bread|1 slice|82.88|2.72|15.46|1.06|1.86|32
+fish|Salmon, farmed|4 oz cooked|232.78|24.97|0|13.96|0|113
+fish|Salmon, smoked|3 oz|99.45|15.54|0|3.67|0|85
+fish|Salmon, sockeye|4 oz cooked|176.28|29.92|0|6.29|0|113
+nuts|Salsa|2 tbsp|10.44|0.55|2.39|0.06|0.68|36
+snack|Saltine crackers|5 crackers|62.28|1.41|11.03|1.29|0.42|14.9
+fish|Sardines, canned in oil|1 can, drained|191.36|22.65|0|10.53|0|92
+fish|Scallops|4 oz cooked|125.43|23.21|6.11|0.95|0|113
+dairy|Scrambled eggs|2 eggs|181.78|12.19|1.96|13.4|0|122
+fish|Shrimp|4 oz cooked|111.87|27.1|0.23|0.32|0|113
+meat|Sirloin steak|4 oz cooked|206.79|34.52|0|6.54|0|113
+nuts|Sour cream|2 tbsp|47.52|0.59|1.11|4.64|0|24
+plant|Soy milk, unsweetened|1 cup|80.19|6.95|4.23|3.91|1.22|243
+veg|Spinach, raw|2 cups|13.8|1.72|2.18|0.23|1.32|60
+drink|Sports drink|12 oz|95.16|0|23.53|0|0|366
+fruit|Strawberries|1 cup|48.64|1.02|11.67|0.46|3.04|152
+snack|Sugar|1 tsp|16.25|0|4.2|0|0|4.2
+nuts|Sunflower seeds|1 oz|162.96|5.41|6.74|13.94|2.52|28
+veg|Sweet potato, baked|1 medium|104.88|2.29|23.61|0.17|3.76|114
+dairy|Swiss cheese|1 oz|110.04|7.55|0.4|8.68|0|28
+fruit|Tangerine|1 small|40.28|0.62|10.14|0.24|1.37|76
+drink|Tea, unsweetened|1 cup|2.37|0|0.71|0|0|237
+plant|Tempeh|4 oz|216.96|22.93|8.63|12.2|0|113
+fish|Tilapia|4 oz cooked|144.64|29.55|0|2.99|0|113
+plant|Tofu, firm|½ cup|98.28|11.39|3.59|5.25|1.13|126
+veg|Tomato|1 medium|22.14|1.08|4.78|0.25|1.48|123
+meal|Tomato soup|1 cup|79.36|1.76|18.48|0.52|1.24|248
+snack|Tortilla chips|1 oz|132.16|1.99|18.98|5.79|1.51|28
+snack|Trail mix|¼ cup|175.56|5.24|17.06|11.17|0|38
+fish|Trout|4 oz cooked|189.84|26.89|0|8.34|0|113
+meal|Tuna salad|½ cup|190.74|16.36|9.6|9.45|0|102
+fish|Tuna steak|4 oz cooked|146.9|32.94|0|0.67|0|113
+meal|Tuna sub|6 inch|516.66|29.22|37.8|28.53|1.66|237
+fish|Tuna, canned in oil|3 oz, drained|168.3|24.76|0|6.98|0|85
+fish|Tuna, canned in water|1 can, drained|124.12|27.3|0|0.88|0|107
+meat|Turkey breast|4 oz cooked|166.11|34.05|0|2.35|0|113
+meat|Turkey deli slices|2 oz|56|9.14|1.31|1.33|0|56
+plant|Veggie burger|1 patty|123.9|10.99|9.99|4.41|3.43|70
+grain|Waffles, frozen|2 waffles|199.5|4.53|30.09|6.79|1.54|70
+nuts|Walnuts|1 oz|183.12|4.26|3.84|18.26|1.88|28
+fruit|Watermelon|1 cup|45.6|0.93|11.48|0.23|0.61|152
+dairy|Whey protein powder|1 scoop|105.6|23.44|1.88|0.47|0.93|30
+grain|White bread|1 slice|77.14|2.57|14.33|0.97|0.78|29
+grain|White rice|1 cup cooked|205.4|4.25|44.51|0.44|0.63|158
+grain|Whole wheat bread|1 slice|80.64|3.98|13.67|1.12|1.92|32
+drink|Wine, red|5 oz|124.95|0.1|3.84|0|0|147
+dairy|Yogurt, fruit low fat|6 oz|173.4|7.43|32.38|1.84|0|170
+dairy|Yogurt, plain low fat|1 cup|154.35|12.86|17.25|3.8|0|245
+veg|Zucchini|1 cup cooked|27|2.05|4.84|0.65|1.8|180`.split('\n').map(l => { const [cat, n, sv, k, p, c, f, fb, g] = l.split('|'); return {id:n.toLowerCase().replace(/[^a-z0-9]+/g, '-'), cat, n, sv, k:+k, p:+p, c:+c, f:+f, fb:+fb, g:+g}; });
 const FOODM = {}; FOODS.forEach(x => FOODM[x.id] = x);
 const FOOD_HI = {p:['High protein', 10], fb:['High fiber', 5]};   // grams in one serving
 let foodLib = false, FL = {q:'', cat:'', hi:'', mine:'', msg:''};
@@ -5295,6 +5300,7 @@ function foodAddBody(){
     ${M.length ? `<div class="gshead" style="margin-top:0"><span>Usual meals</span><span class="muted">tap to add</span></div><div class="foodg">${M.map(m => foodBtn('foodmeal', m.i, m.n, foodCal(m), foodMac(m))).join('')}</div>` : ''}
     ${R.length ? `<div class="gshead"${M.length ? '' : ' style="margin-top:0"'}><span>Recent</span>${M.length ? '' : '<span class="muted">tap to add</span>'}</div><div class="foodg">${R.map(x => foodBtn('foodpick', x.id, foodName(x), [x.sv, foodCal(x)].filter(Boolean).join(' · '), foodMac(x))).join('')}</div>` : ''}
     <button class="full${M.length || R.length ? ' mt' : ''}" data-a="foodlib">Browse food library ›</button>
+    <button class="full" style="margin-top:8px" data-a="rcnew">Build a recipe ›</button>
     <div class="gshead"><span>Type it in</span></div>
     <div class="row" style="gap:8px">${inp('p','30','Protein (g)','faP')}${inp('k','450','Calories','faK')}</div>
     <div class="row" style="gap:8px;margin-top:10px">${inp('c','50','Carbs (g)','faC')}${inp('f','15','Fat (g)','faF')}</div>
@@ -5323,25 +5329,30 @@ function foodTyped(){
   foodAdd(e); render();
 }
 // ---------- food library ----------
-const foodFind = i => FOODM[i] || (m => m && Object.assign({id:m.i, sv:'', mine:true}, m))(foodData().meals.find(x => x.i === i));
+const foodFind = i => FOODM[i] || (m => m && Object.assign({id:m.i, sv:'', mine:true}, m, {ing:Array.isArray(m.ing) && m.ing.length ? m.ing : null}))(foodData().meals.find(x => x.i === i));
 const foodName = x => x.b ? `${x.n} (${x.b})` : x.n;
 const foodUsed = id => { const F = foodData(); F.rec = [id].concat(F.rec.filter(x => x !== id)).slice(0, 6); };
-function foodEntry(x, q){   // one log entry for q servings
+function foodEntry(x, q, wt){   // one log entry for q servings; wt is the weight as text, like 150 g
   const m = v => v == null ? null : Math.round(v*q*10)/10, e = {n:foodName(x) + (x.sv ? `, ${x.sv}` : ''), k:x.k == null ? null : Math.round(x.k*q), p:m(x.p), c:m(x.c), f:m(x.f), x:x.id};
-  if (q !== 1){ e.n += ` × ${q}`; e.q = q; } return e;
+  if (wt) e.n = `${foodName(x)}, ${wt}`; else if (q !== 1) e.n += ` × ${+q.toFixed(2)}`;
+  if (q !== 1) e.q = +q.toFixed(3); return e;
 }
-function foodLibAdd(x, q){
+function foodLibAdd(x, q, wt){
   const d = foodDay || todayStr(), m = x.mine && foodData().meals.find(y => y.i === x.id); if (m) m.u = (m.u || 0) + 1; if (!m || m.food) foodUsed(x.id);
-  foodAdd(foodEntry(x, q)); FL.msg = `Added ${foodName(x)} · ${foodNum(foodSum(d).p)} g protein so far`;
+  foodAdd(foodEntry(x, q, wt)); FL.msg = `Added ${wt ? wt + ' ' : ''}${foodName(x)} · ${foodNum(foodSum(d).p)} g protein so far`;
   const l = $('#fllist'), g = $('#flmsg'); if (l && g){ l.innerHTML = foodLibList(); g.innerHTML = foodLibMsg(); } else render();
 }
 const foodLibMsg = () => FL.msg ? `<p>✓ ${esc(FL.msg)}</p>` : '';
+function foodMatch(q){   // a test for one food against what was typed
+  const w = q.trim().toLowerCase().split(/\s+/).filter(Boolean), norm = t => ' ' + t.replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const one = w.length > 1 && w.some(a => a.length < 2) ? norm(w.join(' ')) : '';   // a single letter (as in Brand B) only makes sense as part of the phrase
+  return x => { const t = foodName(x).toLowerCase(); return one ? norm(t).includes(one) : w.every(a => t.includes(a) || (a.length > 3 && a.endsWith('s') && t.includes(a.slice(0, -1)))); };
+}
 // Always alphabetical, whatever the search or filters.
+const foodSort = L => L.sort((a, b) => a.n.localeCompare(b.n, undefined, {sensitivity:'base'}) || (a.b || '').localeCompare(b.b || '', undefined, {sensitivity:'base'}));
 function foodFiltered(){
-  const w = FL.q.trim().toLowerCase().split(/\s+/).filter(Boolean), mine = foodData().meals.map(m => foodFind(m.i)), L = (FL.mine ? mine : FOODS.concat(mine)).filter(x => !FL.cat || x.cat === FL.cat);
-  const hi = FOOD_HI[FL.hi], norm = t => ' ' + t.replace(/[^\p{L}\p{N}]+/gu, ' ').trim(), one = w.length > 1 && w.some(a => a.length < 2) ? norm(w.join(' ')) : '';   // a single letter (as in Brand B) only makes sense as part of the phrase
-  return L.filter(x => { const t = foodName(x).toLowerCase(); return (one ? norm(t).includes(one) : w.every(a => t.includes(a) || (a.length > 3 && a.endsWith('s') && t.includes(a.slice(0, -1))))) && (!hi || fnum(x[FL.hi]) >= hi[1]); })
-    .sort((a, b) => a.n.localeCompare(b.n, undefined, {sensitivity:'base'}) || (a.b || '').localeCompare(b.b || '', undefined, {sensitivity:'base'}));
+  const mine = foodData().meals.map(m => foodFind(m.i)), ok = foodMatch(FL.q), hi = FOOD_HI[FL.hi];
+  return foodSort((FL.mine ? mine : FOODS.concat(mine)).filter(x => (!FL.cat || x.cat === FL.cat) && ok(x) && (!hi || Math.round(fnum(x[FL.hi])) >= hi[1])));
 }
 function foodLibList(){
   const L = foodFiltered(), n = {}; (foodData().d[foodDay || todayStr()] || []).forEach(e => { if (e.x) n[e.x] = (n[e.x] || 0) + (e.q || 1); });
@@ -5349,53 +5360,214 @@ function foodLibList(){
   let last = '';
   return L.map(x => {
     const ch = x.n.charAt(0).toUpperCase(), h = L.length > 24 && ch !== last ? `<div class="gshead fll">${esc(ch)}</div>` : ''; last = ch;
-    return h + `<div class="exi"><button class="fln" data-a="flinfo" data-i="${esc(x.id)}"><b>${esc(x.n)}</b>${x.b ? ` <span class="flb">${esc(x.b)}</span>` : ''}${x.mine ? ' <span class="tag" style="color:#f0abfc;border-color:#5b2160">Mine</span>' : ''}<span>${[esc(x.sv || ''), foodCal(x)].filter(Boolean).join(' · ')}<br>${foodMac(x)}</span></button>${n[x.id] ? `<span class="muted num">×${n[x.id]}</span>` : ''}<button class="sm primary" data-a="fladd" data-i="${esc(x.id)}" aria-label="Add ${esc(foodName(x))}">+</button></div>`;
+    return h + `<div class="exi"><button class="fln" data-a="flinfo" data-i="${esc(x.id)}"><b>${esc(x.n)}</b>${x.b ? ` <span class="flb">${esc(x.b)}</span>` : ''}${x.mine ? ' <span class="tag" style="color:#f0abfc;border-color:#5b2160">Mine</span>' : ''}<span>${[esc(x.sv || ''), foodCal(x)].filter(Boolean).join(' · ')}<br>${foodMac(x)}</span></button>${n[x.id] ? `<span class="muted num">×${+n[x.id].toFixed(1) || 0.1}</span>` : ''}<button class="sm primary" data-a="fladd" data-i="${esc(x.id)}" aria-label="Add ${esc(foodName(x))}">+</button></div>`;
   }).join('');
 }
+let FI = null;   // the open food's amount, in the same form as a recipe ingredient
+function foodInfo(x, keep){
+  if (!keep){ FI = recIng(x, 1); const u = foodData().unit; if (FI.g && REC_U[u] && u !== 's'){ FI.u = u; FI.q = recTidy(FI.g/REC_U[u].per, u); } }
+  modal({title:'Food', food1:x, nofocus:true, body:foodInfoBody(x), btns:[{label:'Cancel'}, {label:'Add', primary:true, fn:() => {
+    const q = recQ(FI), u = recU(FI); if (q == null){ FI.err = `Check the amount. You can use numbers like ${u === 's' ? '2, 0.5 or 1/2' : '150 or 85.5'}.`; return foodInfo(x, true); }
+    foodLibAdd(x, q, u === 's' ? '' : recPart(Object.assign({}, FI, {q:recAmt(FI.q)})));
+  }}]});
+}
+const foodInfoDraw = () => { const x = MQ[0] && MQ[0].food1; if (x){ FI.err = ''; $('#modal .mbody').innerHTML = MQ[0].body = foodInfoBody(x); } };
+const foodInfoChips = q => [[.5,'½'],[1,'1'],[1.5,'1½'],[2,'2'],[3,'3'],[4,'4']].map(([n, l]) => `<button class="chip ${q != null && Math.abs(q - n) < 0.04*n ? 'on' : ''}" data-a="flsv" data-v="${n}" aria-label="${l} serving${n > 1 ? 's' : ''}">${l}</button>`).join('');
+function foodInfoTot(x){
+  const q = recQ(FI), v = (k, u) => x[k] == null || q == null ? '–' : foodNum(x[k]*q) + u;
+  return `<div class="food4">${[['Calories', v('k', '')], ['Protein', v('p', ' g')], ['Carbs', v('c', ' g')], ['Fat', v('f', ' g')]].map(([l, t]) => `<div><span class="muted">${l}</span><b>${t}</b></div>`).join('')}</div>
+    ${x.fb ? `<p class="muted" style="margin:8px 0 0">Fiber ${v('fb', ' g')}</p>` : ''}`;
+}
+function foodInfoUnit(u){
+  const x = MQ[0] && MQ[0].food1; if (!x || !REC_U[u]) return;
+  if (u !== 's' && !(FI.g > 0)){ MQ.shift(); drawModal(); return foodWeigh(FI, () => { x.g = FI.g; recConvert(FI, u); foodInfo(x, true); }, () => foodInfo(x, true)); }
+  recConvert(FI, u); foodInfoDraw();
+}
 function foodInfoBody(x){
-  const q = FL.sv, v = (k, u) => x[k] == null ? '–' : foodNum(x[k]*q) + u;
-  return `<b style="font-size:18px;overflow-wrap:anywhere">${esc(foodName(x))}</b><div class="muted" style="margin:2px 0 12px">${x.sv ? `One serving: ${esc(x.sv)}` : x.food ? 'Your food' : 'Your usual meal'}</div>
-    <div class="food4">${[['Calories', v('k', '')], ['Protein', v('p', ' g')], ['Carbs', v('c', ' g')], ['Fat', v('f', ' g')]].map(([l, t]) => `<div><span class="muted">${l}</span><b>${t}</b></div>`).join('')}</div>
-    ${x.fb ? `<p class="muted" style="margin:8px 0 0">Fiber ${v('fb', ' g')}</p>` : ''}
-    <label>Servings</label><div class="chips">${[[.5,'½'],[1,'1'],[1.5,'1½'],[2,'2'],[3,'3'],[4,'4']].map(([n, l]) => `<button class="chip ${q === n ? 'on' : ''}" data-a="flsv" data-v="${n}">${l}</button>`).join('')}</div>
+  const q = recQ(FI);
+  return `<b style="font-size:18px;overflow-wrap:anywhere">${esc(foodName(x))}</b><div class="muted" style="margin:2px 0 12px">${x.sv ? `One serving: ${esc(x.sv)}${x.g > 0 && !/\d\s*g\b/i.test(x.sv) ? ` (${foodNum(x.g)} g)` : ''}` : x.food ? 'Your food' : 'Your usual meal'}</div>
+    <div id="fitot">${foodInfoTot(x)}</div>
+    ${x.ing ? `<p class="muted" style="margin:8px 0 0;overflow-wrap:anywhere">Made from ${x.ing.map(g => `${esc(g.n)} (${esc(recPart(g))})`).join(', ')}</p>` : ''}
+    <label for="fiq">Amount</label><div class="row" style="gap:6px"><button class="sm" data-a="fistep" data-d="-1" aria-label="Less">−</button><input id="fiq" class="rcin" data-fiq="1" maxlength="7" autocomplete="off" value="${esc(FI.q)}"><button class="sm" data-a="fistep" data-d="1" aria-label="More">+</button>${recUnits(FI, 'fi')}</div>
+    <label>Quick servings</label><div class="chips fiq" id="fichips">${foodInfoChips(q)}</div>
+    ${FI.err ? `<p role="alert" style="color:#ff8fa3;margin:10px 0 0;font-size:14px">${esc(FI.err)}</p>` : ''}
     <div class="row mt" style="gap:8px">${x.mine ? `<button class="sm grow" data-a="feedit" data-i="${esc(x.id)}">Edit</button>` : ''}<button class="sm grow" data-a="fecopy" data-i="${esc(x.id)}">${x.mine ? 'Copy' : 'Make my version'}</button>${x.mine ? `<button class="sm danger" data-a="foodmealdel" data-i="${esc(x.id)}">Delete</button>` : ''}</div>`;
 }
 // ---------- the player's own foods: a brand's version of a library food, or something new ----------
 let FE = null;
+const foodGrams = t => { const m = String(t).match(/(\d+(?:[.,]\d+)?)\s*(?:g|grams?)\b/i); return m ? +m[1].replace(',', '.') : null; };
 const FOOD_MINE_MAX = 200;
 function foodFormBody(){
-  const inp = (k, l, ph, max) => `<div class="grow" style="min-width:0"><label for="fe_${k}" style="margin-top:10px">${l}</label><input id="fe_${k}" data-fe="${k}" ${'kpcf'.includes(k) || k === 'fb' ? 'inputmode="decimal" maxlength="6"' : `maxlength="${max}"`} autocomplete="off" placeholder="${ph}" value="${esc(FE[k])}"></div>`;
+  const inp = (k, l, ph, max) => `<div class="grow" style="min-width:0"><label for="fe_${k}" style="margin-top:10px">${l}</label><input id="fe_${k}" data-fe="${k}" ${'kpcfg'.includes(k) || k === 'fb' ? 'inputmode="decimal" maxlength="6"' : `maxlength="${max}"`} autocomplete="off" placeholder="${ph}" value="${esc(FE[k])}"></div>`;
   const two = (a, b) => `<div class="row" style="gap:8px;align-items:flex-end">${a}${b}</div>`;
   return `<p class="muted" style="margin:0">${FE.from ? `Starts with the values for ${esc(FE.from)}. Change them to match your label.` : 'Copy the numbers from the label.'}</p>
     ${inp('n', 'Name', 'Black beans', 40)}
     ${two(inp('b', 'Brand <span class="muted">(optional)</span>', 'Store brand', 30), inp('sv', 'Serving', '½ cup (130 g)', 30))}
     ${two(inp('k', 'Calories', '110'), inp('p', 'Protein (g)', '7'))}
     ${two(inp('c', 'Carbs (g)', '20'), inp('f', 'Fat (g)', '0'))}
-    ${two(inp('fb', 'Fiber (g)', '7'), '<div class="grow"></div>')}
+    ${two(inp('fb', 'Fiber (g)', '7'), inp('g', 'Serving weight (g)', '130'))}
     ${FE.meal ? '' : `<label>Food group</label><div class="chips">${Object.entries(FOOD_CATS).map(([k, l]) => `<button class="chip sm ${FE.cat === k ? 'on' : ''}" data-a="fecat" data-v="${k}">${l}</button>`).join('')}</div>`}
     ${FE.id ? '<p class="muted" style="font-size:12px;margin:12px 0 0">Foods you already logged keep their old numbers.</p>' : ''}
     ${FE.err ? `<p role="alert" style="color:#ff8fa3;margin:10px 0 0;font-size:14px">${esc(FE.err)}</p>` : ''}`;
 }
 function foodForm(x, o){   // x: the food to start from, or null
-  const t = v => v == null ? '' : String(v);
-  FE = Object.assign({id:null, from:'', meal:false, cat:x && x.cat || '', n:x ? x.n : '', b:x ? t(x.b) : '', sv:x ? t(x.sv) : '', k:x ? t(x.k) : '', p:x ? t(x.p) : '', c:x ? t(x.c) : '', f:x ? t(x.f) : '', fb:x ? t(x.fb) : '', err:''}, o);
+  const t = v => v == null ? '' : String(typeof v === 'number' ? Math.round(v*10)/10 : v);
+  FE = Object.assign({id:null, from:'', meal:false, cat:x && x.cat || '', n:x ? x.n : '', b:x ? t(x.b) : '', sv:x ? t(x.sv) : '', k:x ? t(x.k) : '', p:x ? t(x.p) : '', c:x ? t(x.c) : '', f:x ? t(x.f) : '', fb:x ? t(x.fb) : '', g:x ? t(x.g) : '', err:''}, o);
   foodFormShow();
 }
 function foodFormShow(){ modal({title:FE.id ? (FE.meal ? 'Edit Meal' : 'Edit Food') : 'Create Food', cls:'foodm', foodform:true, nofocus:true, body:foodFormBody(), btns:[{label:'Cancel'}, {label:'Save', primary:true, fn:foodFormSave}]}); }
 function foodFormSave(){
-  const X = FE, F = foodData(), v = {}, max = {k:6000, p:400, c:800, f:400, fb:200}, back = m => { X.err = m; FE = X; foodFormShow(); };
+  const X = FE, F = foodData(), v = {}, max = {k:6000, p:400, c:800, f:400, fb:200, g:5000}, back = m => { X.err = m; FE = X; foodFormShow(); };
   const n = X.n.trim(), b = X.b.trim(), sv = X.sv.trim(); if (!n) return back('Give the food a name.');
   for (const k in max){ const s = String(X[k]).trim(); if (!s){ v[k] = null; continue; } const q = readNum(s); if (q == null || q < 0 || q > max[k]) return back('Please check the numbers. One of them doesn\'t look right.'); v[k] = Math.round(q*10)/10; }
   if (v.k == null && v.p != null && v.c != null && v.f != null) v.k = Math.round(v.p*4 + v.c*4 + v.f*9);
   if (v.k == null && v.p == null) return back('Enter the calories or protein from the label.');
   const same = F.meals.find(m => m.i !== X.id && !!m.food === !X.meal && foodName(m).toLowerCase() === foodName({n, b}).toLowerCase() && (m.sv || '').toLowerCase() === sv.toLowerCase());
   if (same) return back('You already have this one. Add a brand or change the name.');
-  if (!b && FOODS.some(x => x.n.toLowerCase() === n.toLowerCase() && x.sv === sv && ['k','p','c','f','fb'].every(k => x[k] === fnum(v[k])))) return back('This matches the library food. Add a brand or change the numbers first.');
+  if (!b && FOODS.some(x => x.n.toLowerCase() === n.toLowerCase() && x.sv === sv && ['k','p','c','f','fb'].every(k => Math.abs(x[k] - fnum(v[k])) < 0.06))) return back('This matches the library food. Add a brand or change the numbers first.');
+  if (!v.g) v.g = null;
   const e = Object.assign({n, b, sv}, v), old = X.id && F.meals.find(m => m.i === X.id);
   if (!X.meal) Object.assign(e, {food:true, cat:X.cat || ''});
   if (old) Object.assign(old, e);
   else { if (F.meals.filter(m => m.food).length >= FOOD_MINE_MAX) return back(`You have ${FOOD_MINE_MAX} of your own foods already. Delete one first.`); F.meals.push(Object.assign({i:'m' + Date.now().toString(36) + Math.floor(Math.random()*1296).toString(36), u:0}, e)); }
-  FL.msg = `Saved ${foodName(e)}`; if (!old && !FL.q && FL.cat !== e.cat) FL.cat = ''; save(); render();
+  FL.msg = `Saved ${foodName(e)}`; if (!old && !FL.q && FL.cat !== e.cat) FL.cat = ''; save();
+  if (X.toRec && RC){ FL.msg = ''; recAdd(foodFind(F.meals[F.meals.length-1].i)); }
+  render();
+}
+// ---------- recipes: several foods added together into one ----------
+// Saved in F.meals as the player's own food, plus ing:[{x, n, sv, q, k, p, c, f, fb}] and makes. Ingredients keep a copy of their numbers, so deleting one never breaks a recipe.
+let foodRec = false, RC = null, RCD = null;   // RCD: an unfinished new recipe, kept if the player wanders off
+const REC_ING_MAX = 40;
+const newRec = () => ({id:null, n:'', makes:'1', svn:'', cat:'meal', ing:[], q:'', msg:'', err:'', dirty:false});
+function recAmt(s){   // 2, 0.5, 0,5, 1/2, 1 1/2, ½, 1½
+  s = String(s == null ? '' : s).trim().replace(/\s*([¼½¾⅓⅔])/g, (_, c) => ' ' + {'¼':'1/4', '½':'1/2', '¾':'3/4', '⅓':'1/3', '⅔':'2/3'}[c]).replace(',', '.').trim();
+  const m = s.match(/^(?:(\d+)\s+)?(\d+)\s*\/\s*(\d+)$/); if (m) return +m[3] ? (+(m[1] || 0)) + m[2]/m[3] : null;
+  return /^(\d+\.?\d*|\.\d+)$/.test(s) ? +s : null;
+}
+// Each ingredient: q in units of u ('s' servings, 'g' grams, 'oz' ounces); g = grams in one serving, when known.
+const OZ_G = 28.35, REC_U = {s:{max:100}, g:{max:10000, per:1}, oz:{max:350, per:OZ_G}};
+const recU = g => REC_U[g.u] && g.u !== 's' && g.g > 0 ? g.u : 's';
+const recQ = g => { const v = recAmt(g.q), u = recU(g); return v != null && v > 0 && v <= REC_U[u].max ? (u === 's' ? v : v*REC_U[u].per/g.g) : null; };   // as servings, or null if it can't be used
+const recUnits = (g, i) => `<select class="rcu" data-rcu="${i}" aria-label="Unit for ${esc(g.n)}">${[['s', '× ' + g.sv], ['g', 'grams'], ['oz', 'ounces']].map(([k, l]) => `<option value="${k}" ${recU(g) === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+function recStep(g, up){   // the − and + buttons
+  const v = recAmt(g.q) || 0, u = recU(g), st = u === 'g' ? ((up ? v < 10 : v <= 10) ? 1 : 5) : (up ? v < 1 : v <= 1) ? 0.25 : 0.5;
+  g.q = String(+clamp(v + (up ? st : -st), u === 'g' ? 1 : 0.25, REC_U[u].max).toFixed(2));
+}
+function recConvert(g, u){   // changing the unit converts the amount, so it stays the same size
+  const n = recQ(g); g.u = u; if (n != null) g.q = recTidy(u === 's' ? n : n*g.g/REC_U[u].per, u);
+  foodData().unit = u; save();
+}
+const recTidy = (v, u) => String(+(u === 'g' ? Math.max(1, Math.round(v)) : Math.max(0.01, v)).toFixed(2));
+const recPart = g => { const u = recU(g), q = +fnum(g.q).toFixed(2); return u === 's' ? `${q} × ${g.sv}` : `${q} ${u}`; };
+const recGrams = ing => ing.length && ing.every(g => g.g > 0 && recQ(g) != null) ? ing.reduce((t, g) => t + recQ(g)*g.g, 0) : null;
+const recMakes = () => { const v = recAmt(RC.makes); return v != null && v >= 0.5 && v <= 100 ? v : null; };
+function recTotal(ing){
+  const o = {k:0, p:0, c:0, f:0, fb:0, miss:false};
+  ing.forEach(g => { const q = recQ(g) || 0; ['k','p','c','f','fb'].forEach(k => o[k] += fnum(g[k])*q); if (['k','p','c','f'].some(k => g[k] == null)) o.miss = true; });
+  return o;
+}
+const recIng = (x, q, u) => ({x:x.id, n:foodName(x), sv:x.sv || 'serving', q:String(q), u:u || 's', g:x.g > 0 ? x.g : null, k:x.k == null ? null : x.k, p:x.p == null ? null : x.p, c:x.c == null ? null : x.c, f:x.f == null ? null : x.f, fb:x.fb == null ? null : x.fb});
+const recCal = g => { const q = recQ(g); return q == null ? 'Check the amount' : [g.k == null ? '' : `${foodNum(g.k*q)} cal`, g.p == null ? '' : `${foodNum(g.p*q)} g protein`].filter(Boolean).join(' · '); };
+function recList(){
+  if (!RC.ing.length) return '<p class="muted" style="margin:0">No ingredients yet. Search above and tap one to add it.</p>';
+  return RC.ing.map((g, i) => `<div class="rcg"><div class="row between" style="gap:8px"><div style="min-width:0;overflow-wrap:anywhere"><b>${esc(g.n)}</b><div class="muted" style="font-size:12px" id="rcs_${i}">${recCal(g)}</div></div><button class="sm" data-a="rcdel" data-i="${i}" aria-label="Remove ${esc(g.n)}">✕</button></div>
+    <div class="row" style="gap:6px;margin-top:6px"><button class="sm" data-a="rcq" data-i="${i}" data-d="-1" aria-label="Less ${esc(g.n)}">−</button><input class="rcin" data-rcq="${i}" maxlength="7" autocomplete="off" value="${esc(g.q)}" aria-label="Amount of ${esc(g.n)}"><button class="sm" data-a="rcq" data-i="${i}" data-d="1" aria-label="More ${esc(g.n)}">+</button>${recUnits(g, i)}</div></div>`).join('');
+}
+function recTot(){
+  const t = recTotal(RC.ing), m = recMakes(), n = m || 1, w = recGrams(RC.ing), cell = (l, v) => `<div><span class="muted">${l}</span><b>${v}</b></div>`;
+  return `<div class="gshead" style="margin-top:0"><span>${n === 1 ? 'Whole recipe' : 'Each serving'}</span>${n === 1 ? '' : `<span class="muted">1 of ${+n.toFixed(2)}</span>`}</div>
+    <div class="food4">${cell('Calories', foodNum(t.k/n))}${cell('Protein', foodNum(t.p/n) + ' g')}${cell('Carbs', foodNum(t.c/n) + ' g')}${cell('Fat', foodNum(t.f/n) + ' g')}</div>
+    ${n === 1 ? '' : `<p class="muted" style="margin:8px 0 0;font-size:13px">Whole recipe: ${foodNum(t.k)} cal · ${foodNum(t.p)} g protein · ${foodNum(t.c)} g carbs · ${foodNum(t.f)} g fat</p>`}
+    ${w ? `<p class="muted" style="margin:8px 0 0;font-size:13px">Ingredients weigh ${foodNum(w)} g${n === 1 ? '' : `, or ${foodNum(w/n)} g a serving`}.</p>` : ''}
+    ${t.miss ? '<p class="muted" style="margin:8px 0 0;font-size:12px">Some ingredients are missing numbers, so these totals may be low.</p>' : ''}`;
+}
+function recFind(){   // search results, shown only while typing
+  if (!RC.q.trim()) return '';
+  const all = foodSort(FOODS.concat(foodData().meals.map(m => foodFind(m.i))).filter(x => x.id !== RC.id).filter(foodMatch(RC.q))), L = all.slice(0, 12);
+  if (!L.length) return '<p class="muted" style="margin:10px 0 0">No foods match. Try another word, or create it.</p>';
+  return `<div class="foodg" style="margin-top:10px">${L.map(x => foodBtn('rcadd', x.id, foodName(x), [x.sv, foodCal(x)].filter(Boolean).join(' · '), foodMac(x))).join('')}</div>${all.length > L.length ? `<p class="muted" style="margin:8px 0 0;font-size:12px">${all.length - L.length} more. Keep typing to narrow it down.</p>` : ''}`;
+}
+const recMsg = () => RC.msg ? `<p style="margin:10px 0 0;color:var(--good);font-weight:700">✓ ${esc(RC.msg)}</p>` : '';
+const recOk = () => { RC.err = ''; const e = $('#rcerr'); if (e) e.remove(); };   // the player is fixing it, so drop the old warning
+function recDraw(){ recOk(); [['#rcfind', recFind], ['#rclist', recList], ['#rctot', recTot], ['#rcmsg', recMsg]].forEach(([s, f]) => { const el = $(s); if (el) el.innerHTML = f(); }); }
+function renderRecipe(){
+  return `<div class="row between" style="margin-bottom:8px"><button class="sm" data-a="rcback">‹ Foods</button><b>${RC.id ? 'Edit Recipe' : 'Build a Recipe'}</b><button class="sm" data-a="rcclear" ${RC.id || !RC.dirty ? 'disabled' : ''}>Clear</button></div>
+  <div class="panel sys">
+    <label for="rcn" style="margin-top:0">Name</label><input id="rcn" data-rc="n" maxlength="40" autocomplete="off" placeholder="Tuna salad" value="${esc(RC.n)}">
+    <label for="rcfq">Add ingredients</label><input id="rcfq" data-rc="q" maxlength="40" autocomplete="off" placeholder="Search foods, like tuna" value="${esc(RC.q)}">
+    <div id="rcfind">${recFind()}</div><div id="rcmsg" aria-live="polite">${recMsg()}</div>
+    <button class="sm mt" data-a="rccreate">Not listed? Create it</button>
+  </div>
+  <div class="panel"><div class="h">Ingredients</div><div id="rclist">${recList()}</div></div>
+  <div class="panel"><div class="row" style="gap:8px;align-items:flex-end;margin-bottom:14px"><div class="grow" style="min-width:0"><label for="rcm" style="margin-top:0">Servings it makes</label><input id="rcm" data-rc="makes" maxlength="6" autocomplete="off" placeholder="1" value="${esc(RC.makes)}"></div>
+    <div class="grow" style="min-width:0"><label for="rcsv" style="margin-top:0">One serving is <span class="muted">(optional)</span></label><input id="rcsv" data-rc="svn" maxlength="30" autocomplete="off" placeholder="½ cup" value="${esc(RC.svn)}"></div></div>
+    <div id="rctot">${recTot()}</div>
+    ${RC.err ? `<p role="alert" id="rcerr" style="color:#ff8fa3;margin:12px 0 0;font-size:14px">${esc(RC.err)}</p>` : ''}
+    <button class="full primary mt" data-a="rcsave" data-log="1">Save and add 1 serving</button>
+    <button class="full mt" data-a="rcsave">Just save</button>
+    ${RC.id ? '<p class="muted" style="font-size:12px;margin:12px 0 0">Foods you already logged keep their old numbers.</p>' : ''}</div>`;
+}
+function recOpen(r){
+  if (MQ[0] && (MQ[0].food || MQ[0].food1)){ MQ.shift(); drawModal(); }
+  if (RC && !RC.id && RC.dirty) RCD = RC;
+  RC = r; tab = 'log'; bodyView = bodyEdit = foodEdit = false; foodView = foodLib = foodRec = true; render(); window.scrollTo(0,0);
+}
+function recFrom(x, copy){   // open a saved recipe, with each ingredient's latest numbers
+  recOpen(Object.assign(newRec(), {id:copy ? null : x.id, n:x.n, makes:String(x.makes || 1), svn:x.svn || '', cat:x.cat || 'meal', dirty:!!copy, ing:x.ing.map(g => { const y = foodFind(g.x); return y ? recIng(y.g > 0 ? y : Object.assign({}, y, {g:g.g}), g.q, g.u) : Object.assign({}, g, {q:String(g.q)}); })}));
+}
+function recAdd(x){
+  if (RC.ing.length >= REC_ING_MAX){ RC.msg = ''; RC.err = `A recipe can have up to ${REC_ING_MAX} ingredients.`; return render(); }
+  const u = foodData().unit, g = recIng(x, 1); if (g.g && REC_U[u] && u !== 's'){ g.u = u; g.q = recTidy(g.g/REC_U[u].per, u); }   // start in the unit they used last
+  RC.ing.push(g); RC.dirty = true; RC.err = ''; RC.q = ''; RC.msg = `Added ${foodName(x)}. Set the amount below.`;
+  const i = $('#rcfq'), c = $('[data-a=rcclear]'); if (i) i.value = ''; if (c) c.disabled = !!RC.id; recDraw();
+}
+function recSave(log){
+  const F = foodData(), n = RC.n.trim(), m = recMakes(), fail = t => { RC.err = t; RC.msg = ''; render(); const a = $('#view [role=alert]'); if (a) a.scrollIntoView({block:'center'}); };
+  if (!n) return fail('Give the recipe a name.');
+  if (!RC.ing.length) return fail('Add at least one ingredient.');
+  const bad = RC.ing.find(g => recQ(g) == null); if (bad) return fail(`Check the amount for ${bad.n}. You can use numbers like ${recU(bad) === 's' ? '2, 0.5 or 1/2' : '120 or 85.5'}.`);
+  if (m == null) return fail('Check how many servings it makes.');
+  const old = RC.id && F.meals.find(x => x.i === RC.id);
+  if (F.meals.some(x => x !== old && x.food && foodName(x).toLowerCase() === n.toLowerCase())) return fail('You already have a food with this name. Change the name a little.');
+  if (!old && F.meals.filter(x => x.food).length >= FOOD_MINE_MAX) return fail(`You have ${FOOD_MINE_MAX} of your own foods already. Delete one first.`);
+  const t = recTotal(RC.ing), w = recGrams(RC.ing), r = v => Math.round(v/m*10)/10, svn = RC.svn.trim();
+  const e = {n, b:'', sv:svn || (m === 1 ? 'whole recipe' : `1 of ${+m.toFixed(2)} servings`), svn, makes:m, k:Math.round(t.k/m), p:r(t.p), c:r(t.c), f:r(t.f), fb:r(t.fb), food:true, cat:RC.cat, ing:RC.ing.map(g => Object.assign({}, g, {q:+recAmt(g.q).toFixed(3), u:recU(g)})), g:w ? +(w/m).toFixed(1) : null};
+  let id = RC.id; if (old) Object.assign(old, e); else { id = 'm' + Date.now().toString(36) + Math.floor(Math.random()*1296).toString(36); F.meals.push(Object.assign({i:id, u:0}, e)); RCD = null; }
+  RC = null; foodRec = false; FL = {q:'', cat:'', hi:'', mine:'1', msg:`Saved ${n}`}; save();
+  if (log) foodLibAdd(foodFind(id), 1);
+  render(); window.scrollTo(0,0);
+}
+const REC_ACTIONS = {
+  rcnew: () => { const r = RC && !RC.id && RC.dirty ? RC : RCD || newRec(); RCD = null; RC = null; r.msg = r.err = ''; recOpen(r); },
+  rcback: () => { const go = () => { if (RC && !RC.id && RC.dirty) RCD = RC; RC = null; foodRec = false; render(); window.scrollTo(0,0); }; RC.id && RC.dirty ? confirmBox('Discard changes?', '<p>Your changes to this recipe haven\'t been saved.</p>', 'Discard', go, true) : go(); },
+  rcclear: () => confirmBox('Clear this recipe?', '<p>The name and ingredients you entered will be removed.</p>', 'Clear', () => { RC = newRec(); RCD = null; render(); }, true),
+  rcadd: d => { const x = foodFind(d.i); if (x) recAdd(x); },
+  rcdel: d => { RC.ing.splice(+d.i, 1); RC.dirty = true; RC.msg = ''; recDraw(); },
+  rcq: d => { const g = RC.ing[+d.i]; if (!g) return; recStep(g, +d.d > 0); RC.dirty = true; RC.msg = ''; recDraw(); },
+  rccreate: () => foodForm(null, {toRec:true, n:RC.q.trim()}),
+  rcsave: d => recSave(!!d.log)
+};
+function recUnit(i, u){
+  const g = RC && RC.ing[i]; if (!g || !REC_U[u]) return;
+  const go = () => { recConvert(g, u); RC.dirty = true; RC.msg = ''; recDraw(); };
+  if (u !== 's' && !(g.g > 0)){ recDraw(); return foodWeigh(g, go); }
+  go();
+}
+let RCW = '';
+function foodWeigh(g, ok, cancel, err){   // a food with no weight yet: ask once, then remember it on the food too
+  if (!err) RCW = '';
+  modal({title:'Serving weight', body:`<p style="margin-top:0">How many grams is one serving of <b>${esc(g.n)}</b>${g.sv === 'serving' ? '' : ` (${esc(g.sv)})`}? It's usually next to the serving size on the label.</p><input id="rcw" data-rcw="1" inputmode="decimal" maxlength="6" autocomplete="off" placeholder="130" aria-label="Grams in one serving" value="${esc(RCW)}">${err ? `<p role="alert" style="color:#ff8fa3;margin:10px 0 0;font-size:14px">${err}</p>` : ''}`,
+    btns:[{label:'Cancel', fn:() => { if (cancel) cancel(); }}, {label:'Save', primary:true, fn:() => {
+      const v = readNum(RCW); if (v == null || v <= 0 || v > 5000) return foodWeigh(g, ok, cancel, 'Enter the weight in grams, like 130.');
+      g.g = v; const m = foodData().meals.find(x => x.i === g.x); if (m) m.g = v; save(); ok();
+    }}]});
+}
+function recInput(ds, v){
+  if (!RC) return;
+  recOk();
+  if (ds.rcq != null){ const g = RC.ing[+ds.rcq]; if (!g) return; g.q = v; RC.dirty = true; const el = $('#rcs_' + ds.rcq); if (el) el.textContent = recCal(g); $('#rctot').innerHTML = recTot(); }
+  if (ds.rc){ RC[ds.rc] = v; if (ds.rc === 'q'){ RC.msg = ''; $('#rcfind').innerHTML = recFind(); $('#rcmsg').innerHTML = ''; } else RC.dirty = true; if (ds.rc === 'makes') $('#rctot').innerHTML = recTot(); }
+  const c = $('[data-a=rcclear]'); if (c) c.disabled = !!RC.id || !RC.dirty;
 }
 function renderFoodLib(){
   const chip = (k, v, l) => `<button class="chip ${FL[k] === v ? 'on' : ''}" data-a="flf" data-k="${k}" data-v="${v}" aria-pressed="${FL[k] === v}">${l}</button>`;
@@ -5405,10 +5577,11 @@ function renderFoodLib(){
     <div class="catgrid flcat mt">${chip('cat', '', 'All foods')}${Object.entries(FOOD_CATS).map(([k, l]) => chip('cat', k, l)).join('')}</div>
     <div class="catgrid flhi">${chip('mine', '1', 'My foods')}${Object.entries(FOOD_HI).map(([k, [l]]) => chip('hi', k, l)).join('')}</div>
   </div>
-  <div class="row between" style="margin:0 2px 8px"><span class="muted" id="flcount">${foodFiltered().length} shown</span><div class="row" style="gap:8px"><button class="sm" data-a="fltype">Type it in</button><button class="sm primary" data-a="fenew">+ Create food</button></div></div>
+  <div class="row between" style="margin:0 2px 8px"><span class="muted" id="flcount">${foodFiltered().length} shown</span><button class="sm" data-a="fltype">Type it in</button></div>
+  <div class="row" style="gap:8px;margin-bottom:10px"><button class="sm grow" data-a="fenew">+ Create food</button><button class="sm grow primary" data-a="rcnew">+ Build a recipe</button></div>
   <div id="flmsg" aria-live="polite">${foodLibMsg()}</div>
   <div class="panel" id="fllist">${foodLibList()}</div>
-  <p class="muted center" style="font-size:12px">Typical values from the USDA. Brands and cooking vary, so use the label if you have it. Tap a food for more servings or to make your own version. High protein is 10 g or more a serving, high fiber 5 g or more.</p>`;
+  <p class="muted center" style="font-size:12px">Typical values from the USDA. Brands and cooking vary, so use the label if you have it. Tap a food to add it by weight, change the servings or make your own version. High protein is 10 g or more a serving, high fiber 5 g or more.</p>`;
 }
 // ---------- screens ----------
 function foodBars(s, t, all){
@@ -5461,6 +5634,7 @@ function foodPlan(t){
 }
 function renderFood(){
   const F = foodData(); if (foodEdit || !foodOn()) return renderFoodForm(F);
+  if (foodRec && RC) return renderRecipe();
   if (foodLib) return renderFoodLib();
   const today = todayStr(); if (foodDay && (foodDay >= today || foodDay < dayAgo(FOOD_KEEP - 1))) foodDay = null;
   const d = foodDay || today, s = foodSum(d), t = foodTarget(), note = foodNote(t), L = F.d[d] || [], M = foodMeals();
@@ -5506,29 +5680,30 @@ function foodSave(){
 }
 const foodTap = (e, msg) => { foodAdd(e); FA.msg = `${msg} · ${foodNum(foodSum(foodDay || todayStr()).p)} g protein so far`; FA.err = ''; foodRedraw(); };
 const FOOD_ACTIONS = {
-  foodopen: () => { foodView = true; foodEdit = foodLib = false; foodDay = null; FF = null; render(); window.scrollTo(0,0); },
+  foodopen: () => { foodView = true; foodEdit = foodLib = foodRec = false; foodDay = null; FF = null; render(); window.scrollTo(0,0); },
   foodgo: () => { tab = 'log'; bodyView = bodyEdit = false; BF = null; FOOD_ACTIONS.foodopen(); },
-  foodclose: () => { foodView = foodEdit = foodLib = false; foodDay = null; FF = null; render(); window.scrollTo(0,0); },
+  foodclose: () => { foodView = foodEdit = foodLib = foodRec = false; foodDay = null; FF = null; render(); window.scrollTo(0,0); },
   foodedit: () => { foodEdit = true; FF = null; render(); window.scrollTo(0,0); },
   foodcancel: () => { foodEdit = false; FF = null; render(); },
   foodset: d => { if (!FF) return; FF[d.k] = d.v === 'true' ? true : d.v === 'false' ? false : d.v === 'null' ? null : d.v; FF.dirty = true; FF.err = ''; render(); },
   foodsave: () => foodSave(),
   foodoff: () => confirmBox('Turn off food log?', '<p>Your entries and usual meals are kept in case you turn it on again.</p>', 'Turn off', () => { S.food.on = false; foodView = foodEdit = false; FF = null; save(); render(); }),
-  foodwipe: () => confirmBox('Delete all food data?', '<p>Your food entries, usual meals and food settings will be removed. Your game progress and weights stay.</p>', 'Delete', () => { delete S.food; foodView = foodEdit = false; foodDay = null; FF = null; save(); render(); }, true),
+  foodwipe: () => confirmBox('Delete all food data?', '<p>Your food entries, usual meals and food settings will be removed. Your game progress and weights stay.</p>', 'Delete', () => { delete S.food; RC = RCD = null; foodView = foodEdit = foodLib = foodRec = false; foodDay = null; FF = null; save(); render(); }, true),
   foodbody: () => { foodView = false; bodyView = true; bodyEdit = true; foodAfterBody = true; BF = null; render(); window.scrollTo(0,0); },
   foodday: d => { const n = dayAgo(-d.n, foodDay || todayStr()); foodDay = n >= todayStr() ? null : n; render(); },
   foodadd: d => { if (d.today) foodDay = null; foodAddModal(); },
-  foodlib: () => { if (MQ[0] && MQ[0].food){ MQ.shift(); drawModal(); } tab = 'log'; bodyView = bodyEdit = foodEdit = false; foodView = foodLib = true; FL = {q:'', cat:'', hi:'', mine:'', msg:''}; render(); window.scrollTo(0,0); },
+  foodlib: () => { if (MQ[0] && MQ[0].food){ MQ.shift(); drawModal(); } tab = 'log'; bodyView = bodyEdit = foodEdit = false; foodView = foodLib = true; foodRec = false; FL = {q:'', cat:'', hi:'', mine:'', msg:''}; render(); window.scrollTo(0,0); },
   foodlibx: () => { foodLib = false; render(); window.scrollTo(0,0); },
   flf: d => { FL[d.k] = FL[d.k] === d.v ? '' : d.v; render(); },
   fladd: d => { const x = foodFind(d.i); if (x) foodLibAdd(x, 1); },
   fltype: () => foodAddModal(),
-  flinfo: d => { const x = foodFind(d.i); if (!x) return; FL.sv = 1; modal({title:'Food', food1:x, body:foodInfoBody(x), btns:[{label:'Cancel'}, {label:'Add', primary:true, fn:() => foodLibAdd(x, FL.sv)}]}); },
+  flinfo: d => { const x = foodFind(d.i); if (x) foodInfo(x); },
   fenew: () => foodForm(null, {cat:FOOD_CATS[FL.cat] ? FL.cat : '', n:FL.q.trim() && !foodFiltered().length ? FL.q.trim() : ''}),
-  fecopy: d => { const x = foodFind(d.i); if (!x) return; MQ.shift(); drawModal(); foodForm(x, {from:foodName(x), b:''}); },
-  feedit: d => { const x = foodFind(d.i); if (!x) return; MQ.shift(); drawModal(); foodForm(x, {id:x.id, meal:!x.food, from:''}); },
+  fecopy: d => { const x = foodFind(d.i); if (!x) return; if (x.ing) return recFrom(x, true); MQ.shift(); drawModal(); foodForm(x, {from:foodName(x), b:''}); },
+  feedit: d => { const x = foodFind(d.i); if (!x) return; if (x.ing) return recFrom(x); MQ.shift(); drawModal(); foodForm(x, {id:x.id, meal:!x.food, from:''}); },
   fecat: d => { FE.cat = FE.cat === d.v ? '' : d.v; if (MQ[0] && MQ[0].foodform) $('#modal .mbody').innerHTML = MQ[0].body = foodFormBody(); },
-  flsv: d => { const x = MQ[0] && MQ[0].food1; if (!x) return; FL.sv = +d.v; $('#modal .mbody').innerHTML = MQ[0].body = foodInfoBody(x); },
+  flsv: d => { const u = recU(FI); FI.q = u === 's' ? String(+d.v) : recTidy(d.v*FI.g/REC_U[u].per, u); foodInfoDraw(); },
+  fistep: d => { recStep(FI, +d.d > 0); foodInfoDraw(); },
   foodkeep: () => { FA.keep = !FA.keep; foodRedraw(); },
   foodpick: d => { const x = foodFind(d.i); if (x){ foodUsed(x.id); foodTap(foodEntry(x, 1), `Added ${foodName(x)}`); } },
   foodmeal: d => { const m = foodData().meals.find(x => x.i === d.i); if (!m) return; m.u = (m.u || 0) + 1; foodTap({n:m.n, k:m.k, p:m.p, c:m.c, f:m.f}, `Added ${m.n}`); },
@@ -5733,8 +5908,8 @@ function renderSettings(){
 let introFit = 0, introG = 'm', avCat = 'body', shopCat = 'items';
 const A = {
   ...PLAN_ACTIONS,
-  ...BODY_ACTIONS, ...FOOD_ACTIONS,
-  tab: d => { tab = d.t; bodyView = bodyEdit = foodView = foodEdit = foodLib = foodAfterBody = false; foodDay = null; BF = FF = null; render(); window.scrollTo(0,0); },
+  ...BODY_ACTIONS, ...FOOD_ACTIONS, ...REC_ACTIONS,
+  tab: d => { tab = d.t; bodyView = bodyEdit = foodView = foodEdit = foodLib = foodRec = foodAfterBody = false; foodDay = null; BF = FF = null; render(); window.scrollTo(0,0); },
   howto: d => {
     const e = EXM[d.id]; if (!e) return;
     const h = e.custom ? {m:e.m.map(m => MUSCLES[m]).join(', '), s:e.steps.length ? e.steps.map(esc) : ['No steps written yet. Edit this exercise in the Library to add them.']} : (HOW[HOWMAP[e.id]] || {m:'', s:[]});
@@ -6033,6 +6208,7 @@ function swipeTo(dir){   // dir: 1 = next (finger moves left), -1 = previous / b
   const back = fn => dir < 0 ? fn : 'edge';
   if (tab === 'avatar') return back(() => { tab = 'status'; });
   if (tab === 'log' && foodView){
+    if (foodRec && RC && foodOn()) return RC.id && RC.dirty ? null : back(() => { foodRec = false; });
     if (foodLib && foodOn()) return back(() => { foodLib = false; });
     if (FF && FF.dirty) return null;
     return back(() => { if (foodEdit && foodOn()) foodEdit = false; else { foodView = foodEdit = false; foodDay = null; } FF = null; });
@@ -6048,12 +6224,12 @@ function swipeTo(dir){   // dir: 1 = next (finger moves left), -1 = previous / b
     if (gatesView !== 'quick') return back(() => { gatesView = gatesView === 'library' && LIBCTX.mode === 'plan' ? 'builder' : 'quick'; LIBCTX = {mode:'browse'}; });
   }
   const t = TAB_ORDER[TAB_ORDER.indexOf(tab) + dir];
-  return !TAB_ORDER.includes(tab) ? null : t ? () => { tab = t; bodyView = bodyEdit = foodView = foodEdit = foodLib = false; foodDay = null; BF = FF = null; if (t === 'gates') gatesView = 'quick'; } : 'edge';
+  return !TAB_ORDER.includes(tab) ? null : t ? () => { tab = t; bodyView = bodyEdit = foodView = foodEdit = foodLib = foodRec = false; foodDay = null; BF = FF = null; if (t === 'gates') gatesView = 'quick'; } : 'edge';
 }
 // The page a swipe would lead to, drawn without leaving the current one.
 function peekHTML(to){
-  const was = [tab, bodyView, bodyEdit, BF, gatesView, LIBCTX, foodView, foodEdit, foodDay, FF, foodAfterBody, foodLib];
-  try { to(); return pageFn()(); } finally { [tab, bodyView, bodyEdit, BF, gatesView, LIBCTX, foodView, foodEdit, foodDay, FF, foodAfterBody, foodLib] = was; }
+  const was = [tab, bodyView, bodyEdit, BF, gatesView, LIBCTX, foodView, foodEdit, foodDay, FF, foodAfterBody, foodLib, foodRec];
+  try { to(); return pageFn()(); } finally { [tab, bodyView, bodyEdit, BF, gatesView, LIBCTX, foodView, foodEdit, foodDay, FF, foodAfterBody, foodLib, foodRec] = was; }
 }
 let SW = null, SWEND = null, SWW = 390;   // the swipe in progress; how to finish a glide right away
 const swMove = (x, ms) => {
@@ -6126,13 +6302,21 @@ document.addEventListener('input', e => {
   const ds = e.target.dataset || {};
   if (ds.ff && FF){ FF[ds.ff] = e.target.value; FF.dirty = true; }
   if (ds.fa && FA) FA[ds.fa] = e.target.value;
-  if (ds.fe && FE) FE[ds.fe] = e.target.value;
+  if (ds.fe && FE){
+    FE[ds.fe] = e.target.value; if (ds.fe === 'g') FE.gt = true;
+    // a new serving size means a new weight: read it from text like "½ cup (130 g)", or clear the old one
+    if (ds.fe === 'sv' && !FE.gt){ const w = foodGrams(e.target.value), el = $('#fe_g'); FE.g = w ? String(w) : ''; if (el) el.value = FE.g; }
+  }
+  if (ds.rcw) RCW = e.target.value;
+  if (ds.fiq && FI && MQ[0] && MQ[0].food1){ FI.q = e.target.value; $('#fitot').innerHTML = foodInfoTot(MQ[0].food1); $('#fichips').innerHTML = foodInfoChips(recQ(FI)); }
+  if (ds.rc || ds.rcq != null) recInput(ds, e.target.value);
   if (e.target.id === 'bwIn') BWV.w = e.target.value;
   if (e.target.id === 'bwDate') BWV.d = e.target.value;
   if (e.target.id === 'flq'){ FL.q = e.target.value; $('#fllist').innerHTML = foodLibList(); $('#flcount').textContent = foodFiltered().length + ' shown'; }
   if (e.target.id === 'libq'){ LIB.q = e.target.value; const l = $('#liblist'), c = $('#libcount'); if (l) l.innerHTML = libListHTML(); if (c) c.textContent = libFiltered().length + ' shown'; }
 });
 document.addEventListener('change', e => {
+  if (e.target.dataset.rcu === 'fi') foodInfoUnit(e.target.value); else if (e.target.dataset.rcu != null) recUnit(+e.target.dataset.rcu, e.target.value);
   if (e.target.id === 'fileIn' && e.target.files[0]){ e.target.files[0].text().then(importSave); e.target.value = ''; }
   if (e.target.dataset.c === 'name'){ S.p.name = e.target.value.trim() || 'Player'; save(); render(); }
 });
