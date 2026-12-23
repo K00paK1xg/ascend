@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<!-- Only this site's own files may load or be contacted, so nothing on the page can send data elsewhere. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -149,6 +151,17 @@ input.rcin{width:72px;flex:none;text-align:center;padding:8px 4px}
 .mbox.bosstalk{border-color:var(--bt,#8b5cf6);box-shadow:0 0 50px color-mix(in srgb,var(--bt,#8b5cf6) 45%,transparent);background:linear-gradient(180deg,#140f1f,#05060d)}
 .mbox.bosstalk>.h{color:var(--bt,#8b5cf6)}
 .mbox.bosstalk.final{background:radial-gradient(circle at 50% 22%,#2a0b45,#030208 74%)}
+.mbox.story{background:linear-gradient(180deg,#0c1730,#05070f)}
+.storyart{border-radius:12px;overflow:hidden;border:1px solid var(--line);line-height:0;margin:-2px 0 0}.storyart svg{width:100%;height:auto;display:block}
+.storysay{border-radius:12px;padding:12px 14px;margin-top:10px;min-height:112px;background:#070a16;border:1px solid var(--line)}
+.storysay p{margin:0;font-size:16px;line-height:1.5}.storysay b{display:block;font-size:13px;margin-bottom:4px}
+.storysay.sys{border-color:var(--glow)}.storysay.sys b{color:var(--glow)}.storysay.zero{border-color:#b9a5e8}.storysay.zero b{color:#b9a5e8}
+.jch{border-top:1px solid var(--line);padding:12px 0}.jch:first-child{border-top:0;padding-top:2px}
+.jch .jt{width:100%;text-align:left;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.jtiles{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}
+.jtiles button,.jtiles .no{min-width:0;padding:6px 2px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:3px;min-height:76px;font-size:11px;line-height:1.15;text-align:center;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.jtiles .no{border-style:dashed;color:var(--dim);justify-content:center;font-size:18px}
+.jtiles svg{max-width:46px;height:46px}
 .btstage{display:flex;justify-content:center;align-items:center;height:196px;margin:-4px 0 2px;background:radial-gradient(circle at 50% 55%,color-mix(in srgb,var(--bc) 24%,transparent),transparent 65%)}
 .btstage svg{animation:btfloat 3.4s ease-in-out infinite}
 .btstage.down svg{animation:none;transform:rotate(-9deg) translateY(12px) scale(.92);filter:saturate(.45) brightness(.72)}
@@ -296,7 +309,7 @@ const SHOP = [
    desc:'+30 seconds of rest between sets for one boss fight. Used up when the fight starts.', where:'Use it from a boss preview.'}
 ];
 // Bonus caps: all gear, sets, pets and rings together. Consumables are one-time and sit outside the cap.
-const APP_VERSION = '3.40.0';
+const APP_VERSION = '3.43.0';
 const XP_CAP = 30, GOLD_CAP = 40, REST_CAP = 40;
 const MYTHIC_LV = 100;
 const SHOPM = {}; SHOP.forEach(i => SHOPM[i.id] = i);
@@ -557,7 +570,7 @@ function load(){
   try { s = JSON.parse(localStorage.getItem(KEY)); } catch(e){ console.log('save unreadable', e); }
   if (!s || !s.v) return blank();
   try { return mergeSave(s); }
-  catch(e){ console.log('save upgrade failed, keeping raw data', e); return Object.assign(blank(), s); }  // never fall back to a blank game over real data
+  catch(e){ console.log('save upgrade failed, keeping raw data', e); let c = s; try { c = cleanSave(s); } catch(_){} return Object.assign(blank(), c); }  // never fall back to a blank game over real data
 }
 // Runs after every definition exists (bosses are defined later in the file than load()).
 // The Phoenix pet used to share its id with the Phoenix Cape, so owning one showed both as owned. They're separate now; nobody loses either.
@@ -579,7 +592,21 @@ function migrateBossQueue(st){
   const granted = grantKeys(p);
   if (granted) st._keyNotice = (st._keyNotice || 0) + granted;
 }
-function mergeSave(s){ const b = blank(); const out = Object.assign(b, s); out.settings = Object.assign(blank().settings, s.settings || {});
+// Every save, loaded or imported, passes through here first. Text the player can type keeps its characters (and is escaped wherever it's shown).
+// Everything else is an id, date, colour or number, so characters that could turn into page code are removed.
+// (The rules live inside the function because the save is loaded before the rest of this file has run.)
+function freeText(path){ return ([/^p\.name$/, /^logs\.\d+\.text$/, /^plans\.\d+\.name$/, /^customEx\.\d+\.(name|cue|steps\.\d+)$/, /^food\.meals\.\d+\.(n|b|sv|svn)$/, /^food\.meals\.\d+\.ing\.\d+\.(n|sv)$/, /^food\.d\.[^.]+\.\d+\.n$/, /^(draft|workout)\.(name|planName|title)$/, /^(draft|workout)\.plan\.name$/]).some(x => x.test(path)); }
+function cleanSave(v, path, deep){
+  path = path || ''; deep = deep || 0;
+  if (typeof v === 'string') return /[<>"'`&]/.test(v) && !freeText(path) ? v.replace(/[<>"'`&]/g, '') : v;
+  if (!v || typeof v !== 'object') return typeof v === 'function' ? null : v;
+  if (deep > 12) return null;
+  const sub = k => path ? path + '.' + k : String(k);
+  if (Array.isArray(v)) return v.map((x, i) => cleanSave(x, sub(i), deep + 1));
+  const o = {}; Object.keys(v).forEach(k => { const c = k.replace(/[<>"'`&]/g, ''); if (c && !['__proto__','constructor','prototype'].includes(c)) o[c] = cleanSave(v[k], sub(c), deep + 1); });
+  return o;
+}
+function mergeSave(s){ s = cleanSave(s); const b = blank(); const out = Object.assign(b, s); out.settings = Object.assign(blank().settings, s.settings || {});
   if (s.settings && s.settings.equip === undefined && s.settings.db) out.settings.equip = 'db';
   delete out.settings.db;
   (out.customEx || []).forEach(c => { try { registerCustom(c); } catch(e){} });
@@ -1465,21 +1492,73 @@ function finishBoss(w, done, total){
   save(); tab = 'status'; render();
   offerCool(w);
 }
-/* ---------- S-Rank bosses are strong enough to speak ---------- */
+/* ---------- what the bosses say. Early ones only manage scraps; they speak better the deeper you go ---------- */
 // i = first meeting, a = trying again, l = when the player retreats, o = first defeat, r / ro = rematch before / after. {n} is the player's name.
 const BOSS_TALK = {
+  slime:{
+    i:['Blub.','...Blub? Blub blub!'], a:['Blub!'], l:['Blub blub.'],
+    o:['Bluuu... b.','(It melts away and leaves a flat stone behind. Someone has scratched it: four lines down, one across.)'],
+    r:['BLUB.'], ro:['...Blub.']},
+  wolf:{
+    i:['Grrr. Two legs. Slow.','You smell like... before. Like the other one.'], a:['Two legs. Back again. Good.'], l:['Run now. Run with me again soon.'],
+    o:['Fast. You got fast.','Other one was fast too. But always ran alone. No pack.'],
+    r:['Rrr. Race.'], ro:['Good race, two legs.']},
+  serpent:{
+    i:['Sssoft. They are all sssoft in the middle.','Hold ssstill, {n}. This only takes a sssqueeze.'], a:['Back for another sssqueeze?'], l:['Go. Breathe. Come back.'],
+    o:['Not... sssoft.','The other one passsed through here and never looked back. You did. I sssaw.'],
+    r:['Tighter, thisss time.'], ro:['Ssstill not sssoft.']},
+  golem:{
+    i:['VISITOR DETECTED. CHECKING STRENGTH.','ONE EARLIER VISITOR ON RECORD. YOU ARE NOT THE EARLIER VISITOR.'], a:['VISITOR HAS RETURNED. NOTED.'], l:['TEST PAUSED. YOUR PLACE IS SAVED.'],
+    o:['DAMAGE: TOTAL. RESULT: PASS.','THE EARLIER VISITOR ALSO PASSED. THE EARLIER VISITOR DID NOT SMILE.'],
+    r:['RETEST. DIFFICULTY: SAME. ATTITUDE: WORSE.'], ro:['PASS. AGAIN.']},
+  boneknight:{
+    i:['That stance. For a moment I thought my old opponent had returned.','No matter. I kept training after I died. It seemed a shame to stop.'], a:['Ah, {n}. I kept your place in the ring.'], l:['A fair pause. I will polish my ribs.'],
+    o:['Well struck. My old opponent never spoke to me. Not one word.','You let me finish my bow. Thank you, {n}.'],
+    r:['Once more, {n}? My bones insist.'], ro:['Well struck. Again.']},
+  widow:{
+    i:['Ssh. The web shakes when you walk. Long ago it shook for someone else.','They cut straight through and never asked who made it. Rude, no?'], a:['I patched the hole you made. Do try a new one.'], l:['Off you go. I left the door open.'],
+    o:['All that silk, ruined...','Those marks on the walls, {n}. They only ever lead down. I have never found any leading back up.'],
+    r:['New web. Same guest.'], ro:['I am going to need more silk.']},
+  troll:{
+    i:['Cold, yes? The first one complained about the cold too. Once. Then stopped talking.','Troll likes talking. Nobody ever stays to talk.'], a:['You came back to talk! ...And to fight. Fine. Both.'], l:['Go get warm. Troll will be here.'],
+    o:['Hah! Strong! Troll gives you a secret, for free.','You are not the only one following the scratches. Four others came by. Noisy. One was on fire.'],
+    r:['Troll saved up new stories. Fight first.'], ro:['Good fight. Good talk.']},
+  minotaur:{
+    i:['Everyone gets lost in my maze. Player Zero did not. They scratched the walls so they could find the way out again.','They never came back to use it.'], a:['Left, left, right, me. You remembered.'], l:['The exit is behind you. Follow your own marks.'],
+    o:['Huff. You went through the wall. That is cheating.','Good cheating, though. The way out is wider now.'],
+    r:['I moved the walls. All of them.'], ro:['...I will move them again.']},
+  reaper:{
+    i:['I come for those who give up halfway, {n}. I have no paperwork for you.','I had none for Player Zero either. They never gave up. They never finished. I do not have a form for that.'], a:['Still no paperwork. How annoying.'], l:['Resting is not giving up. I checked the rules.'],
+    o:['Nothing to collect. Again.','If you find Zero down there, tell them I am still holding their page open.'],
+    r:['I brought a sharper pen.'], ro:['Still blank. Well done.']},
+  wyvern:{
+    i:['You hear the Gates slamming? That is not us. We like visitors.','Something far below is pulling them shut, one by one.'], a:['Back in my sky, {n}?'], l:['Catch your breath. I will circle.'],
+    o:['Ha! Grounded, by someone with no wings!','Hurry, {n}. The doors ahead of you are closing.'],
+    r:['Higher this time!'], ro:['And down I come. Ha!']},
+  titan:{
+    i:['Every Gate is a question, little storm. I am question eleven.','The answer is not "strength." Everyone tries that first.'], a:['The question has not changed. Have you?'], l:['Take your time. Good answers are slow.'],
+    o:['Correct.','The first Player answered every one of us. In all that time, no one asked them how they were doing.'],
+    r:['Question eleven, again.'], ro:['Still correct.']},
+  hydra:{
+    i:['Cut off one of us and two arrive. We have never once been lonely.','Zero cut and cut. We asked who was with them. They said, "No one," and cut faster.'], a:['We talked about you while you were gone. All of us. At once.'], l:['Rest! We will argue about who missed you most.'],
+    o:['Enough, enough! We are out of heads!','You rest between swings, {n}. You breathe. Zero never did. Keep doing that.'],
+    r:['We grew them all back. Some have opinions.'], ro:['Out of heads. Again!']},
+  gargoyle:{
+    i:['I was set here to watch the last stretch. Nothing ever comes back this way.','The doors below are shut from the inside, {n}. Someone is holding them. Someone tired.'], a:['I had not moved. I was sure you would be back.'], l:['Go. I am good at waiting. I am mostly rock.'],
+    o:['Cracked. Good. I was getting stiff.','One rank left. The ones past it do not growl. They explain themselves. I find that worse.'],
+    r:['I have set again. Harder.'], ro:['Cracked again. Thank you.']},
   warden:{
     i:['Halt. The quest asked for one measure. You gave it two.','I keep the line, {n}. On this side, what is asked of you. On the other, what you ask of yourself. Most never learn there is a line at all.','I have turned back the proud, the angry and the ones who only wanted to be seen. They all pushed hard. None of them could say what for.','You crossed on a day when no one was watching. That, I will test myself. Raise your guard.'],
     a:['Back at the line, {n}. Good. I would have thought less of you if you had stayed away.'], l:['Withdraw, then. Knowing when to stop is part of the test. The key is still yours.'],
-    o:['Enough. Lower your hands. ...The line has moved.','I thought I was guarding your limit. I was only marking where it used to be. Wear my light, {n}, and rest well. You have earned both.'],
+    o:['Enough. Lower your hands. ...The line has moved.','One other came this far, long ago. They crossed my line so often that they forgot where it was. You are allowed to stop, {n}. They never believed that.','I thought I was guarding your limit. I was only marking where it used to be. Wear my light, {n}, and rest well. You have earned both.'],
     r:['I drew the line again. Further out, this time.'], ro:['And there it goes. I will need a longer road.']},
   gatekeeper:{
     i:['Two in one day. I felt both of them close.','I am not behind the Gate, {n}. I am the Gate. Every one you ever entered was a door in my side, and I let you through.','No one sends you here. No quest, no clock, no penalty for staying home. You just keep turning up. I have never understood that.','So I have shut every door but this one. Show me why you come.'],
     a:['You left. The door stayed open. It always did, for you.'], l:['Go. Nothing is counting the days but you.'],
-    o:['Cracked... from the outside. In all my years, no one has ever pushed that way.','You came because you wanted to. That was the whole answer. Take my mantle, {n}. Every Gate will know you now.'],
+    o:['Cracked... from the outside. In all my years, no one has ever pushed that way.','The other one walked through me and pulled me shut behind them. So that no one would follow, they said. I have wondered ever since who they were protecting.','You came because you wanted to. That was the whole answer. Take my mantle, {n}. Every Gate will know you now.'],
     r:['I had myself rebuilt. Thicker, this time.'], ro:['Still not thick enough. Good.']},
   lich:{
-    i:['Surprised, {n}? The ones before me could only snarl. Past this door, we have words.','I was a king who feared the grave, so I stopped dying. You sweat, you ache, you wake up sore. Let me show you the easier way.'],
+    i:['Comfortable, {n}? The ones before me were guards. Past this door, we are kings.','I was a king who feared the grave, so I stopped dying. You sweat, you ache, you wake up sore. Let me show you the easier way.'],
     a:['Back to my throne, {n}? The dead are patient. I had begun to miss you.'], l:['Go and rest. I have not slept in nine hundred years, and I can wait.'],
     o:['A thousand years without a single sore muscle... and without growing at all.','You kept the pain and got stronger. I see it now. Take the crown, kingslayer.'],
     r:['Again, {n}? Dying was unpleasant. I have been practicing.'], ro:['Still the same end. Still worth it.']},
@@ -1501,17 +1580,17 @@ const BOSS_TALK = {
   dragon:{
     i:['Hm. Another one with big dreams and a morning routine.','I have watched mountains grow, little one. They do it a grain at a time. So, I am told, do you. Show me your grains.'],
     a:['You are awake early, {n}. I only blinked.'], l:['Leave, then. I will nap for a century. Or until Tuesday, knowing you.'],
-    o:['Ten thousand years, and I never once saw a mountain climb itself.','You did. A grain at a time. Go on, {n}. I should like to see how high you get.'],
+    o:['Ten thousand years, and I never once saw a mountain climb itself.','You did. A grain at a time. Another came through once, in a terrible hurry. I do not think they ever looked at the view. Do look, {n}.'],
     r:['Oh, good. I was getting bored of eternity.'], ro:['Splendid. Same time next decade?']},
   demonlord:{
     i:['Stop there, {n}. One door left, and I am standing in front of it.','I will offer once. Turn around, keep every trophy, and never do another push-up. No one would blame you.','...No? Good. I would have been disappointed.'],
     a:['The offer still stands. So, I see, do you.'], l:['Even now you walk away planning to return. How irritating.'],
-    o:['Every hunter before you took the deal. Every one.','Go through, {n}. And do not kneel to what waits there. It hates that.'],
-    r:['I have a better offer this time. ...You are not even listening.'], ro:['One day someone will take the deal. It will not be you.']},
+    o:['Every hunter before you took the deal. Every one.','Go through, {n}. The first one who took it is still in there. Do not kneel. They hate that.'],
+    r:['I have a better offer this time. ...You are not even listening.'], ro:['One day someone else will take the deal. It will not be you.']},
   sovereign:{
-    i:['So. You are the noise I have been hearing. Every rep. Every step. All the way down here.','I am what waits at the end of every excuse, {n}. I am "tomorrow." I am "just this once." I have never lost.','Come, then. Show me what you built while no one was watching.'],
+    i:['So. You are the noise I have been hearing. Every rep. Every step. All the way down here.','You know my marks, {n}. You followed them down every wall. I was Player Zero.','I reached the end alone, and there was no one to tell. So I sat down. I said "tomorrow." I have been saying it ever since.','Now I am what waits at the end of every excuse. I have never lost. Come, then. Show me what you built while no one was watching.'],
     a:['Tomorrow came, and so did you. I dislike that.'], l:['There it is. "Tomorrow." You said my name, {n}.'],
-    o:['No. No, I am the end. There is nothing after me.','...And yet you are already thinking about your next workout. I can hear it.','Then there was never an end at all. Only you. Rise, {n}. You have Ascended.'],
+    o:['No. No, I am the end. There is nothing after me.','...And yet you are already thinking about your next workout. I can hear it. I used to hear that.','Then there was never an end at all. Only you. Rise, {n}. You have Ascended.'],
     r:['You beat "tomorrow" once, {n}. Do it again today.'], ro:['Today, then. Always today, with you.']}
 };
 // One boss line per pop-up, with Skip. mood: '' or 'down' (beaten).
@@ -1528,8 +1607,115 @@ function bossSays(b, when){   // when: 'in' (Fight! was tapped), 'out' (won), 'l
   if (when === 'out') return bossScene(id, again ? L.ro : L.o, 'down');
   const met = (p.bossMet = p.bossMet || {}); let lines = again ? L.r : met[id] ? L.a : L.i;
   // the final boss has heard about The Real Ones
-  if (id === 'sovereign' && !again && !met[id] && (p.owned || {}).r_hollow) lines = lines.slice(0, 2).concat(['You carry the Hollow King\'s blade. Kalcifer sat where you are standing, once. He turned back. I wonder if he told you.'], lines.slice(2));
+  if (id === 'sovereign' && !again && !met[id] && (p.owned || {}).r_hollow) lines = lines.slice(0, 3).concat(['You carry the Hollow King\'s blade. Kalcifer stood where you are standing, once. He came looking for me, and turned back at the door. I wonder if he told you.'], lines.slice(3));
   met[id] = 1; save(); bossScene(id, lines);
+}
+/* ================= THE STORY ================= */
+// One chapter per rank, one at level 100, and an ending after the final boss. Told once, then kept in the journal. No rewards, so skipping costs nothing.
+// Lines: a plain string is narration, ['sys', text] is the System, ['zero', text] is Player Zero. {n} is the player's name.
+const STORY = [
+  {lv:1, t:'The First Notice', L:['A blue window opens in the air in front of you. No one else seems to see it.', ['sys','Player found: {n}. Level 1. Welcome.'],
+    'That same night, the Gates begin to open. In parks. In parking garages. No one knows who is opening them.', ['sys','You were not chosen because you are the strongest. You were chosen because you showed up.'], ['sys','Previous Player: record removed.']]},
+  {lv:10, t:'Marks on the Wall', L:['There are more Gates now. People have stopped running from them and started asking who you are.',
+    'Inside one, your light catches the wall. Someone has scratched lines into the stone. Four down, one across. Hundreds of them.', 'You know that kind of counting. It is how people keep track of sets.', ['sys','Those marks are older than your record, {n}. Please keep moving.']]},
+  {lv:20, t:'The Other One', L:['The marks are in every Gate you enter. Whoever made them always got a little deeper than you.',
+    'The bosses have started to stare. Not the way you look at a stranger. The way you look at someone who has come back.', ['sys','They are confusing you with someone else.'], 'You ask who. The window goes dark for a full minute.']},
+  {lv:35, t:'Player Zero', L:[['sys','You have asked me 41 times. I will answer once.'], ['sys','There was a Player before you. They trained alone, climbed alone and reached the end alone. I called them Player Zero.'],
+    'So that is what The Real Ones are after. Kalcifer\'s crew has been following the same marks, hoping to see where they lead.', ['sys','Player Zero went through the last Gate. They did not come out.']]},
+  {lv:50, t:'Closed From the Inside', L:['A Gate slams shut ahead of you. You put your hand on it, and feel someone pushing back from the other side.',
+    ['sys','The Gates were never an attack, {n}. I open them. Each one is a test, a little harder than the last.'], ['sys','I needed someone strong enough to reach the final one. I should have told you.'], 'Then who is closing them?', ['sys','Someone who does not want to be reached.']]},
+  {lv:70, t:'One Door Left', L:['At S-Rank, the window no longer looks down at you. It hangs level with your eyes.', ['sys','I can see the last Gate from here. There is still a heartbeat behind it.'],
+    'The marks are changing. The lines are shallower. The groups are smaller. Then, on one wall, they just stop.', ['sys','They did not lose, {n}. No one ever beat them. They stopped, and I never learned why.'], 'You will have to go and ask.']},
+  {lv:100, t:'The Last Gate', L:['Level 100. The marks end here, at a door as tall as a building. Beside it is one last scratch, half finished.', ['sys','This is as far as I can see. Past this point there is no window and there are no numbers.'],
+    'Behind the door, something says a word you know. "Tomorrow."', ['sys','I sent Player Zero through alone. I will not make that mistake twice. I am with you, {n}.']]},
+  {end:true, t:'What You Leave Open', L:['Where the Sovereign stood, someone is sitting on the floor. Tired, and a lot smaller than you expected.', ['zero','I kept meaning to get up.'],
+    'You hold out a hand. It takes them a moment. Then they take it.', ['sys','Previous Player: record restored.'], 'The last Gate stays open behind you. On the wall outside, you finish the half-made mark. Then, next to it, you start a new one.']}
+];
+// Counted from the highest level ever reached, so losing a level never takes a chapter away or plays it again.
+function storyOpen(){ const p = S.p, top = Math.max(p.peak || 0, p.level); let n = 0; while (n < STORY.length && (STORY[n].end ? (p.bossWins || {}).sovereign : top >= STORY[n].lv)) n++; return n; }
+// n = chapters already shown. Players from before the story start with theirs waiting in the journal, plus one notice instead of a pile of pop-ups.
+function storyState(){ const p = S.p; if (!p.story || typeof p.story !== 'object') p.story = {n:storyOpen(), read:{}, note:1}; if (!p.story.read) p.story.read = {}; return p.story; }
+const storyPending = () => { if (!S.p) return false; const x = storyState(); return !!x.note || x.n < storyOpen(); };
+const storyNew = () => { const x = storyState(); let c = 0; for (let i = 0; i < storyOpen(); i++) if (!x.read[i]) c++; return c; };
+let stTimer = 0;
+function storyCheck(){   // same manners as the rivals: only on Status or Gates, and only when nothing else is going on
+  const free = () => S.p && storyPending() && !MQ.length && !S.workout && !S.cool && ['status','gates'].includes(tab) && !(S.draft && tab === 'gates') && !SW;
+  if (stTimer || !free()) return;
+  stTimer = setTimeout(() => { stTimer = 0; if (!free()) return; const x = storyState();
+    if (x.note){ delete x.note; x.n = storyOpen(); save();
+      return modal({title:'A Story Begins', cls:'story', body:`<div class="storyart">${storyArt(0)}</div><p>Ascend now has a story, told one chapter per rank. Bosses of every rank talk, too.</p><p class="muted">${x.n > 1 ? `The ${x.n} chapters you've already reached are` : 'The first chapter is'} waiting in your journal, on the Status screen.</p>`, btns:[{label:'Later'}, {label:'Open journal', primary:true, fn:() => openJournal()}]}); }
+    const i = x.n; x.n = i + 1; x.read[i] = 1; save(); render(); chapterScene(i); }, 700);
+}
+function chapterScene(i){
+  const C = STORY[i], scn = ++SCN, who = {sys:'The System', zero:'Player Zero'};
+  C.L.forEach((l, k) => { const v = Array.isArray(l) ? l[0] : '', text = v ? l[1] : l, last = k === C.L.length - 1;
+    modal({scn, title:`${C.end ? 'Epilogue' : 'Chapter ' + (i + 1)} · ${C.t}`, cls:'story', body:`<div class="storyart">${storyArt(i)}</div><div class="storysay ${v}">${v ? `<b>${who[v]}</b>` : ''}<p>${esc(text).replace(/\{n\}/g, () => esc(S.p.name || 'Player'))}</p></div>`,
+      btns:last ? [{label:'Continue', primary:true}] : [{label:'Skip', fn:() => dropScene(scn)}, {label:'Next', primary:true}]}); });
+}
+function dropScene(scn){ for (let k = MQ.length-1; k >= 0; k--) if (MQ[k].scn === scn) MQ.splice(k, 1); drawModal(); }
+// ---------- pictures ----------
+function storyArt(i){
+  const u = 'st' + (++AVU), G = ['#4fd1ff','#4fd1ff','#8fa8ff','#b28cff','#ffb347','#ff5c7a','#b026ff','#ffe3a3'][i] || '#4fd1ff';
+  const tally = (x, y, h, o, n) => { let d = ''; for (let k = 0; k < (n || 4); k++) d += `M${x + k*h*.3} ${y}l${h*.04} ${h}`; if (!n) d += `M${x - h*.16} ${y + h*.8}L${x + h*1.08} ${y + h*.18}`; return `<path d="${d}" stroke="#cfd8ee" stroke-width="${Math.max(1.4, h*.08)}" stroke-linecap="round" opacity="${o}"/>`; };
+  const gate = (x, w, h, fill) => `<path d="M${x - w/2} 150V${150 - h + w/2}a${w/2} ${w/2} 0 01${w} 0V150z" fill="${fill || `url(#${u}g)`}" stroke="${G}" stroke-width="2.5"/>`;
+  const man = (x, y, k, c) => `<g transform="translate(${x} ${y}) scale(${k})" fill="${c || '#05070f'}" stroke="${G}" stroke-opacity=".55" stroke-width="1.1"><circle cy="-33" r="5.4"/><path d="M-7-26q7-3.4 14 0l1.8 13-3 .6L4.6-19 5 0H1L0-11-1 0h-4l.4-19-1.2 6.6-3-.6z"/></g>`;
+  const wall = `<path d="M0 0H300V150H0z" fill="#121a2e"/><path d="M0 38H300M0 76H300M0 114H300M52 0V38M148 0V38M236 0V38M96 38V76M196 38V76M40 76V114M150 76V114M252 76V114M98 114V150M206 114V150" stroke="#0a1020" stroke-width="2.5"/>`;
+  const art = [
+    // a city at night, a Gate and the window
+    () => `<g fill="#0d1526"><path d="M0 150V84h34v-20h30v36h22V52h36v98zM178 150V70h30V44h32v44h24V66h36v84z"/></g><g fill="#ffd98a" opacity=".55"><path d="M42 74h4v5h-4zM52 88h4v5h-4zM96 64h4v5h-4zM108 78h4v5h-4zM96 94h4v5h-4zM216 56h4v5h-4zM226 72h4v5h-4zM190 86h4v5h-4zM276 80h4v5h-4zM286 98h4v5h-4zM10 98h4v5h-4z"/></g>${gate(150, 46, 78)}${man(112, 158, .95)}<rect x="60" y="104" width="38" height="25" rx="3" fill="#4fd1ff" opacity=".28" stroke="#9be7ff"/><path d="M66 111h22M66 117h26M66 123h14" stroke="#dff6ff" stroke-width="1.8"/>`,
+    // light on a scratched wall
+    () => `${wall}<path d="M34 150L118 14H262L300 60V150z" fill="url(#${u}g)" opacity=".34"/>${[[128,28],[172,28],[216,28],[142,62],[186,62],[230,62],[158,96],[202,96]].map(a => tally(a[0], a[1], 22, .85)).join('')}${man(48, 160, 1.35)}`,
+    // eyes in the dark
+    () => `<path d="M0 0H300V150H0z" fill="#070a14"/>${[[24,22],[62,30],[232,20],[266,34],[30,64],[258,72]].map(a => tally(a[0], a[1], 18, .4)).join('')}${gate(150, 74, 112)}${man(150, 158, 1.25)}${[[56,96,1.1],[92,70,.7],[214,78,.8],[248,104,1.1],[112,44,.5],[196,46,.5]].map(a => `<g transform="translate(${a[0]} ${a[1]}) scale(${a[2]})" fill="#ffcf5c"><path d="M-12 0q5-6 10 0-5 4-10 0zM2 0q5-6 10 0-5 4-10 0z"/></g>`).join('')}`,
+    // someone going through, alone
+    () => `<path d="M0 0H300V150H0z" fill="#0b0a1a"/>${gate(150, 104, 138)}<path d="M126 150L144 92H156L174 150z" fill="#fff" opacity=".13"/>${man(150, 122, .8, '#120a26')}<path d="M0 150H300V160H0z" fill="#05050c"/>${tally(40, 74, 24, .7)}${tally(36, 108, 24, .7)}${tally(226, 74, 24, .7)}${tally(230, 108, 24, .7)}`,
+    // a shut door, held from inside
+    () => `${wall}${gate(150, 108, 140, '#1d1420')}<path d="M150 12V150" stroke="${G}" stroke-width="5"/><path d="M150 12V150" stroke="#fff3d6" stroke-width="1.6"/><path d="M150 40L104 150H196z" fill="${G}" opacity=".12"/><g fill="${G}" opacity=".8"><path d="M176 92c-5 0-8 4-8 9v7c0 5 4 8 8 8s9-3 9-8v-7c0-5-4-9-9-9z"/><path d="M168 98v-15M173 94V77M179 94V78M184 98V84M167 108l-8-9" stroke="${G}" stroke-width="4" stroke-linecap="round"/></g>${man(116, 160, 1.3)}<path d="M121 125L142 112" stroke="#05070f" stroke-width="5" stroke-linecap="round"/>`,
+    // stairs down to one door, and a heartbeat
+    () => `<path d="M0 0H300V150H0z" fill="#0d0710"/>${[0,1,2,3,4,5].map(k => `<path d="M${k*22} ${160 - k*13}H${300 - k*22}V${147 - k*13}H${k*22}z" fill="${['#0a060d','#120a14','#1a0e1b','#231223','#2c162a','#361a31'][k]}"/>`).join('')}<g transform="translate(0 -68)">${gate(150, 34, 58)}</g><path d="M10 40H92l8-14 10 30 9-22 5 6h12M164 40h38l8-14 10 30 9-22 5 6h56" fill="none" stroke="${G}" stroke-width="2.4" stroke-linejoin="round" opacity=".85"/>${man(150, 158, .95)}`,
+    // the last door
+    () => `<path d="M0 0H300V150H0z" fill="#07040d"/><path d="M92 150V-6H208V150z" fill="#150b22" stroke="${G}" stroke-width="3"/><path d="M150-6V150" stroke="${G}" stroke-width="4"/><path d="M150 0L60 160H240z" fill="${G}" opacity=".13"/><path d="M104 14h34v56h-34zM162 14h34v56h-34zM104 82h34v56h-34zM162 82h34v56h-34z" fill="none" stroke="#3b1d57" stroke-width="2.5"/>${tally(30, 60, 30, .75)}${tally(30, 104, 30, .9, 2)}${man(150, 158, .72)}`,
+    // the Gate stays open
+    () => `<path d="M0 0H300V150H0z" fill="#1b1a2c"/><path d="M0 160L112 90H188L300 160z" fill="#ffe3a3" opacity=".22"/>${gate(150, 116, 142)}<g transform="translate(130 158) scale(1.3)">${man(0, 0, 1)}</g><g transform="translate(174 158) scale(1.12)">${man(0, 0, 1, '#2b1c45')}</g><path d="M138 134L153 141L167 137" stroke="#05070f" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>${tally(28, 88, 28, .95)}${tally(238, 92, 28, .95, 1)}`
+  ][i] || (() => '');
+  return `<svg viewBox="0 0 300 160" aria-hidden="true"><defs><radialGradient id="${u}g" cx="50%" cy="60%" r="65%"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".45" stop-color="${G}"/><stop offset="1" stop-color="${G}" stop-opacity=".25"/></radialGradient></defs><path d="M0 0H300V160H0z" fill="#060a16"/>${art()}</svg>`;
+}
+// ---------- the journal ----------
+function storyPanel(){
+  const n = storyOpen(), fresh = storyNew(), C = STORY[n - 1];
+  return `<div class="panel"><div class="row between"><div class="h" style="margin:0">Story</div><span class="muted num">${n} / ${STORY.length} chapters</span></div>
+    <div class="row between mt" style="gap:10px"><div style="min-width:0"><div class="muted" style="font-size:12px">${C && C.end ? 'Epilogue' : `Chapter ${n}`}</div><b style="font-size:17px">${C ? C.t : ''}</b></div>${fresh ? `<span class="pill" style="color:var(--gold);border-color:var(--gold);flex:none">${fresh} unread</span>` : ''}</div>
+    <button class="full mt" data-a="journal">Open journal</button></div>`;
+}
+const chapterOf = lv => { let c = 0; STORY.forEach((x, i) => { if (!x.end && lv >= x.lv) c = i; }); return c; };
+function journalBody(){
+  const p = S.p, open = storyOpen(), st = storyState(), won = p.bossWins || {}, met = p.bossMet || {}, rn = p.rv ? p.rv.n : 0;
+  const tile = (k, id, art, name) => `<button data-a="jread" data-k="${k}" data-id="${id}" aria-label="Replay ${name}">${art}<span>${name}</span></button>`, no = '<div class="no" aria-label="Not reached yet">?</div>';
+  const boss = b => won[b.id] || met[b.id] ? tile('boss', b.id, bossSVG(b.id, 46), b.name) : no;
+  const sec = SECRETS.filter(b => won[b.id] || met[b.id]);
+  return `<p class="muted" style="margin-top:0">Tap a chapter or a face to read it again. A ? is someone you haven\'t faced yet.</p>` + STORY.map((C, i) => {
+    const name = C.end ? 'Epilogue' : `Chapter ${i + 1}`;
+    if (i >= open) return `<div class="jch"><div class="row between"><span class="muted">${name} · ???</span><span class="muted" style="font-size:12px">${C.end ? 'After the final boss' : i < 6 ? `${RANKS[i]}-Rank` : `Level ${C.lv}`}</span></div></div>`;
+    const list = C.end ? [] : BOSS_LIST.filter(b => chapterOf(b.lv) === i).map(b => [b.lv, boss(b)]).concat(RM.map((m, k) => [m.lv, chapterOf(m.lv) === i ? k < rn ? tile('rival', k, rvFace(m.who), m.finale ? 'The Real Ones' : RIV[m.who].n) : no : '']).filter(x => x[1])).sort((a, b) => a[0] - b[0]);
+    return `<div class="jch"><button class="jt" data-a="jread" data-k="ch" data-id="${i}"><span><span class="muted" style="font-size:12px">${name}</span><br><b>${C.t}</b></span><span style="flex:none;color:${st.read[i] ? 'var(--dim)' : 'var(--gold)'};font-size:13px">${st.read[i] ? 'Read' : 'New'}</span></button>${list.length ? `<div class="jtiles">${list.map(x => x[1]).join('')}</div>` : ''}</div>`; }).join('')
+    + (sec.length ? `<div class="jch"><b>Off the record</b><div class="jtiles">${sec.map(boss).join('')}</div></div>` : '');
+}
+let J_AT = 0;   // where the player had scrolled to
+function openJournal(at){ modal({title:'Journal', cls:'story', journal:true, nofocus:true, body:journalBody(), btns:[{label:'Close', primary:true, fn:() => { if (!S.workout) render(); }}]}); const m = $('#modal .mbox'); if (m && MQ[0].journal) m.scrollTop = at || 0; }
+function journalPlay(k, id){
+  if (!MQ[0] || !MQ[0].journal) return;
+  const p = S.p, m = $('#modal .mbox'); J_AT = m ? m.scrollTop : 0;
+  let play = null;
+  if (k === 'ch' && +id >= 0 && +id < storyOpen()) play = () => { storyState().read[+id] = 1; save(); chapterScene(+id); };
+  if (k === 'boss' && BOSS_TALK[id]){ const L = BOSS_TALK[id], w = (p.bossWins || {})[id]; if (w || (p.bossMet || {})[id]) play = () => { bossScene(id, L.i); if (w) bossScene(id, L.o, 'down'); }; }
+  if (k === 'rival' && RM[+id] && +id < rv().n) play = () => { const i = +id, R = RM[i], L = R.last ? RV_LAST[R.who] : RV_TALK[R.who][Math.min(RV_TALK[R.who].length - 1, RM.slice(0, i).filter(x => x.who === R.who).length)], all = R.finale ? RIV_IDS : null, c = R.finale ? 'rvfinal' : '';
+    RV_AT = rvTierAt(i); try { if (!i) rvScene(RV_INTRO, RIV_IDS); rvScene(L.i.concat(RV_DEBUT[i] ? [RV_DEBUT[i]] : []), all, R.finale ? ['arder','skippy','taxar'] : false, c); rvScene(L.o, all, R.last, c); } finally { RV_AT = null; } };
+  if (!play) return;
+  // Play it as one scene that ends back in the journal, ahead of anything else that was waiting.
+  const rest = MQ.splice(0).slice(1), scn = ++SCN, back = () => { dropScene(scn); openJournal(J_AT); };
+  play();
+  MQ.forEach((o, i) => { o.scn = scn; o.btns = i === MQ.length - 1 ? [{label:'Back to journal', primary:true, fn:back}] : [{label:'Skip', fn:back}, {label:'Next', primary:true}]; });
+  MQ.push(...rest); drawModal();
 }
 /* ================= THE REAL ONES (rival gang) ================= */
 const RIV = {
@@ -1593,7 +1779,8 @@ const RV_LOOK = {
 const RV_OLD = {arder:'a taped-up wooden racket', skippy:'a wooden mallet', taxar:'a rubber stamp', kalcifer:'a broken sword'};
 const RV_DEBUT = {4:['arder','And I brought something this time. {n}, meet Match Point.'], 5:['skippy','It\'s called Cinder Maul! It\'s on FIRE! On PURPOSE!'], 6:['taxar','You\'ll have noticed the new stamp. I call it Final Notice.'], 7:['kalcifer','The broken blade is gone. I forged this from what was left. The Hollow Crown.']};
 const rvTierAt = i => i < 4 ? 0 : i < 8 ? 1 : i < RM_LAST ? 2 : 3;
-function rvTier(id){ let t = 0; const n = rv().n, open = rvNow() >= 0; RM.forEach((m, i) => { if (m.who === id && (i < n || (i === n && open))) t = rvTierAt(i); }); return t; }   // how they looked (or look) at their latest meeting
+let RV_AT = null;   // set while the journal replays an old meeting
+function rvTier(id){ if (RV_AT != null) return RV_AT; let t = 0; const n = rv().n, open = rvNow() >= 0; RM.forEach((m, i) => { if (m.who === id && (i < n || (i === n && open))) t = rvTierAt(i); }); return t; }   // how they looked (or look) at their latest meeting
 function rvAv(id, hurt, tier){
   const L = RV_LOOK[id][tier == null ? rvTier(id) : tier], wp = (L.av && L.av.weapon) || RIV[id].av.weapon;
   return Object.assign(defaultAvatar('m'), RIV[id].av, L.av || {}, {phys:L.ph || RIV[id].ph}, hurt ? {hurt:1, aura:null, mouth:'determined', weapon:(S.p.owned || {})[RIV[id].w] ? null : wp} : {});   // hurt rivals have usually handed over their weapon already
@@ -1615,7 +1802,7 @@ const RV_BANNER = (broken) => !broken ? `<div class="rvbanner" aria-hidden="true
 // ---------- arriving ----------
 let rvTimer = 0;
 function rivalCheck(){   // a rival walks in when the player is on Status or Gates and nothing else is going on
-  const free = () => S.p && !MQ.length && !S.workout && !S.cool && !onVacation() && ['status','gates'].includes(tab) && rvNow() >= 0 && rv().seen < rvNow() && !(S.draft && tab === 'gates') && !SW;
+  const free = () => S.p && !MQ.length && !S.workout && !S.cool && !onVacation() && ['status','gates'].includes(tab) && rvNow() >= 0 && rv().seen < rvNow() && !(S.draft && tab === 'gates') && !SW && !storyPending();
   if (!free() || rvTimer) return;
   rvTimer = setTimeout(() => { rvTimer = 0; if (free()) rivalArrive(rvNow()); }, 700);
 }
@@ -4458,6 +4645,7 @@ function render(){
   });
   syncGuide();
   tick();
+  storyCheck();
   rivalCheck();
 }
 
@@ -4521,6 +4709,7 @@ function renderStatus(){
   </div>
   ${physiquePanel()}
   ${powerPanel()}
+  ${storyPanel()}
   ${rivalPanel()}
   ${codexPanel()}
   <div class="panel">
@@ -5450,8 +5639,9 @@ function foodAddBody(){
     <div class="row" style="gap:8px">${inp('p','30','Protein (g)','faP')}${inp('k','450','Calories','faK')}</div>
     <div class="row" style="gap:8px;margin-top:10px">${inp('c','50','Carbs (g)','faC')}${inp('f','15','Fat (g)','faF')}</div>
     <p class="muted" style="font-size:12px;margin:8px 0 0">Fill in what you know. With protein, carbs and fat, the app can work out the calories.</p>
-    <label for="faN">Name <span class="muted">(${FA.keep ? 'needed to save it' : 'optional'})</span></label><input id="faN" data-fa="n" maxlength="30" autocomplete="off" placeholder="Chicken and rice" value="${esc(FA.n)}">
-    <button class="chip mt ${FA.keep ? 'on' : ''}" data-a="foodkeep" aria-pressed="${!!FA.keep}">${FA.keep ? '✓ ' : ''}Save as a usual meal</button>
+    <label for="faN">Name <span class="muted">(${FA.keep ? 'needed to save it' : 'optional'})</span></label><input id="faN" data-fa="n" maxlength="${FOOD_NAME_MAX}" autocomplete="off" placeholder="Chicken and rice" value="${esc(FA.n)}">
+    <button class="chip mt ${FA.keep ? 'on' : ''}" data-a="foodkeep" aria-pressed="${!!FA.keep}">${FA.keep ? '✓ ' : ''}Save to my library</button>
+    <p class="muted" style="font-size:12px;margin:8px 0 0">${FA.keep ? 'It will be under My foods in the library, with a one-tap button in Usual meals.' : 'Leave this off for a one-time food. You can still save it later from the day\'s list.'}</p>
     ${FA.err ? `<p role="alert" style="color:#ff8fa3;margin:10px 0 0;font-size:14px">${esc(FA.err)}</p>` : ''}`;
 }
 const foodRedraw = () => { if (MQ[0] && MQ[0].food) $('#modal .mbody').innerHTML = MQ[0].body = foodAddBody(); };
@@ -5459,12 +5649,19 @@ function foodAddModal(st){
   FA = Object.assign({p:'', k:'', c:'', f:'', n:'', keep:false, msg:'', err:''}, st);
   modal({title:'Add Food', cls:'foodm', food:true, nofocus:true, body:foodAddBody(), btns:[{label:'Done', fn:() => render()}, {label:'Add', primary:true, fn:foodTyped}]});
 }
+const FOOD_NAME_MAX = 60;   // the same everywhere a food, meal or recipe is named
+// Typed in by hand and not in the library yet (older entries of library foods have no id, so match those by name).
+function foodOneOff(e){
+  if (e.x) return false; const n = String(e.n).toLowerCase();
+  return !FOODS.some(x => `${x.n}, ${x.sv}`.toLowerCase() === n) && !foodData().meals.some(m => foodName(m).toLowerCase() === n);
+}
+let foodSavedE = null;   // the log entry just saved to the library
 function foodTyped(){
   const X = FA, F = foodData(), v = {}, max = {p:400, k:6000, c:800, f:400}, back = err => foodAddModal(Object.assign({}, X, {err, msg:''}));
   for (const k in max){ const s = String(X[k]).trim(); if (!s){ v[k] = null; continue; } const n = readNum(s); if (n == null || n < 0 || n > max[k]) return back('Please check the numbers. One of them doesn\'t look right.'); v[k] = Math.round(n*10)/10; }
   if (v.p == null && v.k == null && v.c == null && v.f == null) return back('Enter protein or calories, or tap a food above.');
   if (v.k == null && v.p != null && v.c != null && v.f != null) v.k = Math.round(v.p*4 + v.c*4 + v.f*9);
-  const n = X.n.trim(); if (X.keep && !n) return back('Give the meal a name to save it.');
+  const n = X.n.trim(); if (X.keep && !n) return back('Give it a name to save it to your library.');
   const e = {n:n || 'Food', k:v.k, p:v.p, c:v.c, f:v.f};
   if (X.keep){
     const old = F.meals.find(m => !m.food && m.n.toLowerCase() === n.toLowerCase());
@@ -5545,8 +5742,8 @@ const FOOD_MINE_MAX = 200;
 function foodFormBody(){
   const inp = (k, l, ph, max) => `<div class="grow" style="min-width:0"><label for="fe_${k}" style="margin-top:10px">${l}</label><input id="fe_${k}" data-fe="${k}" ${'kpcfg'.includes(k) || k === 'fb' ? 'inputmode="decimal" maxlength="6"' : `maxlength="${max}"`} autocomplete="off" placeholder="${ph}" value="${esc(FE[k])}"></div>`;
   const two = (a, b) => `<div class="row" style="gap:8px;align-items:flex-end">${a}${b}</div>`;
-  return `<p class="muted" style="margin:0">${FE.from ? `Starts with the values for ${esc(FE.from)}. Change them to match your label.` : 'Copy the numbers from the label.'}</p>
-    ${inp('n', 'Name', 'Black beans', 40)}
+  return `<p class="muted" style="margin:0">${FE.logE ? 'Saves this to your library so you can add it again. Brand, serving and food group are optional.' : FE.from ? `Starts with the values for ${esc(FE.from)}. Change them to match your label.` : 'Copy the numbers from the label.'}</p>
+    ${inp('n', 'Name', 'Black beans', FOOD_NAME_MAX)}
     ${two(inp('b', 'Brand <span class="muted">(optional)</span>', 'Store brand', 30), inp('sv', 'Serving', '½ cup (130 g)', 30))}
     ${two(inp('k', 'Calories', '110'), inp('p', 'Protein (g)', '7'))}
     ${two(inp('c', 'Carbs (g)', '20'), inp('f', 'Fat (g)', '0'))}
@@ -5560,7 +5757,7 @@ function foodForm(x, o){   // x: the food to start from, or null
   FE = Object.assign({id:null, from:'', meal:false, cat:x && x.cat || '', n:x ? x.n : '', b:x ? t(x.b) : '', sv:x ? t(x.sv) : '', k:x ? t(x.k) : '', p:x ? t(x.p) : '', c:x ? t(x.c) : '', f:x ? t(x.f) : '', fb:x ? t(x.fb) : '', g:x ? t(x.g) : '', err:''}, o);
   foodFormShow();
 }
-function foodFormShow(){ modal({title:FE.id ? (FE.meal ? 'Edit Meal' : 'Edit Food') : 'Create Food', cls:'foodm', foodform:true, nofocus:true, body:foodFormBody(), btns:[{label:'Cancel'}, {label:'Save', primary:true, fn:foodFormSave}]}); }
+function foodFormShow(){ modal({title:FE.logE ? 'Save to Library' : FE.id ? (FE.meal ? 'Edit Meal' : 'Edit Food') : 'Create Food', cls:'foodm', foodform:true, nofocus:true, body:foodFormBody(), btns:[{label:'Cancel'}, {label:'Save', primary:true, fn:foodFormSave}]}); }
 function foodFormSave(){
   const X = FE, F = foodData(), v = {}, max = {k:6000, p:400, c:800, f:400, fb:200, g:5000}, back = m => { X.err = m; FE = X; foodFormShow(); };
   const n = X.n.trim(), b = X.b.trim(), sv = X.sv.trim(); if (!n) return back('Give the food a name.');
@@ -5576,6 +5773,7 @@ function foodFormSave(){
   if (old) Object.assign(old, e);
   else { if (F.meals.filter(m => m.food).length >= FOOD_MINE_MAX) return back(`You have ${FOOD_MINE_MAX} of your own foods already. Delete one first.`); F.meals.push(Object.assign({i:'m' + Date.now().toString(36) + Math.floor(Math.random()*1296).toString(36), u:0}, e)); }
   FL.msg = `Saved ${foodName(e)}`; if (!old && !FL.q && FL.cat !== e.cat) FL.cat = ''; save();
+  if (X.logE){ const id = F.meals[F.meals.length-1].i; Object.values(F.d).forEach(L => L.forEach(y => { if (y.i === X.logE) y.x = id; })); foodSavedE = X.logE; FL.msg = ''; save(); }
   if (X.toRec && RC){ FL.msg = ''; recAdd(foodFind(F.meals[F.meals.length-1].i)); }
   render();
 }
@@ -5638,7 +5836,7 @@ function recDraw(){ recOk(); [['#rcfind', recFind], ['#rclist', recList], ['#rct
 function renderRecipe(){
   return `<div class="row between" style="margin-bottom:8px"><button class="sm" data-a="rcback">‹ Foods</button><b>${RC.id ? 'Edit Recipe' : 'Build a Recipe'}</b><button class="sm" data-a="rcclear" ${RC.id || !RC.dirty ? 'disabled' : ''}>Clear</button></div>
   <div class="panel sys">
-    <label for="rcn" style="margin-top:0">Name</label><input id="rcn" data-rc="n" maxlength="40" autocomplete="off" placeholder="Tuna salad" value="${esc(RC.n)}">
+    <label for="rcn" style="margin-top:0">Name</label><input id="rcn" data-rc="n" maxlength="${FOOD_NAME_MAX}" autocomplete="off" placeholder="Tuna salad" value="${esc(RC.n)}">
     <label for="rcfq">Add ingredients</label><input id="rcfq" data-rc="q" maxlength="40" autocomplete="off" placeholder="Search foods, like tuna" value="${esc(RC.q)}">
     <div id="rcfind">${recFind()}</div><div id="rcmsg" aria-live="polite">${recMsg()}</div>
     <button class="sm mt" data-a="rccreate">Not listed? Create it</button>
@@ -5786,7 +5984,7 @@ function renderFood(){
     ${foodBars(s, t)}
     ${s.n && !s.mac ? '<p class="muted" style="font-size:12px;margin:10px 0 0">Some of these have no carbs or fat filled in, so those totals may be low.</p>' : ''}
     <div class="row mt" style="gap:8px"><button class="grow primary" data-a="foodadd">+ Add food</button><button class="grow" data-a="foodlib">Food library</button></div>
-    ${L.length ? `<div style="margin-top:10px">${L.map(e => `<div class="exi"><div class="grow" style="min-width:0;overflow-wrap:anywhere">${esc(e.n)}<div class="muted" style="font-size:12px">${foodLine(e)}</div></div><button class="sm" data-a="fooddel" data-i="${esc(e.i)}" aria-label="Remove ${esc(e.n)}">✕</button></div>`).join('')}</div>` : ''}
+    ${L.length ? `<div style="margin-top:10px">${L.map(e => `<div class="exi"><div class="grow" style="min-width:0;overflow-wrap:anywhere">${esc(e.n)}<div class="muted" style="font-size:12px">${foodLine(e)}</div>${foodSavedE === e.i ? '<div style="font-size:12px;color:var(--good);font-weight:700" role="status">✓ Saved to your library</div>' : ''}</div>${foodOneOff(e) ? `<button class="sm" data-a="foodtolib" data-i="${esc(e.i)}" aria-label="Save ${esc(e.n)} to library">Save</button>` : ''}<button class="sm" data-a="fooddel" data-i="${esc(e.i)}" aria-label="Remove ${esc(e.n)}">✕</button></div>`).join('')}</div>` : ''}
   </div>
   ${note ? `<div class="panel"><p style="margin:0">${note}</p></div>` : ''}
   ${foodPlan(t)}
@@ -5823,7 +6021,7 @@ function foodSave(){
 }
 const foodTap = (e, msg) => { foodAdd(e); FA.msg = `${msg} · ${foodNum(foodSum(foodDay || todayStr()).p)} g protein so far`; FA.err = ''; foodRedraw(); };
 const FOOD_ACTIONS = {
-  foodopen: () => { foodView = true; foodEdit = foodLib = foodRec = false; foodDay = null; FF = null; render(); window.scrollTo(0,0); },
+  foodopen: () => { foodSavedE = null; foodView = true; foodEdit = foodLib = foodRec = false; foodDay = null; FF = null; render(); window.scrollTo(0,0); },
   foodgo: () => { tab = 'log'; bodyView = bodyEdit = false; BF = null; FOOD_ACTIONS.foodopen(); },
   foodclose: () => { foodView = foodEdit = foodLib = foodRec = false; foodDay = null; FF = null; render(); window.scrollTo(0,0); },
   foodedit: () => { foodEdit = true; FF = null; render(); window.scrollTo(0,0); },
@@ -5833,7 +6031,7 @@ const FOOD_ACTIONS = {
   foodoff: () => confirmBox('Turn off food log?', '<p>Your entries and usual meals are kept in case you turn it on again.</p>', 'Turn off', () => { S.food.on = false; foodView = foodEdit = false; FF = null; save(); render(); }),
   foodwipe: () => confirmBox('Delete all food data?', '<p>Your food entries, usual meals and food settings will be removed. Your game progress and weights stay.</p>', 'Delete', () => { delete S.food; RC = RCD = null; foodView = foodEdit = foodLib = foodRec = false; foodDay = null; FF = null; save(); render(); }, true),
   foodbody: () => { foodView = false; bodyView = true; bodyEdit = true; foodAfterBody = true; BF = null; render(); window.scrollTo(0,0); },
-  foodday: d => { const n = dayAgo(-d.n, foodDay || todayStr()); foodDay = n >= todayStr() ? null : n; render(); },
+  foodday: d => { foodSavedE = null; const n = dayAgo(-d.n, foodDay || todayStr()); foodDay = n >= todayStr() ? null : n; render(); },
   foodadd: d => { if (d.today) foodDay = null; foodAddModal(); },
   foodlib: () => { if (MQ[0] && MQ[0].food){ MQ.shift(); drawModal(); } tab = 'log'; bodyView = bodyEdit = foodEdit = false; foodView = foodLib = true; foodRec = false; FL = {q:'', cat:'', hi:'', mine:'', msg:''}; render(); window.scrollTo(0,0); },
   foodlibx: () => { foodLib = false; render(); window.scrollTo(0,0); },
@@ -5850,6 +6048,7 @@ const FOOD_ACTIONS = {
   foodkeep: () => { FA.keep = !FA.keep; foodRedraw(); },
   foodpick: d => { const x = foodFind(d.i); if (x){ foodUsed(x.id); foodTap(foodEntry(x, 1), `Added ${foodName(x)}`); } },
   foodmeal: d => { const m = foodData().meals.find(x => x.i === d.i); if (!m) return; m.u = (m.u || 0) + 1; foodTap({n:m.n, k:m.k, p:m.p, c:m.c, f:m.f}, `Added ${m.n}`); },
+  foodtolib: d => { const e = (foodData().d[foodDay || todayStr()] || []).find(y => y.i === d.i); if (e) foodForm(Object.assign({}, e, {g:null}), {logE:e.i, n:e.n === 'Food' ? '' : e.n}); },
   fooddel: d => { const F = foodData(), day = foodDay || todayStr(); F.d[day] = (F.d[day] || []).filter(e => e.i !== d.i); foodPrune(); save(); render(); },
   foodmealdel: d => { const F = foodData(), m = F.meals.find(x => x.i === d.i); if (!m) return; if (MQ[0] && MQ[0].food1){ MQ.shift(); drawModal(); }
     confirmBox(m.food ? 'Delete food?' : 'Delete usual meal?', `<p>${esc(foodName(m))}</p><p class="muted">Days you already logged don't change.</p>`, 'Delete', () => { F.meals = F.meals.filter(x => x.i !== d.i); F.rec = F.rec.filter(x => x !== d.i); FL.msg = ''; save(); render(); }, true); }
@@ -6138,7 +6337,9 @@ const A = {
     S.p = {name, fit:introFit, qfit:introMode === 'gates' ? introFit : introQfit, level:1, xp:0, peak:1, missRun:0, stats:{STR:10,AGI:10,VIT:10}, points:0, streak:0, best:0, totalXP:0, gold:0, goldEarned:0, items:{red:0}, avatar:defaultAvatar(introG), owned:{}, bossKeys:0, bossQueue:[], keysGranted:0, trained:{STR:0,AGI:0,VIT:0}, trainedUL:{upper:0,lower:0}, assigned:{STR:0,AGI:0,VIT:0}, bossWins:{}, created:Date.now()};
     S.settings.mode = introMode; S.quest = newQuest(todayStr()); if (introMode === 'gates') S.quest.free = true;
     log('level', 'Became a Player', 0);
+    S.p.story = {n:1, read:{0:1}};
     save(); tab = 'status'; render();
+    chapterScene(0);
     if (gatesOnly()) modal({title:'System Notice', body:`<p>Welcome, <b>${esc(name)}</b>.</p><p>The first <b>Gate</b> is open. Enter whenever you're ready.</p>`, btns:[{label:'Later'}, {label:'View Gates', primary:true, fn:() => { tab='gates'; gatesView='quick'; render(); }}]});
     else modal({title:'System Notice', body:`<p>Welcome, <b>${esc(name)}</b>.</p><p>Your first <b>Daily Quest</b> has arrived. Complete it before midnight.</p>`, btns:[{label:'View quest', primary:true, fn:() => { tab='quest'; render(); }}]});
   },
@@ -6253,6 +6454,8 @@ const A = {
   warmskip: () => { const w = S.workout; if (!w) return; w.warm = null; T = null; save(); render(); },
   setdone: () => completeSet(),
   relinfo: () => relInfo(),
+  journal: () => openJournal(),
+  jread: d => journalPlay(d.k, d.id),
   rvgo: () => rivalGo(),
   rvinfo: d => { if (RIV[d.id]) rivalInfo(d.id); },
   worktimer: () => { const it = S.workout.items[S.workout.idx]; T = {kind:'work', endAt:Date.now() + it.target*1000, total:it.target}; render(); },
@@ -6346,6 +6549,7 @@ document.addEventListener('click', e => {
     const inp = $('#mIn'), val = inp ? inp.value : undefined;
     MQ.shift(); drawModal();
     if (b && b.fn) b.fn(val);
+    if (!MQ.length && S.p){ storyCheck(); rivalCheck(); }
     return;
   }
   const el = e.target.closest('[data-a]');
