@@ -293,7 +293,7 @@ const SHOP = [
    desc:'+30 seconds of rest between sets for one boss fight. Used up when the fight starts.', where:'Use it from a boss preview.'}
 ];
 // Bonus caps: all gear, sets, pets and rings together. Consumables are one-time and sit outside the cap.
-const APP_VERSION = '3.35.0';
+const APP_VERSION = '3.36.0';
 const XP_CAP = 30, GOLD_CAP = 40, REST_CAP = 40;
 const MYTHIC_LV = 100;
 const SHOPM = {}; SHOP.forEach(i => SHOPM[i.id] = i);
@@ -5635,11 +5635,9 @@ function renderFoodLib(){
   <p class="muted center" style="font-size:12px">Typical values from the USDA. Brands and cooking vary, so use the label if you have it. Tap a food to add it by weight, change the servings or make your own version. High protein is 10 g or more a serving, high fiber 5 g or more.</p>`;
 }
 // ---------- screens ----------
-function foodBars(s, t, all){
+function foodBars(s, t){
   const row = (l, v, g, u, good) => `<div style="margin-top:12px"><div class="row between"><b>${l}</b><span class="num"><b>${foodNum(v)}</b>${g ? ` <span class="muted">of about ${foodNum(g)}${u}</span>` : `<span class="muted">${u}</span>`}</span></div>${g ? `<div class="bar ${good && v >= g ? 'good' : ''}" style="margin-top:6px"><i style="width:${Math.min(100, 100*v/g)}%"></i></div>` : ''}</div>`;
-  const cf = [['Carbs', 'c'], ['Fat', 'f']];
-  return row('Calories', s.k, t && t.kcal, '') + row('Protein', s.p, t && t.p, ' g', true) + (all ? cf.map(([l, k]) => row(l, s[k], t && t[k], ' g')).join('')
-    : `<div class="row between" style="margin-top:12px">${cf.map(([l, k]) => `<span class="muted">${l} <b style="color:var(--text)">${foodNum(s[k])}</b>${t ? ` of about ${t[k]}` : ''} g</span>`).join('')}</div>`);
+  return row('Calories', s.k, t && t.kcal, '') + row('Protein', s.p, t && t.p, ' g', true) + row('Carbs', s.c, t && t.c, ' g') + row('Fat', s.f, t && t.f, ' g');
 }
 function foodRow(){   // Log tab
   const on = foodOn(), s = on ? foodSum(todayStr()) : null;
@@ -5691,7 +5689,7 @@ function renderFood(){
   const d = foodDay || today, s = foodSum(d), t = foodTarget(), note = foodNote(t), L = F.d[d] || [], M = foodMeals();
   return `<div class="row between" style="margin-bottom:8px"><button class="sm" data-a="foodclose">‹ Log</button><b>Food</b><button class="sm" data-a="foodedit">Edit</button></div>
   <div class="panel sys"><div class="row between"><button class="sm" data-a="foodday" data-n="-1" aria-label="Previous day" ${d <= dayAgo(FOOD_KEEP - 1) ? 'disabled' : ''}>‹</button><b>${d === today ? 'Today' : d === dayAgo(1) ? 'Yesterday' : parseDay(d).toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'})}</b><button class="sm" data-a="foodday" data-n="1" aria-label="Next day" ${d === today ? 'disabled' : ''}>›</button></div>
-    ${foodBars(s, t, true)}
+    ${foodBars(s, t)}
     ${s.n && !s.mac ? '<p class="muted" style="font-size:12px;margin:10px 0 0">Some of these have no carbs or fat filled in, so those totals may be low.</p>' : ''}
     <div class="row mt" style="gap:8px"><button class="grow primary" data-a="foodadd">+ Add food</button><button class="grow" data-a="foodlib">Food library</button></div>
     ${L.length ? `<div style="margin-top:10px">${L.map(e => `<div class="exi"><div class="grow" style="min-width:0;overflow-wrap:anywhere">${esc(e.n)}<div class="muted" style="font-size:12px">${foodLine(e)}</div></div><button class="sm" data-a="fooddel" data-i="${esc(e.i)}" aria-label="Remove ${esc(e.n)}">✕</button></div>`).join('')}</div>` : ''}
