@@ -151,6 +151,11 @@ input.rcin{width:72px;flex:none;text-align:center;padding:8px 4px}
 .mbox.bosstalk{border-color:var(--bt,#8b5cf6);box-shadow:0 0 50px color-mix(in srgb,var(--bt,#8b5cf6) 45%,transparent);background:linear-gradient(180deg,#140f1f,#05060d)}
 .mbox.bosstalk>.h{color:var(--bt,#8b5cf6)}
 .mbox.bosstalk.final{background:radial-gradient(circle at 50% 22%,#2a0b45,#030208 74%)}
+.liftrow{display:flex;align-items:center;justify-content:center;gap:8px;margin:8px 0 2px}.liftrow input{width:92px;text-align:center;font-size:20px;font-weight:700;padding:8px 4px;margin:0}
+.liftrow button{width:46px;height:46px;padding:0;font-size:22px;flex:none}.liftrow span{min-width:22px;text-align:left}
+.liftnote{font-size:12px;margin:0 0 10px;text-align:center}
+.feel{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}.feel button{padding:10px 2px;font-size:14px;min-width:0}.feel button.on{border-color:var(--glow);color:var(--glow)}
+.liftq{border-top:1px solid var(--line);padding:12px 0}.liftq:first-of-type{border-top:0}
 .mbox.story{background:linear-gradient(180deg,#0c1730,#05070f)}
 .storyart{border-radius:12px;overflow:hidden;border:1px solid var(--line);line-height:0;margin:-2px 0 0}.storyart svg{width:100%;height:auto;display:block}
 .storysay{border-radius:12px;padding:12px 14px;margin-top:10px;min-height:112px;background:#070a16;border:1px solid var(--line)}
@@ -309,7 +314,7 @@ const SHOP = [
    desc:'+30 seconds of rest between sets for one boss fight. Used up when the fight starts.', where:'Use it from a boss preview.'}
 ];
 // Bonus caps: all gear, sets, pets and rings together. Consumables are one-time and sit outside the cap.
-const APP_VERSION = '3.44.1';
+const APP_VERSION = '3.45.0';
 const XP_CAP = 30, GOLD_CAP = 40, REST_CAP = 40;
 const MYTHIC_LV = 100;
 const SHOPM = {}; SHOP.forEach(i => SHOPM[i.id] = i);
@@ -1109,12 +1114,13 @@ function completeSet(){
   if (T && T.kind === 'work') it.held = Math.max(it.held || 0, clamp(T.total - Math.max(0, T.endAt - Date.now())/1000, 0, T.total));
   relCheck(w, it);
   it.done = Math.min(it.sets, it.done + 1);
-  w.lastHit = Date.now();
+  w.lastHit = Date.now(); w.saved = null;
   T = null;
   if (it.done >= it.sets){
     const n = nextIncomplete(w, w.idx);
     if (n === -1){ save(); finishGate(); return; }
     rivalFall(w, it); w.idx = n;
+    w.ask = liftAsks(w, it) ? w.items.indexOf(it) : null;
   }
   const rest = w.rest || S.settings.rest;
   T = {kind:'rest', endAt:Date.now() + rest*1000, total:rest};
@@ -4250,6 +4256,7 @@ function startWarmStep(){
 // ---------- cool-down ----------
 // Offered after a Gate or boss, once every reward is already saved. It gives no XP or gold, so skipping it costs nothing.
 function offerCool(w){
+  offerLift(w);
   const ids = buildCool(w.items); if (!ids.length) return;
   const load = muscleLoad(w.items, 'done'), top = Object.keys(load).sort((a, b) => load[b] - load[a]).slice(0, 3).map(m => MUSCLES[m].toLowerCase());
   modal({title:'Cool Down', body:`<p style="margin-top:0">About ${guideMins(ids)} minutes of easy movement and stretches, picked for what you just trained: <b>${top.join(', ')}</b>.</p>
@@ -4982,6 +4989,7 @@ function renderGates(){
     <div class="chips">${[30,45,60,90,120,150,180,210,240].map(sec => `<button class="chip ${S.settings.rest===sec?'on':''}" data-a="rest" data-s="${sec}">${sec < 60 ? sec+'s' : Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')}</button>`).join('')}</div>
     <label>Equipment</label>
     <div class="chips">${Object.entries(EQUIP).map(([k,o]) => `<button class="chip ${equip()===k?'on':''}" data-a="equip" data-v="${k}">${o.label}</button>`).join('')}</div>
+    ${equip() === 'bw' ? '' : `<label>Weight suggestions <span class="muted">(optional)</span></label>${liftSwitch()}<div class="splitinfo">${liftOn() ? 'Shows a weight to try for each lift, then asks how it felt.' : 'Turn on to see a weight to try for each lift. More in Settings.'}</div>`}
     <label>Gate rank <span class="muted">(you can enter up to one rank above your own)</span></label>
     <div class="grid6">${RANKS.map((R,i) => `<button class="rbtn ${d&&d.rank===R?'on':''}" style="color:${RANK_COLORS[i]}" data-a="gen" data-r="${R}" ${i>maxR?'disabled':''}>${i>maxR?'🔒':R}</button>`).join('')}</div>
     <p class="muted" style="margin:10px 0 0;font-size:12px">Higher ranks: more exercises, more sets, harder moves, more XP. Gates below your rank give reduced XP.</p>
@@ -5017,7 +5025,7 @@ function renderGates(){
       ${boostRow(d)}
       <p class="muted" style="margin:6px 0 4px">${d.items.length} exercises · ${d.items.reduce((a,i)=>a+i.sets,0)} sets total · ${S.settings.rest}s rest</p>
       ${(() => { const F = focusOf(d.focus, d.muscles, d.planName); if (F.split || F.isPlan) return ''; const off = d.items.filter(it => !F.plan.some(m => EXM[it.id].m.includes(m))).length; return off ? `<p class="muted" style="font-size:12px;margin:0 0 4px">Only ${d.items.length - off} exercise${d.items.length-off===1?'':'s'} for ${F.label} fit your equipment and rank, so ${off} related move${off>1?'s were':' was'} added. Pick more muscle groups or more equipment for a fuller workout.</p>` : ''; })()}
-      ${d.items.map((it,i) => { const e = EXM[it.id]; return `<div class="exi"><div class="grow" style="min-width:0"><b>${esc(e.name)}</b><div class="muted">${it.sets} × <button class="repbtn" data-a="greps" data-i="${i}" aria-label="Change ${e.unit === 'sec' ? 'seconds' : 'reps'}">${amountText(e.unit,it.target)}${it.cust ? ' ✎' : ''}</button>${d.focus !== 'plan' && !d.boss && !itemCounts(e, it.target, stdTarget(e, d.rank)) ? ` <span style="color:var(--bad)">· too light, doesn't count</span>` : ''}</div><div class="tagrow">${EQ_TAG[e.eq]?`<span class="tag" style="color:var(--gold);border-color:#5a4a1f">${EQ_TAG[e.eq]}</span>`:''}${MUSCLE_TAG(e)}${PP_TAG(e.pp)}</div></div><button class="sm howbtn" data-a="howto" data-id="${e.id}" aria-label="How to do ${e.name}">?</button><button class="sm" data-a="pickslot" data-i="${i}" aria-label="Choose exercise">✎</button><button class="sm" data-a="swap" data-i="${i}" aria-label="Swap exercise">⇄</button></div>`; }).join('')}
+      ${d.items.map((it,i) => { const e = EXM[it.id]; return `<div class="exi"><div class="grow" style="min-width:0"><b>${esc(e.name)}</b><div class="muted">${it.sets} × <button class="repbtn" data-a="greps" data-i="${i}" aria-label="Change ${e.unit === 'sec' ? 'seconds' : 'reps'}">${amountText(e.unit,it.target)}${it.cust ? ' ✎' : ''}</button>${d.focus !== 'plan' && !d.boss && !itemCounts(e, it.target, stdTarget(e, d.rank)) ? ` <span style="color:var(--bad)">· too light, doesn't count</span>` : ''}${liftHint(it, e)}</div><div class="tagrow">${EQ_TAG[e.eq]?`<span class="tag" style="color:var(--gold);border-color:#5a4a1f">${EQ_TAG[e.eq]}</span>`:''}${MUSCLE_TAG(e)}${PP_TAG(e.pp)}</div></div><button class="sm howbtn" data-a="howto" data-id="${e.id}" aria-label="How to do ${e.name}">?</button><button class="sm" data-a="pickslot" data-i="${i}" aria-label="Choose exercise">✎</button><button class="sm" data-a="swap" data-i="${i}" aria-label="Swap exercise">⇄</button></div>`; }).join('')}
       ${d.items.some(it => EXM[it.id].eq !== 'bw' && EXM[it.id].unit === 'reps') ? `<p class="muted" style="font-size:12px;margin:10px 0 0">Weighted moves: pick a load you can lift for the target reps with 1–2 reps left in the tank. When that gets easy, add weight.</p>` : ''}
       <div class="row mt" style="gap:8px"><button class="grow" data-a="gen" data-r="${d.rank}">Reroll</button><button class="grow primary" data-a="start">Enter Gate</button></div>
     </div>`;
@@ -5128,7 +5136,7 @@ function renderWorkout(){
   } else if (T && T.kind === 'rest'){
     const nx = w.items[w.idx], ne = EXM[nx.id];
     main = `<div class="center"><div class="h">Rest</div><div class="timer" id="tval"></div><div class="bar"><i id="tbar"></i></div>
-      <p class="muted">Next: <b style="color:var(--text)">${ne.name}</b> — set ${nx.done+1} of ${nx.sets}, ${amountText(ne.unit,nx.target)}</p><button class="sm howbtn" data-a="howto" data-id="${ne.id}" style="margin-bottom:10px">▶ Preview next exercise</button>
+      <p class="muted">Next: <b style="color:var(--text)">${ne.name}</b> — set ${nx.done+1} of ${nx.sets}, ${amountText(ne.unit,nx.target)}${liftNext(w, w.idx)}</p><button class="sm howbtn" data-a="howto" data-id="${ne.id}" style="margin-bottom:10px">▶ Preview next exercise</button>
       <div class="row" style="gap:8px"><button class="grow" data-a="rest15">+15 s</button><button class="grow primary" data-a="skiprest">Skip rest</button></div></div>`;
   } else if (timed){
     main = `<div class="center">${finTitle}<div style="font-size:24px;font-weight:800">${esc(e.name)}</div>${finText}<p class="muted" style="margin-bottom:8px">${esc(e.cue)}</p><button class="sm howbtn" data-a="howto" data-id="${e.id}" style="margin-bottom:10px">▶ How to do it</button>
@@ -5136,7 +5144,7 @@ function renderWorkout(){
       : `<div class="timer">${it.target} s</div><button class="full primary" data-a="worktimer">Start timer</button>`}</div>`;
   } else {
     main = `<div class="center">${finTitle}<div style="font-size:24px;font-weight:800">${esc(e.name)}</div><p class="muted" style="margin-bottom:8px">${esc(e.cue)}</p><button class="sm howbtn" data-a="howto" data-id="${e.id}" style="margin-bottom:10px">▶ How to do it</button>
-      <div class="timer">${it.target}<span style="font-size:22px"> reps</span></div>${e.eq!=='bw'?'<p class="muted" style="margin-top:0;font-size:12px">Use a weight that leaves 1–2 reps in the tank.</p>':''}<button class="full primary" data-a="setdone">Set complete</button></div>`;
+      <div class="timer">${it.target}<span style="font-size:22px"> reps</span></div>${liftOn() && liftKind(e) ? liftBox(w, w.idx) : e.eq!=='bw'?'<p class="muted" style="margin-top:0;font-size:12px">Use a weight that leaves 1–2 reps in the tank.</p>':''}<button class="full primary" data-a="setdone">Set complete</button></div>`;
   }
   let head;
   if (w.boss){
@@ -5156,6 +5164,7 @@ function renderWorkout(){
     ${head}
     ${main}
   </div>
+  ${liftAskCard(w)}
   <div class="panel">
     ${w.items.map((x,i) => { const xe = EXM[x.id], ok = x.done >= x.sets; return `<div class="exi" data-a="jump" data-i="${i}" style="${i===w.idx?'color:var(--glow)':''}"><div class="grow"><b>${xe.name}</b><div class="muted">${x.fin ? `<span class="finale">Final phase</span> · ${x.target} s` : `${x.sets} × ${amountText(xe.unit,x.target)}`}</div></div><span class="num ${ok?'done':'muted'}">${ok?'✓':`${x.done}/${x.sets}`}</span></div>`; }).join('')}
   </div>
@@ -6242,6 +6251,161 @@ const FOOD_ACTIONS = {
     confirmBox(m.food ? 'Delete food?' : 'Delete usual meal?', `<p>${esc(foodName(m))}</p><p class="muted">Days you already logged don't change.</p>`, 'Delete', () => { F.meals = F.meals.filter(x => x.i !== d.i); F.rec = F.rec.filter(x => x !== d.i); FL.msg = ''; save(); render(); }, true); }
 };
 
+/* ================= WEIGHT SUGGESTIONS ================= */
+// Optional, off until switched on. Information only: weights never change XP, gold, stats or bosses, so there's no reason to lift too heavy or make numbers up.
+// S.lift = {on, adult, max (heaviest dumbbell, kg), h:{exercise:{w kg, r reps, s sets, f 'easy'|'ok'|'hard', n good sessions in a row, d day, u unit, b:{w, r, d}}}}
+// Each entry: [what the number means, share of body weight for a light first try at 10 reps]. The shares are rough and deliberately low.
+const LIFT = {
+  dbcurl:['each',.07], dblat:['each',.035], dbrow:['one',.14], dbpress:['each',.08], dbfloor:['each',.1], renegade:['each',.07], dbfly:['each',.05], dbfront:['each',.035], dbkick:['each',.03], dbohext:['one',.09],
+  dbskull:['each',.045], dbsqueeze:['each',.08], dbarnold:['each',.065], dbonefloor:['one',.09], dbpushpress:['each',.09], dbhammer:['each',.075], dbshrug:['each',.14], dbrfly:['each',.03], dbbent:['each',.1], dbconc:['one',.06],
+  dbpullover:['one',.1], dbzottman:['each',.05], dbgorilla:['each',.11], dbrdlrow:['each',.1], dbbearrow:['each',.07], goblet:['one',.16], dbrdl:['each',.13], dbwlunge:['each',.08], seatcalf:['each',.12], dbcalf:['each',.13],
+  dbslrdl:['one',.1], dbstep:['each',.08], thruster:['each',.07], inclinedb:['each',.09], dbbench:['each',.1], kbswing:['kb',.15],
+  bench:['bar',.3], ohp:['bar',.18], bbrow:['bar',.28], bbcurl:['ez',.14], cgbench:['bar',.27], pushpress:['bar',.22], smithcalf:['bar',.4], smithsq:['bar',.35], hipthrust:['bar',.45], bbrdl:['bar',.35], trapdl:['bar',.5], squat:['bar',.4],
+  deadlift:['bar',.5], bblunge:['bar',.22], fsquat:['bar',.32], pausesq:['bar',.33],
+  mchest:['mach',.25], latpd:['mach',.3], crow:['mach',.3], mshoulder:['mach',.15], legext:['mach',.22], legcurl:['mach',.18], lpcalf:['mach',.5], mcalf:['mach',.35], legpress:['mach',.7], hack:['mach',.3],
+  facepull:['cable',.09], pushdown:['cable',.12], cfly:['side',.05], pallof:['cable',.07], ccrunch:['cable',.16], chop:['cable',.09], wdips:['add',.04], wpullup:['add',.04]
+};
+const LIFT_OF = {each:'each dumbbell', one:'one dumbbell', kb:'kettlebell', bar:'total, with the bar', ez:'total, with the bar', mach:'on the machine', cable:'on the cable', side:'each side', add:'added weight', own:'weight used'};
+const LIFT_FEEL = {easy:'Too easy', ok:'Just right', hard:'Too hard'}, LIFT_FIT = [1, 1.25, 1.5];
+function liftData(){ if (!S.lift || typeof S.lift !== 'object') S.lift = {on:false, h:{}}; if (!S.lift.h || typeof S.lift.h !== 'object') S.lift.h = {}; return S.lift; }
+const liftOn = () => !!(S.lift && S.lift.on);
+const liftUnit = () => bodyData().unit === 'kg' ? 'kg' : 'lb';
+const liftKind = e => !e || e.unit !== 'reps' || e.eq === 'bw' ? null : e.custom ? (e.eq === 'db' ? 'each' : 'own') : LIFT[e.id] ? LIFT[e.id][0] : null;
+const range = (a, b, st) => { const o = []; for (let v = a; v <= b + 1e-9; v += st) o.push(+v.toFixed(2)); return o; };
+const LIFT_GRID = {
+  lb:{db:[2, 3, 5, 8, 10, 12, 15].concat(range(20, 150, 5)), bar:range(45, 1000, 5), ez:range(20, 300, 5), mach:range(5, 1100, 5), add:[2.5].concat(range(5, 300, 5))},
+  kg:{db:range(1, 10, 1).concat(range(12, 70, 2)), bar:range(20, 450, 2.5), ez:range(10, 140, 2.5), mach:range(2.5, 500, 2.5), add:range(1.25, 140, 1.25)}
+};
+const liftGrid = (k, u) => LIFT_GRID[u][k === 'each' || k === 'one' ? 'db' : k === 'bar' || k === 'ez' || k === 'add' ? k : k === 'kb' ? 'db' : 'mach'];
+const liftUp = (v, k, u) => liftGrid(k, u).find(x => x > v + 0.05) || v;
+const liftDown = (v, k, u) => { const L = liftGrid(k, u).filter(x => x < v - 0.05); return L.length ? L[L.length-1] : v; };
+const liftFloor = (v, k, u) => { const L = liftGrid(k, u).filter(x => x <= v*1.015 + 0.01); return L.length ? L[L.length-1] : liftGrid(k, u)[0]; };
+// The same effort at different reps and sets: fewer reps allow more weight (Epley's estimate), each extra set a little less.
+const liftConv = (r0, s0, r1, s1) => (1 + Math.min(20, r0)/30) / (1 + Math.min(20, r1)/30) * (1 - 0.025*clamp(s1 - s0, -2, 2));
+const liftRec = id => { const x = S.lift && S.lift.h && S.lift.h[id]; return x && okLift(+x.w) && +x.r > 0 ? x : null; };
+const okLift = kg => kg > 0 && kg <= 500;
+// Returns {v in the player's unit, or null; why}
+function liftFor(id, reps, sets){
+  const e = EXM[id], k = liftKind(e); if (!k) return null;
+  const u = liftUnit(), L = liftData(), toU = kg => Math.round((u === 'kg' ? kg : kg/LB)*100)/100, x = liftRec(id);
+  let v, why;
+  if (x){
+    const w = toU(+x.w), days = x.d ? daysBetween(x.d, todayStr()) : 0, conv = +x.r === reps && +x.s === sets ? 1 : liftConv(+x.r, +x.s || 3, reps, sets), last = `Last time: ${wTxt(+x.w, u)} × ${+x.r}`;
+    const moved = n => n > w + 0.05 ? (conv > 1 && x.f !== 'easy' && !(x.n >= 2) ? ' Heavier for fewer reps.' : ' Up a step.') : n < w - 0.05 ? (conv < 1 ? ' Lighter for today\'s reps and sets.' : ' Down a step.') : conv === 1 ? '' : ' The same weight fits today\'s reps.';
+    v = conv === 1 && (x.u || u) === u ? w : liftFloor(w*conv, k, u);
+    if (days >= 21){ v = liftFloor(v*(days >= 60 ? 0.8 : 0.9), k, u); why = `${last}. A little lighter after ${days >= 60 ? 'a long' : 'your'} break.`; }
+    else if (x.f === 'easy' || x.f === 'ok' && x.n >= 2){ v = Math.max(liftUp(v, k, u), liftFloor(v*1.05, k, u)); why = `${last}, ${x.f === 'easy' ? 'too easy' : 'just right twice or more'}.${moved(v)}`; }
+    else if (x.f === 'hard'){ const lo = liftDown(v, k, u); const low = lo >= v; v = Math.min(lo, liftFloor(v*0.95, k, u)); why = `${last}, too hard.${low ? ' Try fewer reps or an easier move.' : moved(v)}`; }
+    else why = `${last}, just right.${moved(v)}`;
+  } else {
+    const base = LIFT[id] && LIFT[id][1];
+    // lifts already logged for the same part of the body say more than body weight does
+    const near = !base ? [] : Object.keys(L.h).filter(i => LIFT[i] && LIFT[i][0] !== 'mach' && LIFT[i][0] !== 'add' && k !== 'add' && liftRec(i) && EXM[i].group === e.group && EXM[i].pp === e.pp)
+      .sort((a, b) => L.h[a].d < L.h[b].d ? 1 : -1).slice(0, 3).map(i => { const y = L.h[i]; return (+y.w)*liftConv(+y.r, +y.s || 3, 10, 3)*(y.f === 'hard' ? 0.9 : 1)/LIFT[i][1]; });
+    const bw = bodyLast(bodyData());
+    let est = null;
+    if (near.length){ est = near.reduce((a, b) => a + b, 0)/near.length*0.85; why = 'First try, based on your similar lifts. Change it if it feels wrong.'; }
+    else if (base && L.adult && okKg(bw)){ est = clamp(bw, 45, 100)*(LIFT_FIT[S.p.fit] || 1); why = 'First guess, kept light on purpose. Change it if it feels wrong.'; }
+    if (est == null) return {v:null, why:'Pick a weight you could lift 2 or 3 more times than asked.'};
+    const t = toU(est*base)*liftConv(10, 3, reps, sets), lo = liftGrid(k, u)[0]; v = liftFloor(t, k, u);
+    if (k === 'bar' && t < lo*1.1) why = 'Start with just the bar, or a lighter one if your gym has it.';
+    if (k === 'mach') why = 'Rough guess: machines differ a lot, so start light and adjust.';
+  }
+  if ((k === 'each' || k === 'one') && +L.max > 0){ const m = toU(+L.max); if (v > m){ v = m; why = 'This is your heaviest dumbbell. Slow each rep down to make it harder.'; } }
+  return {v, why};
+}
+const liftNum = v => v == null || !isFinite(v) ? '' : String(Math.round(v*10)/10);
+const liftKg = v => toKg(v, liftUnit());
+const liftReps = it => it.fin ? 20 : it.target;
+// The weight for an item in the current workout: worked out once, then it's the player's to change. (null = nothing entered)
+function liftItem(it){
+  if (it.w === undefined){ const x = liftFor(it.id, liftReps(it), it.sets); it.w = x && x.v != null ? liftKg(x.v) : null; it.why = x ? x.why : ''; }
+  return it;
+}
+const liftVal = kg => kg == null || !okLift(+kg) ? '' : liftNum(liftUnit() === 'kg' ? +kg : kg/LB);
+const stepper = (src, i, kg, name) => `<div class="liftrow"><button data-a="lstep" data-s="${src}" data-i="${i}" data-d="-1" aria-label="Less weight">−</button><input data-lift="${src}" data-i="${i}" inputmode="decimal" maxlength="6" value="${liftVal(kg)}" placeholder="–" aria-label="Weight for ${esc(name)}"><span class="muted">${liftUnit()}</span><button data-a="lstep" data-s="${src}" data-i="${i}" data-d="1" aria-label="More weight">+</button></div>`;
+const feelRow = (src, i, on) => `<div class="feel">${Object.keys(LIFT_FEEL).map(f => `<button class="${on === f ? 'on' : ''}" data-a="lfeel" data-s="${src}" data-i="${i}" data-f="${f}">${LIFT_FEEL[f]}</button>`).join('')}</div>`;
+function liftBox(w, i){
+  const it = liftItem(w.items[i]), e = EXM[it.id];
+  return `${stepper('w', i, it.w, e.name)}<p class="muted liftnote">${LIFT_OF[liftKind(e)]}<br>${esc(it.why || '')}</p>`;
+}
+const liftNext = (w, i) => { const it = w.items[i], e = EXM[it.id]; if (!liftOn() || !liftKind(e)) return ''; liftItem(it); return it.w ? `, <b style="color:var(--glow)">${liftVal(it.w)} ${liftUnit()}</b>` : ''; };
+function liftHint(it, e){   // Gate preview
+  if (!liftOn()) return ''; const x = liftFor(it.id, liftReps(it), it.sets); if (!x) return '';
+  return `<div style="font-size:12px;color:var(--glow)">${x.v == null ? 'You pick the weight' : `Try ${liftNum(x.v)} ${liftUnit()} · ${LIFT_OF[liftKind(e)]}`}</div>`;
+}
+// Bosses and rivals show a weight but never ask: lifting tired against a clock isn't a fair test.
+const liftAsks = (w, it) => liftOn() && !w.boss && !w.rival && it.done > 0 && !it.lw && !!liftKind(EXM[it.id]);
+function liftAskCard(w){
+  if (!liftOn()) return '';
+  if (w.saved) return `<div class="panel"><p style="margin:0">${esc(w.saved)}</p></div>`;
+  const it = w.ask == null ? null : w.items[w.ask]; if (!it || !liftAsks(w, it)) return '';
+  liftItem(it); const e = EXM[it.id];
+  return `<div class="panel"><div class="row between"><div class="h" style="margin:0">How did that feel?</div><button class="sm" data-a="lskip">Skip</button></div><p style="margin:6px 0 0"><b>${esc(e.name)}</b> <span class="muted">· ${LIFT_OF[liftKind(e)]}</span></p>${stepper('w', w.ask, it.w, e.name)}${feelRow('w', w.ask)}<p class="muted" id="lifterr" style="font-size:12px;margin:8px 0 0">Set the weight you used, then tap how it felt.</p></div>`;
+}
+function liftSave(id, kg, reps, sets, f){
+  if (!okLift(+kg) || !LIFT_FEEL[f]) return false;
+  const h = liftData().h, o = liftRec(id), same = o && o.f === 'ok' && Math.abs(o.w - kg) < 0.05 && +o.r === reps && daysBetween(o.d || todayStr(), todayStr()) < 21, b = o && o.b;
+  h[id] = {w:+kg, r:reps, s:sets, f, n:f === 'ok' ? (same ? o.d === todayStr() ? o.n : (o.n || 1) + 1 : 1) : 0, d:todayStr(), u:liftUnit(), b:!b || kg > b.w + 0.05 || Math.abs(kg - b.w) <= 0.05 && reps > b.r ? {w:+kg, r:reps, d:todayStr()} : b};
+  return true;
+}
+let LQ = null;   // the check at the end of a workout: whatever wasn't answered along the way
+function offerLift(w){
+  if (!liftOn() || w.boss || w.rival) return;
+  const L = w.items.filter(it => liftAsks(w, it)); if (!L.length) return;
+  LQ = L.map(it => { liftItem(it); return {id:it.id, w:it.w, r:liftReps(it), s:it.sets, f:null}; });
+  modal({title:'Weight Check', nofocus:true, body:`<p class="muted" style="margin-top:0">Set the weight you used and tap how it felt. Leave out any you don't want to save.</p>${LQ.map((q, i) => `<div class="liftq"><b>${esc(EXM[q.id].name)}</b> <span class="muted">· ${LIFT_OF[liftKind(EXM[q.id])]}</span>${stepper('q', i, q.w, EXM[q.id].name)}${feelRow('q', i)}</div>`).join('')}`,
+    btns:[{label:'Skip'}, {label:'Save', primary:true, fn:() => { let miss = 0; (LQ || []).forEach(q => { if (q.f && !liftSave(q.id, q.w, q.r, q.s, q.f)) miss++; }); LQ = null; save(); if (miss) modal({title:'Weight missing', body:`<p>${miss} exercise${miss > 1 ? 's' : ''} had no weight entered, so ${miss > 1 ? 'they weren\'t' : 'it wasn\'t'} saved.</p>`}); }}]});
+}
+const liftSrc = (s, i) => s === 'q' ? LQ && LQ[+i] : S.workout && S.workout.items[+i];
+function liftInput(el){
+  const D = el.dataset || {};
+  if (D.lift){ const o = liftSrc(D.lift, D.i), v = readNum(el.value); if (!o) return; o.w = v != null && okLift(liftKg(v)) ? liftKg(v) : null; document.querySelectorAll(`[data-lift="${D.lift}"][data-i="${+D.i}"]`).forEach(x => { if (x !== el) x.value = el.value; }); if (D.lift === 'w') save(); }
+  if (D.lmax != null){ const v = readNum(el.value); liftData().max = v != null && okLift(liftKg(v)) ? liftKg(v) : null; save(); }
+}
+const LIFT_A = {
+  lstep: d => {
+    const o = liftSrc(d.s, d.i); if (!o) return;
+    const u = liftUnit(), k = liftKind(EXM[o.id]), cur = o.w == null ? null : u === 'kg' ? o.w : o.w/LB, v = cur == null ? (+d.d > 0 ? liftGrid(k, u)[0] : null) : +d.d > 0 ? liftUp(cur, k, u) : liftDown(cur, k, u);
+    o.w = v == null ? null : liftKg(v); document.querySelectorAll(`[data-lift="${d.s === 'q' ? 'q' : 'w'}"][data-i="${+d.i}"]`).forEach(x => { x.value = liftVal(o.w); }); if (d.s === 'w') save();
+  },
+  lfeel: (d, el) => {
+    const o = liftSrc(d.s, d.i); if (!o || !LIFT_FEEL[d.f]) return;
+    if (d.s === 'q'){ o.f = o.f === d.f ? null : d.f; el.parentNode.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.f === o.f)); return; }
+    if (!liftSave(o.id, o.w, liftReps(o), o.sets, d.f)){ const m = $('#lifterr'); if (m){ m.textContent = 'Enter the weight first.'; m.style.color = 'var(--bad)'; } return; }
+    o.lw = 1; const x = liftFor(o.id, liftReps(o), o.sets); S.workout.ask = null; S.workout.saved = `Saved. Next time for ${EXM[o.id].name}: ${liftNum(x.v)} ${liftUnit()}.`; save(); render();
+  },
+  lskip: () => { const w = S.workout; if (!w || w.ask == null) return; w.items[w.ask].lw = 1; w.ask = null; save(); render(); },
+  liftset: d => {
+    const L = liftData();
+    if (d.v !== '1'){ L.on = false; if (L.adult === false) delete L.adult; save(); render(); return; }   // (asks again next time, in case that was a mistake or has changed)
+    if (L.on) return;
+    const go = adult => { L.on = true; L.adult = adult; save(); render(); };
+    if (L.adult != null) return go(L.adult);
+    modal({title:'Weight Suggestions', body:`<p style="margin-top:0">For dumbbell and gym lifts, Ascend will suggest a weight to try, then ask how it felt so the next suggestion fits you better.</p><p>These are estimates, not coaching. Stop if something hurts, and use a spotter or safety bars for heavy barbell lifts.</p><p class="muted" style="font-size:13px">Under 18, you won't get a calculated starting weight. Suggestions will come only from what you've lifted. Learn new lifts with a coach or another adult who knows them.</p>`,
+      btns:[{label:'I\'m under 18', fn:() => go(false)}, {label:'I\'m 18 or older', primary:true, fn:() => go(true)}]});
+  },
+  liftunit: d => { bodyData().unit = d.v === 'kg' ? 'kg' : 'lb'; BF = null; save(); render(); },
+  liftwipe: () => confirmBox('Delete saved weights?', '<p>The weights you\'ve entered for your lifts and your best weights will be removed. Everything else stays.</p>', 'Delete', () => { liftData().h = {}; save(); render(); }, true),
+  liftall: () => { liftAll = !liftAll; render(); }
+};
+const liftSwitch = () => `<div class="chips"><button class="chip ${liftOn() ? 'on' : ''}" data-a="liftset" data-v="1">On</button><button class="chip ${liftOn() ? '' : 'on'}" data-a="liftset" data-v="0">Off</button></div>`;
+function liftPanel(){
+  const L = liftData(), u = liftUnit(), n = Object.keys(L.h).length, bw = bodyLast(bodyData());
+  return `<div class="panel"><div class="h">Weight suggestions</div>${liftSwitch()}
+    <p class="muted" style="margin:8px 0 0;font-size:13px">Optional. Suggests a weight for dumbbell and gym lifts from your reps, sets and how each lift felt last time. It never changes XP, gold or stats.</p>
+    ${L.on ? `${L.adult && bw == null ? '<p style="margin:8px 0 0;font-size:13px">Add your weight in Body progress on the Log screen to get starting weights for new lifts.</p>' : ''}
+      <label>Units</label><div class="chips"><button class="chip ${u === 'lb' ? 'on' : ''}" data-a="liftunit" data-v="lb">Pounds</button><button class="chip ${u === 'kg' ? 'on' : ''}" data-a="liftunit" data-v="kg">Kilograms</button></div>
+      <label>Heaviest dumbbell you have <span class="muted">(${u}, optional)</span></label><input data-lmax="1" inputmode="decimal" maxlength="6" placeholder="No limit" value="${liftVal(L.max)}">` : ''}
+    ${n ? `<button class="full mt" data-a="liftwipe">Delete saved weights (${n})</button>` : ''}</div>`;
+}
+let liftAll = false;
+function liftBests(){
+  const h = S.lift && S.lift.h || {}, u = liftUnit(), L = Object.keys(h).filter(i => EXM[i] && liftKind(EXM[i]) && h[i].b && okLift(+h[i].b.w)).sort((a, b) => h[a].b.d < h[b].b.d ? 1 : h[a].b.d > h[b].b.d ? -1 : EXM[a].name < EXM[b].name ? -1 : 1);
+  if (!L.length) return '';
+  return `<div class="panel"><div class="h">Best weights</div>${(liftAll ? L : L.slice(0, 3)).map(i => `<div class="exi"><div class="grow">${esc(EXM[i].name)}<div class="muted" style="font-size:12px">${LIFT_OF[liftKind(EXM[i])]}</div></div><b class="num">${wTxt(+h[i].b.w, u)} × ${+h[i].b.r}</b></div>`).join('')}${L.length > 3 ? `<button class="sm mt" data-a="liftall">${liftAll ? 'Show less' : `Show all ${L.length}`}</button>` : ''}</div>`;
+}
+
 /* ================= TRAINING METRICS ================= */
 // S.train = {d:{day:{m:{muscle:sets}, min, g, q, s, r}}, pb:{exercise:{v, d}}, r}. For information only: never affects XP, gold or stats.
 // r = reps weighted by the share of bodyweight each one moves (rough published or estimated shares), so pounds follow the player's logged weight.
@@ -6339,7 +6503,7 @@ function pbPanel(){
   return `<div class="panel"><div class="h">Personal bests</div>
     ${L.length ? (pbAll ? L : L.slice(0, 3)).map(([id, x]) => `<div class="exi"><div class="grow">${esc(EXM[id].name)}<div class="muted" style="font-size:12px">${day(x.d)}</div></div><b class="num">${amountText(EXM[id].unit, x.v)}</b></div>`).join('') : '<p class="muted" style="margin:0">Your best single set of each bodyweight and timed exercise will show here.</p>'}
     ${L.length > 3 ? `<button class="sm mt" data-a="pball">${pbAll ? 'Show less' : `Show all ${L.length}`}</button>` : ''}
-  </div>`;
+  </div>${liftBests()}`;
 }
 const pbNews = ids => ids.length ? `<p style="color:var(--good);font-weight:700;margin:6px 0">New best: ${ids.slice(0, 2).map(id => `${esc(EXM[id].name)}, ${amountText(EXM[id].unit, S.train.pb[id].v)}`).join(' · ')}${ids.length > 2 ? ` +${ids.length - 2} more` : ''}</p>` : '';
 // One line under the graph: the trend and, when it makes sense, roughly when the goal would be reached.
@@ -6412,6 +6576,7 @@ function renderSettings(){
     <div class="chips"><button class="chip ${st.sound?'on':''}" data-a="sound" data-v="1">On</button><button class="chip ${!st.sound?'on':''}" data-a="sound" data-v="0">Off</button></div>
     <p class="muted" style="margin:8px 0 0;font-size:12px">The sound plays while the app is open. Turn off silent mode to hear it.</p>
   </div>
+  ${liftPanel()}
   ${gatesOnly() ? '' : `<div class="panel" style="${vacActive() ? 'border-color:#1f6f8b' : ''}">
     <div class="h" style="${vacActive() ? 'color:#67e8f9' : ''}">Vacation mode</div>
     ${vacActive() ? `<p style="margin-top:0">🏖 <b>On</b> since ${fmtDay(vacActive().from)}${vacActive().until ? ` · ends after ${fmtDay(vacActive().until)}` : ' · no end date'}</p>
@@ -6566,6 +6731,7 @@ const A = {
     }, true);
   },
   focus: d => { S.settings.focus = d.f; S.settings.muscles = []; if (S.draft && !S.draft.boss) generate(S.draft.rank); else { save(); render(); } },
+  ...LIFT_A,
   setsmode: d => { S.settings.setsMode = d.v; reapplyDraft(); },
   repsmode: d => { S.settings.repsMode = d.v; reapplyDraft(true); },
   greps: d => {
@@ -6843,6 +7009,7 @@ document.addEventListener('touchend', e => {
 document.addEventListener('touchcancel', () => { if (SW && SW.on) swGlide(false); SW = null; }, {passive:true});
 document.addEventListener('input', e => {
   const bf = e.target.dataset && e.target.dataset.bf;
+  liftInput(e.target);
   if (bf && BF){ BF[bf] = e.target.value; BF[bf === 'goal' ? 'dirtyG' : bf === 'w' ? 'dirtyW' : 'dirtyH'] = true; BF.err = ''; const er = $('#bferr'); if (er) er.hidden = true; }
   const ds = e.target.dataset || {};
   if (ds.ff && FF){ FF[ds.ff] = e.target.value; FF.dirty = true; }
