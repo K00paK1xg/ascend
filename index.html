@@ -293,7 +293,7 @@ const SHOP = [
    desc:'+30 seconds of rest between sets for one boss fight. Used up when the fight starts.', where:'Use it from a boss preview.'}
 ];
 // Bonus caps: all gear, sets, pets and rings together. Consumables are one-time and sit outside the cap.
-const APP_VERSION = '3.34.0';
+const APP_VERSION = '3.35.0';
 const XP_CAP = 30, GOLD_CAP = 40, REST_CAP = 40;
 const MYTHIC_LV = 100;
 const SHOPM = {}; SHOP.forEach(i => SHOPM[i.id] = i);
@@ -618,7 +618,7 @@ function addXP(n){
     const qr0 = questReps(peak, p.fit), qr1 = questReps(p.level, p.fit);
     const qu = S.settings.dist === 'mi' ? 'mi' : 'km', qd0 = kmIn(questKm(peak, p.fit), qu), qd1 = kmIn(questKm(p.level, p.fit), qu);
     const qup = [qr1 > qr0 ? `${qr0} → ${qr1} reps` : '', qd1 > qd0 ? `${qd0} → ${qd1} ${qu}` : ''].filter(Boolean);
-    if (qup.length) body += `<p class="center" style="margin:8px 0 0">Daily Quest increased: <b>${qup.join(' · ')}</b><br><span class="muted" style="font-size:13px">${qr1 === questReps(999, p.fit) && questKm(p.level, p.fit) === questKm(999, p.fit) ? 'That is the maximum. Starts' : 'Starts'} with your next quest.</span></p>`;
+    if (qup.length && !gatesOnly()) body += `<p class="center" style="margin:8px 0 0">Daily Quest increased: <b>${qup.join(' · ')}</b><br><span class="muted" style="font-size:13px">${qr1 === questReps(999, p.fit) && questKm(p.level, p.fit) === questKm(999, p.fit) ? 'That is the maximum. Starts' : 'Starts'} with your next quest.</span></p>`;
     const newKeys = grantKeys(p);
     if (newKeys){ const nb = bossAt(p.keysGranted); body += `<div class="center" style="margin-top:8px">${bossSVG(nb.id,64)}<p style="color:#ff9f43;font-weight:700;margin:4px 0">🗝 +${newKeys} Boss Key${newKeys>1?'s':''}</p><p class="muted" style="margin:0">${p.keysGranted > 100 ? 'A past boss returns for a rematch.' : `The <b style="color:${nb.color}">${nb.name}</b> awaits in the Gates tab.`}</p></div>`; log('key', `Earned ${newKeys} Boss Key${newKeys>1?'s':''}`, 0); }
     if (nr > oldRank){
@@ -646,7 +646,7 @@ function comebackStep(){   // a Daily Quest was completed
   p.level = c.lv; p.comeback = null; log('level', `Won back level ${p.level}`, 0);
   levelBackModal(`${COMEBACK_N} Daily Quests in a row. You won your level back.`);
 }
-const comebackLine = () => { const c = S.p.comeback; return c ? `<p style="color:var(--glow);margin:6px 0 0"><b>Comeback:</b> ${c.n} of ${COMEBACK_N} quests in a row to win back Level ${c.lv}</p>` : ''; };
+const comebackLine = () => { const c = S.p.comeback; return c && gatesOnly() ? `<p style="color:var(--glow);margin:6px 0 0"><b>Comeback:</b> earn enough XP to win back Level ${c.lv}</p>` : c ? `<p style="color:var(--glow);margin:6px 0 0"><b>Comeback:</b> ${c.n} of ${COMEBACK_N} quests in a row to win back Level ${c.lv}</p>` : ''; };
 function levelBackModal(msg){ modal({title:'System Notice', cls:'gold', body:`${avBig(150)}<div class="center"><div class="lv">Lv. ${S.p.level}</div><p>${msg}</p></div>`}); poseInModal('victory'); }
 function missWarning(){   // shown while the player is on a run of missed days
   const p = S.p, left = MISS_MAX - (p.missRun || 0); if (!(p.missRun >= 2) || left < 1 || p.missDrop || atFloor(p.level)) return '';
@@ -727,6 +727,48 @@ function claimQuest(silent){
   if (!silent) modal({title:'Quest Complete', cls:'gold', body:`<div class="center"><div class="big" style="color:var(--gold)">+${r.xp} XP</div><p>+1 STR · +1 AGI · +1 VIT</p><p class="muted" style="margin-bottom:4px">${questMath(r)}</p><p class="muted" style="margin-top:0">Streak: ${p.streak} day${p.streak===1?'':'s'}</p></div>`});
   addXP(r.xp); comebackStep();
 }
+/* ================= GATES ONLY MODE ================= */
+// S.settings.mode === 'gates': no Daily Quest, streak, missed-day penalty or level loss. Gates, bosses and rivals pay exactly the same as always.
+const MODE_WAIT = 7;   // days before switching to Gates Only again after leaving it, so it can't be flipped on just to dodge a penalty
+const gatesOnly = () => !!(S.p && S.settings.mode === 'gates');
+function modeWait(){ const d = S.p.modeBack; if (!d) return 0; const n = daysBetween(d, todayStr()); return n < 0 ? 0 : Math.max(0, MODE_WAIT - n); }
+function setMode(m){
+  const p = S.p, today = todayStr(); if ((m === 'gates') === gatesOnly()) return;
+  if (m === 'gates'){
+    if (modeWait()) return;
+    rollover();   // settle any days already missed first
+    if (S.quest && !S.quest.claimed && !S.quest.skipped && questComplete(S.quest)) claimQuest(true);
+    if (vacActive()) endVacation();
+    p.modeOn = {date:today, streak:p.streak, run:p.missRun || 0, drop:!!p.missDrop}; p.streak = 0; p.missRun = 0; p.missDrop = false;
+    S.settings.mode = 'gates'; log('mode', 'Switched to Gates Only', 0);
+  } else {
+    S.settings.mode = 'daily';
+    const same = p.modeOn && p.modeOn.date === today && S.quest && S.quest.date === today;   // changed their mind the same day: everything goes back as it was
+    if (same){ p.streak = Math.max(p.streak, p.modeOn.streak || 0); p.missRun = p.modeOn.run || 0; p.missDrop = !!p.modeOn.drop; }
+    else { p.missRun = 0; p.missDrop = false; if (!S.quest || S.quest.date !== today) S.quest = newQuest(today); S.quest.free = true; p.modeBack = today; }   // the first quest back is a bonus: no penalty if it isn't finished
+    delete p.modeOn; log('mode', 'Switched to Daily Quests', 0);
+  }
+  save(); render();
+}
+function modePanel(){
+  const on = gatesOnly(), w = modeWait();
+  return `<div class="panel">
+    <div class="h">How you play</div>
+    <div class="chips"><button class="chip ${on ? '' : 'on'}" data-a="setmode" data-m="daily" aria-pressed="${!on}">Daily Quests</button><button class="chip ${on ? 'on' : ''}" data-a="setmode" data-m="gates" aria-pressed="${on}" ${!on && w ? 'disabled' : ''}>Gates Only</button></div>
+    <p class="muted" style="margin:10px 0 0;font-size:13px">${on ? 'No Daily Quest, streak or missed-day penalties. Level up with Gates, bosses and rivals whenever you like.' : 'A quest every day, with a streak bonus and a penalty for missed days, plus Gates, bosses and rivals. Prefer no daily requirement? Choose Gates Only.'}</p>
+    ${!on && w ? `<p class="muted" style="margin:6px 0 0;font-size:13px">You can switch to Gates Only again in ${w} day${w === 1 ? '' : 's'}.</p>` : ''}
+  </div>`;
+}
+function modeAsk(m){
+  if ((m === 'gates') === gatesOnly()) return;
+  if (m === 'gates'){
+    if (modeWait()) return;
+    confirmBox('Switch to Gates Only?', `<ul style="margin:0;padding-left:20px;line-height:1.5"><li>No Daily Quest, and no penalties for days off.</li><li>You level up with Gates, bosses and rivals. They pay the same as now.</li><li>You won't get Daily Quest XP or stats, so leveling is slower unless you do more Gates.</li>${S.p.streak ? `<li>Your ${S.p.streak}-day streak ends. Your best streak stays on record.</li>` : ''}${vacActive() ? '<li>Vacation mode ends.</li>' : ''}</ul><p class="muted" style="margin-bottom:0">Your level, gear and progress stay. You can switch back any time.</p>`, 'Switch', () => setMode('gates'));
+  } else {
+    const same = S.p.modeOn && S.p.modeOn.date === todayStr();
+    confirmBox('Switch to Daily Quests?', same ? '<p>You switched today, so everything goes back to how it was, including your streak and today\'s quest.</p>' : `<p>Daily Quests, streaks and missed-day penalties come back.</p><p>Today's quest is optional. From tomorrow, a missed quest costs XP.</p><p class="muted" style="margin-bottom:0">After this, you'll need to wait ${MODE_WAIT} days before choosing Gates Only again.</p>`, 'Switch', () => setMode('daily'));
+  }
+}
 /* ================= VACATION ================= */
 // Ranges of days (YYYY-MM-DD, inclusive) when missed Daily Quests carry no penalty.
 function vacList(){ return S.vacations || (S.vacations = []); }
@@ -737,7 +779,7 @@ function vacAutoEnd(){
   if (a && a.until && todayStr() > a.until){ a.to = a.until; log('vacation', 'Vacation mode ended', 0); save(); }
 }
 function startVacation(until){
-  if (vacActive()) return;
+  if (vacActive() || gatesOnly()) return;
   vacList().push({from:todayStr(), to:null, until:until || null});
   log('vacation', until ? `Vacation mode on until ${fmtDay(until)}` : 'Vacation mode on', 0); save(); render();
 }
@@ -762,6 +804,7 @@ const fmtDay = d => parseDay(d).toLocaleDateString(undefined, {month:'short', da
 function rollover(){
   if (!S.p) return;
   vacAutoEnd();
+  if (gatesOnly()) return;
   const today = todayStr();
   if (!S.quest){ S.quest = newQuest(today); save(); return; }
   if (S.quest.date === today) return;
@@ -769,7 +812,7 @@ function rollover(){
   if (gap < 0){ S.quest = newQuest(today); save(); return; } // clock moved back
   const known = S.p.missRun !== undefined; let missed = 0;
   const qd = S.quest.date, base = parseDay(qd);
-  if (!S.quest.claimed && !S.quest.skipped){ if (questComplete(S.quest)) claimQuest(true); else if (!isVacDay(qd)) missed++; }
+  if (!S.quest.claimed && !S.quest.skipped){ if (questComplete(S.quest)) claimQuest(true); else if (!isVacDay(qd) && !S.quest.free) missed++; }
   else if (S.quest.skipped){ S.p.missRun = 0; S.p.missDrop = false; }
   for (let i = 1; i < gap; i++){            // days the app wasn't opened at all
     const d = todayStr(new Date(base.getFullYear(), base.getMonth(), base.getDate() + i));
@@ -789,7 +832,7 @@ function rollover(){
     if (p.missRun >= MISS_MAX && !p.missDrop){ p.missDrop = true; dropped = dropLevel(); kept = !dropped && p.level > 1; }   // once per run of missed days
     const warn = missWarning();
     modal({title:dropped ? 'Level Lost' : 'Penalty', cls:'bad', body:`<p>You failed to complete <b>${missed}</b> Daily Quest${missed>1?'s':''}.</p><p><b style="color:var(--bad)">−${lost} XP</b>${hadStreak?` · ${hadStreak}-day streak lost`:''}</p>${blocked?`<p>🛡 Your armor blocked <b style="color:var(--good)">${blocked} XP</b>.</p>`:''}${dropped ? `<div class="center" style="margin:10px 0"><span class="muted" style="font-size:20px">Lv. ${dropped}</span> <span class="muted">→</span> <b style="font-size:26px">Lv. ${p.level}</b></div><p>You missed ${MISS_MAX} or more Daily Quests in a row, so you lost a level.</p><p><b style="color:var(--glow)">Win it back:</b> complete your Daily Quest ${COMEBACK_N} days in a row.</p>`
-      : kept ? `<p>You missed ${MISS_MAX} or more in a row, but Level ${p.level} is protected, so you keep it.</p>` : warn ? `<p style="color:#ff9f43"><b>${warn}</b></p>` : ''}<p class="muted" style="font-size:13px">Going away or not feeling well? Vacation mode in Settings pauses this.</p>`});
+      : kept ? `<p>You missed ${MISS_MAX} or more in a row, but Level ${p.level} is protected, so you keep it.</p>` : warn ? `<p style="color:#ff9f43"><b>${warn}</b></p>` : ''}<p class="muted" style="font-size:13px">Going away or not feeling well? Vacation mode in Settings pauses this. Prefer no daily requirement at all? Try Gates Only, also in Settings.</p>`});
   }
   S.quest = newQuest(today);
   save();
@@ -1810,7 +1853,7 @@ function fxLines(e){
   if (e.gold) out.push(`◉ +${e.gold}% gold`);
   return out;
 }
-const goldNote = id => GEAR_FX[id] && GEAR_FX[id].gold ? '<div class="muted" style="font-size:11.5px;margin-top:2px">Doesn\'t raise the Relentless bonus</div>' : '';
+const goldNote = id => { const e = GEAR_FX[id], n = t => `<div class="muted" style="font-size:11.5px;margin-top:2px">${t}</div>`; return !e ? '' : (e.gold ? n('Doesn\'t raise the Relentless bonus') : '') + (gatesOnly() && (e.pen || e.qxp) ? n(`${e.pen && e.qxp ? 'Quest penalty and Daily Quest XP bonuses do' : e.pen ? 'Quest penalty bonus does' : 'Daily Quest XP bonus does'} nothing in Gates Only`) : ''); };
 const fxText = id => GEAR_FX[id] ? fxLines(GEAR_FX[id]).join(' · ') : '';
 function applyDmg(it, pct){
   if (it.fin || !pct) return it.target;
@@ -1830,12 +1873,12 @@ function setsPanel(full){
       ${S0.tiers.map(t => `<div style="font-size:12px;${x.worn >= t[0] ? 'color:var(--glow)' : 'color:var(--dim)'}">${t[0]} pieces: ${fxLines(t[1]).join(' · ')}${t[0] === S0.pieces.length ? ' · set glow' : ''}</div>`).join('')}</div>`; }).join('')}</div>`;
 }
 function powerPanel(){
-  const fx = gearFX(), lines = fxLines(fx);
+  const fx = gearFX(), lines = fxLines(gatesOnly() ? Object.assign({}, fx, {pen:0, qxp:0}) : fx);
   return `<div class="panel"><div class="row between"><div class="h" style="margin:0">Power</div><button class="sm" data-a="tab" data-t="shop">Gear</button></div>
     ${lines.length ? `<div class="chips mt">${lines.map(l => `<span class="tag" style="text-transform:none;letter-spacing:0;font-size:12.5px;color:var(--text);padding:5px 8px">${l}</span>`).join('')}</div>`
     : `<p class="muted" style="margin:8px 0 0">No gear bonuses yet. Weapons weaken bosses, armor protects you, and capes, auras and headgear boost your rewards.</p>`}
     ${setsPanel(false)}
-    <p class="muted" style="font-size:12px;margin:8px 0 0">Bonus caps: +${XP_CAP}% XP (each source) · +${GOLD_CAP}% gold · −30% boss reps · +${REST_CAP}s boss rest · −60% quest penalty.${fx.gold ? ' Gold bonuses don\'t raise the Relentless bonus.' : ''}${fx.rawxp > XP_CAP || fx.rawgold > GOLD_CAP || fx.rawrest > REST_CAP ? ` <b style="color:#ff9f43">You've hit a cap; extra bonus is wasted.</b>` : ''}</p></div>`;
+    <p class="muted" style="font-size:12px;margin:8px 0 0">Bonus caps: +${XP_CAP}% XP (each source) · +${GOLD_CAP}% gold · −30% boss reps · +${REST_CAP}s boss rest${gatesOnly() ? '' : ' · −60% quest penalty'}.${fx.gold ? ' Gold bonuses don\'t raise the Relentless bonus.' : ''}${fx.rawxp > XP_CAP || fx.rawgold > GOLD_CAP || fx.rawrest > REST_CAP ? ` <b style="color:#ff9f43">You've hit a cap; extra bonus is wasted.</b>` : ''}</p></div>`;
 }
 
 /* ================= TIMERS / AUDIO / WAKE LOCK ================= */
@@ -4309,8 +4352,9 @@ function render(){
   document.body.classList.remove('noNav');
   const p = S.p, r = rankIdx(p.level);
   top.innerHTML = `<div class="logo">ASCEND</div><div class="row" style="gap:6px"><div class="pill" style="color:var(--gold);border-color:#5a4a1f">${COIN} ${p.gold.toLocaleString()}</div>${vacActive() ? '<div class="pill" style="color:#67e8f9;border-color:#1f6f8b" title="Vacation mode">🏖</div>' : ''}<div class="pill">Lv ${p.level} · <b style="color:${RANK_COLORS[r]}">${RANKS[r]}</b></div></div>`;
+  if (gatesOnly() && tab === 'quest') tab = 'status';
   const questDot = S.quest && !S.quest.claimed && !S.quest.skipped && !onVacation();
-  nav.innerHTML = [['status','Status'],['quest','Quest'],['gates',S.workout?'In Gate':S.cool?'Cool-down':'Gates'],['shop','Shop'],['log','Log'],['settings','Settings']]
+  nav.innerHTML = [['status','Status'],['quest','Quest'],['gates',S.workout?'In Gate':S.cool?'Cool-down':'Gates'],['shop','Shop'],['log','Log'],['settings','Settings']].filter(([k]) => tabOrder().includes(k))
     .map(([k,l]) => `<button data-a="tab" data-t="${k}" class="${tab===k||(tab==='avatar'&&k==='status')?'on':''}">${ICON[k]}${k==='quest'&&questDot?'<span class="dot"></span>':''}${l}</button>`).join('');
   const fn = pageFn();
   // Keep horizontal chip rows (Shop tabs, Library filters...) where the player left them across re-renders.
@@ -4328,12 +4372,14 @@ function render(){
   rivalCheck();
 }
 
+const MODE_NOTE = {daily:'A short workout every day, with streaks and a penalty for missed days, plus Gates and bosses. The fastest way to level up.', gates:'No daily requirement, streaks or penalties. Work out when you want and level up with Gates, bosses and rivals. You can change this in Settings.'};
+let introMode = 'daily';
 function renderIntro(){
   if (introStep === 0) return `
     <div class="panel sys mt" style="margin-top:18vh">
       <div class="h">System Notice</div>
       <p style="font-size:18px;line-height:1.5">You have met the conditions to become a <b>Player</b>.</p>
-      <p class="muted">Complete Daily Quests and clear Gates to level up. Failing a Daily Quest carries a penalty.</p>
+      <p class="muted">Complete Daily Quests and clear Gates to level up. Failing a Daily Quest carries a penalty. Prefer no daily requirement? You can choose Gates Only next.</p>
       <p style="font-size:17px">Will you accept?</p>
       <div class="row mt"><button class="full primary" data-a="intro1">Accept</button></div>
     </div>`;
@@ -4346,7 +4392,10 @@ function renderIntro(){
       <div class="chips" id="gchips"><button class="chip on" data-a="pickg" data-g="m">Male</button><button class="chip" data-a="pickg" data-g="f">Female</button></div>
       <label>Current fitness</label>
       <div class="chips" id="fitchips">${FIT_LABELS.map((l,i) => `<button class="chip ${i===0?'on':''}" data-a="pickfit" data-i="${i}">${l}</button>`).join('')}</div>
-      <p class="muted mt">This sets your starting Daily Quest size and workout volume. Quests grow as you level up.</p>
+      <p class="muted" style="margin:8px 0 0;font-size:13px">Sets how hard your workouts are, including the Daily Quest.</p>
+      <label>How you want to play</label>
+      <div class="chips" id="modechips"><button class="chip ${introMode === 'daily' ? 'on' : ''}" data-a="pickmode" data-m="daily">Daily Quests</button><button class="chip ${introMode === 'gates' ? 'on' : ''}" data-a="pickmode" data-m="gates">Gates Only</button></div>
+      <p class="muted" id="modenote" style="margin:8px 0 0;font-size:13px">${MODE_NOTE[introMode]}</p>
       <button class="full primary mt" data-a="register">Begin</button>
       <p class="muted mt" style="font-size:12px">This app gives general fitness activities, not medical advice. Check with a doctor before starting a new exercise routine.</p>
     </div>`;
@@ -4355,7 +4404,8 @@ function renderIntro(){
 function renderStatus(){
   const p = S.p, r = rankIdx(p.level), need = xpNeeded(p.level);
   const next = r < 5 ? `Next rank (${RANKS[r+1]}) at Lv ${RANK_MIN_LEVEL[r+1]}` : 'Highest rank reached';
-  const q = S.quest, qDone = q ? q.tasks.filter(t => t.done >= t.target).length : 0;
+  const gd = trainData().d, gCount = i => (gd[dayAgo(i)] || {}).g || 0, gToday = gCount(0), gWeek = [0,1,2,3,4,5,6].reduce((a, i) => a + gCount(i), 0);
+  const q = gatesOnly() ? null : S.quest, qDone = q ? q.tasks.filter(t => t.done >= t.target).length : 0;
   return `
   <div class="panel sys">
     <div class="h">Status</div>
@@ -4382,8 +4432,9 @@ function renderStatus(){
   ${codexPanel()}
   <div class="panel">
     <div class="h">Today</div>
-    <div class="row between"><span>Daily Quest</span><b class="${q&&(q.claimed||q.skipped)?'done':''}">${q&&q.claimed?'Complete ✓':q&&q.skipped?'Skipped (Red Potion)':onVacation()?'🏖 Paused (vacation)':`${qDone}/4 tasks`}</b></div>
-    <div class="row between mt"><span>Streak</span><b>${p.streak} day${p.streak===1?'':'s'} <span class="muted">(best ${p.best})</span></b></div>
+    ${gatesOnly() ? `<div class="row between"><span>Workouts today</span><b class="${gToday ? 'done' : ''}">${gToday}</b></div>
+    <div class="row between mt"><span>Last 7 days</span><b>${gWeek} workout${gWeek === 1 ? '' : 's'}</b></div>` : `<div class="row between"><span>Daily Quest</span><b class="${q&&(q.claimed||q.skipped)?'done':''}">${q&&q.claimed?'Complete ✓':q&&q.skipped?'Skipped (Red Potion)':onVacation()?'🏖 Paused (vacation)':q&&q.free?`${qDone}/4 tasks (optional today)`:`${qDone}/4 tasks`}</b></div>
+    <div class="row between mt"><span>Streak</span><b>${p.streak} day${p.streak===1?'':'s'} <span class="muted">(best ${p.best})</span></b></div>`}
     <div class="row between mt"><span>Boss Keys</span><b style="color:${p.bossQueue.length?'#ff9f43':'var(--dim)'}">🗝 ${p.bossQueue.length}</b></div>
     <div class="row mt" style="gap:8px">
       ${onVacation()?`<button class="grow" data-a="tab" data-t="settings">🏖 On vacation · Settings</button>`:q&&!q.claimed&&!q.skipped?`<button class="grow primary" data-a="tab" data-t="quest">Open Daily Quest</button>`:''}
@@ -4424,7 +4475,7 @@ function renderQuest(){
   <div class="panel">
     <div class="row between"><span class="muted">Reward</span><b style="color:var(--gold)">+${r.xp} XP · +1 all stats</b></div>
     ${q.claimed || q.skipped ? '' : `<p class="muted" style="margin:6px 0 0">${questMath(r)}</p>`}
-    ${vac ? '' : `<p class="muted" style="margin:6px 0 0">Warning: an unfinished quest at midnight costs ${Math.round(PENALTY_FRAC*100*(1 - gearFX().pen/100))}% of this level's XP${gearFX().pen?` (armor −${gearFX().pen}%)`:''} and resets your streak. Miss ${MISS_MAX} in a row and you lose a level.</p>${missWarning() ? `<p style="color:#ff9f43;margin:6px 0 0"><b>${missWarning()}</b></p>` : ''}${comebackLine()}`}
+    ${q.free && !vac ? '<p class="muted" style="margin:6px 0 0">Today\'s quest is optional, with no penalty. Daily Quests count from tomorrow.</p>' : vac ? '' : `<p class="muted" style="margin:6px 0 0">Warning: an unfinished quest at midnight costs ${Math.round(PENALTY_FRAC*100*(1 - gearFX().pen/100))}% of this level's XP${gearFX().pen?` (armor −${gearFX().pen}%)`:''} and resets your streak. Miss ${MISS_MAX} in a row and you lose a level.</p>${missWarning() ? `<p style="color:#ff9f43;margin:6px 0 0"><b>${missWarning()}</b></p>` : ''}${comebackLine()}`}
     <button class="full primary mt" data-a="claim" ${complete?'':'disabled'}>${complete?'Claim reward':'Complete all tasks to claim'}</button>
   </div>
   ${complete ? '' : `<div class="panel"><div class="row">${itemSVG('red',28)}<div class="grow"><b>Red Potion</b> <span class="muted">× ${pots}</span><div class="muted" style="font-size:12px">Skip today's quest with no penalty.</div></div>
@@ -4684,13 +4735,13 @@ function renderShop(){
   const cats = [['items','Items'],...SLOTS,['scene','Scenes']];
   let list = '';
   if (shopCat === 'items'){
-    list = `<p class="muted" style="font-size:12px;margin:0 0 10px">One boost per workout: an Elixir for a Gate, or a Gold Charm or Smelling Salts for a boss fight.</p>` + SHOP.map(it => { const own = p.items[it.id] || 0, can = p.gold >= it.price; return `
+    list = `<p class="muted" style="font-size:12px;margin:0 0 10px">One boost per workout: an Elixir for a Gate, or a Gold Charm or Smelling Salts for a boss fight.</p>` + SHOP.map(it => { const own = p.items[it.id] || 0, off = gatesOnly() && ['red','blue'].includes(it.id), can = !off && p.gold >= it.price; return `
     <div class="panel">
       <div class="row" style="align-items:flex-start">
         <div style="filter:drop-shadow(0 0 10px ${it.color}88)">${itemSVG(it.id,40)}</div>
         <div class="grow"><b style="font-size:17px">${it.name}</b><div class="muted" style="font-size:13px;margin:4px 0">${it.desc} <span style="color:var(--text)">${it.where}</span></div><div class="muted" style="font-size:12px">Owned: <b style="color:var(--text)">${own}</b></div></div>
       </div>
-      <button class="full mt ${can?'primary':''}" data-a="buy" data-id="${it.id}" ${can?'':'disabled'}>${COIN} ${it.price} · ${can?'Buy':`Need ${it.price - p.gold} more gold`}</button>
+      <button class="full mt ${can?'primary':''}" data-a="buy" data-id="${it.id}" ${can?'':'disabled'}>${COIN} ${it.price} · ${can?'Buy':off?'Not needed in Gates Only':`Need ${it.price - p.gold} more gold`}</button>
     </div>`; }).join('');
   } else if (shopCat === 'scene'){
     list = `<p class="muted" style="font-size:12px;margin:0 0 10px">Scenes are cosmetic backgrounds for your avatar. No bonuses.</p>` + SCENES.filter(x => !x.secret || sceneOwned(x.id)).map(x => {
@@ -5867,6 +5918,7 @@ function renderSettings(){
     <label>Fitness level <span class="muted">(applies from the next quest / Gate)</span></label>
     <div class="chips">${FIT_LABELS.map((l,i) => `<button class="chip ${p.fit===i?'on':''}" data-a="setfit" data-i="${i}">${l}</button>`).join('')}</div>
   </div>
+  ${modePanel()}
   <div class="panel">
     <div class="h">Workout</div>
     <label style="margin-top:0">Rest between sets</label>
@@ -5877,7 +5929,7 @@ function renderSettings(){
     <div class="chips"><button class="chip ${st.sound?'on':''}" data-a="sound" data-v="1">On</button><button class="chip ${!st.sound?'on':''}" data-a="sound" data-v="0">Off</button></div>
     <p class="muted" style="margin:8px 0 0;font-size:12px">The sound plays while the app is open. Turn off silent mode to hear it.</p>
   </div>
-  <div class="panel" style="${vacActive() ? 'border-color:#1f6f8b' : ''}">
+  ${gatesOnly() ? '' : `<div class="panel" style="${vacActive() ? 'border-color:#1f6f8b' : ''}">
     <div class="h" style="${vacActive() ? 'color:#67e8f9' : ''}">Vacation mode</div>
     ${vacActive() ? `<p style="margin-top:0">🏖 <b>On</b> since ${fmtDay(vacActive().from)}${vacActive().until ? ` · ends after ${fmtDay(vacActive().until)}` : ' · no end date'}</p>
       <p class="muted" style="font-size:13px">The Daily Quest, Gates and boss battles are paused. Missed days cost no XP and don't break your streak. The day you end vacation counts as a normal day.</p>
@@ -5885,7 +5937,7 @@ function renderSettings(){
     : `<p class="muted" style="margin-top:0;font-size:13px">Going away or need a break? Vacation mode pauses the Daily Quest, Gates and boss battles. Missed days cost no XP and don't reset your streak, starting with the day you turn it on.</p>
       <button class="full" data-a="vacstart">Start vacation</button>`}
     ${vacList().filter(v => v.to).length ? `<p class="muted" style="font-size:12px;margin:10px 0 0">Past breaks: ${vacList().filter(v => v.to).slice(-3).map(v => `${fmtDay(v.from)}–${fmtDay(v.to)}`).join(', ')}</p>` : ''}
-  </div>
+  </div>`}
   <div class="panel">
     <div class="h">Save data</div>
     <p class="muted" style="margin-top:0">Everything is stored only on this iPhone. Back up your save now and then, especially before deleting the app icon.</p>
@@ -5981,14 +6033,17 @@ const A = {
     });
   },
   intro1: () => { introStep = 1; render(); setTimeout(() => $('#nm') && $('#nm').focus(), 50); },
+  pickmode: d => { introMode = d.m === 'gates' ? 'gates' : 'daily'; document.querySelectorAll('#modechips .chip').forEach(c => c.classList.toggle('on', c.dataset.m === introMode)); $('#modenote').textContent = MODE_NOTE[introMode]; },
+  setmode: d => modeAsk(d.m),
   pickfit: d => { introFit = +d.i; document.querySelectorAll('#fitchips .chip').forEach((c,i) => c.classList.toggle('on', i === introFit)); },
   register: () => {
     const name = ($('#nm').value || '').trim() || 'Player';
     S.p = {name, fit:introFit, level:1, xp:0, peak:1, missRun:0, stats:{STR:10,AGI:10,VIT:10}, points:0, streak:0, best:0, totalXP:0, gold:0, goldEarned:0, items:{red:0}, avatar:defaultAvatar(introG), owned:{}, bossKeys:0, bossQueue:[], keysGranted:0, trained:{STR:0,AGI:0,VIT:0}, trainedUL:{upper:0,lower:0}, assigned:{STR:0,AGI:0,VIT:0}, bossWins:{}, created:Date.now()};
-    S.quest = newQuest(todayStr());
+    S.settings.mode = introMode; S.quest = newQuest(todayStr()); if (introMode === 'gates') S.quest.free = true;
     log('level', 'Became a Player', 0);
     save(); tab = 'status'; render();
-    modal({title:'System Notice', body:`<p>Welcome, <b>${esc(name)}</b>.</p><p>Your first <b>Daily Quest</b> has arrived. Complete it before midnight.</p>`, btns:[{label:'View quest', primary:true, fn:() => { tab='quest'; render(); }}]});
+    if (gatesOnly()) modal({title:'System Notice', body:`<p>Welcome, <b>${esc(name)}</b>.</p><p>The first <b>Gate</b> is open. Enter whenever you're ready.</p>`, btns:[{label:'Later'}, {label:'View Gates', primary:true, fn:() => { tab='gates'; gatesView='quick'; render(); }}]});
+    else modal({title:'System Notice', body:`<p>Welcome, <b>${esc(name)}</b>.</p><p>Your first <b>Daily Quest</b> has arrived. Complete it before midnight.</p>`, btns:[{label:'View quest', primary:true, fn:() => { tab='quest'; render(); }}]});
   },
   alloc: d => { if (S.p.points > 0){ S.p.points--; S.p.stats[d.s]++; S.p.assigned[d.s] = (S.p.assigned[d.s] || 0) + 1; save(); render(); } },
   qadd: d => {
@@ -6006,7 +6061,7 @@ const A = {
   checkupdate: () => checkForUpdate(true),
   claim: () => { if (onVacation()) return; claimQuest(false); save(); render(); },
   buy: d => {
-    const it = SHOPM[d.id], p = S.p; if (!it || p.gold < it.price) return;
+    const it = SHOPM[d.id], p = S.p; if (!it || p.gold < it.price || (gatesOnly() && ['red','blue'].includes(it.id))) return;
     confirmBox('Buy ' + it.name + '?', `<p>${it.desc}</p><p>Cost: <b style="color:var(--gold)">${it.price} gold</b> · You have ${p.gold}</p>`, 'Buy', () => {
       if (p.gold < it.price) return;
       p.gold -= it.price; p.items[it.id] = (p.items[it.id] || 0) + 1;
@@ -6202,7 +6257,7 @@ document.addEventListener('click', e => {
 // On a main page, swipe left or right for the next or previous tab. On a sub-page, swipe right to go back.
 // The page follows the finger with its neighbor beside it, then glides into place (or back) on release.
 // Never during a Gate, boss fight or cool-down, or in a form being filled in, so nothing is left by accident.
-const TAB_ORDER = ['status','quest','gates','shop','log','settings'];
+const tabOrder = () => ['status','quest','gates','shop','log','settings'].filter(t => t !== 'quest' || !gatesOnly());
 function swipeTo(dir){   // dir: 1 = next (finger moves left), -1 = previous / back. A function that changes the page state, 'edge' when there's no page that way, or null when swiping is off.
   if (!S.p || MQ.length) return null;
   const back = fn => dir < 0 ? fn : 'edge';
@@ -6223,8 +6278,8 @@ function swipeTo(dir){   // dir: 1 = next (finger moves left), -1 = previous / b
     if ((gatesView === 'builder' && PE) || (gatesView === 'create' && CE)) return null;
     if (gatesView !== 'quick') return back(() => { gatesView = gatesView === 'library' && LIBCTX.mode === 'plan' ? 'builder' : 'quick'; LIBCTX = {mode:'browse'}; });
   }
-  const t = TAB_ORDER[TAB_ORDER.indexOf(tab) + dir];
-  return !TAB_ORDER.includes(tab) ? null : t ? () => { tab = t; bodyView = bodyEdit = foodView = foodEdit = foodLib = foodRec = false; foodDay = null; BF = FF = null; if (t === 'gates') gatesView = 'quick'; } : 'edge';
+  const T0 = tabOrder(), t = T0[T0.indexOf(tab) + dir];
+  return !T0.includes(tab) ? null : t ? () => { tab = t; bodyView = bodyEdit = foodView = foodEdit = foodLib = foodRec = false; foodDay = null; BF = FF = null; if (t === 'gates') gatesView = 'quick'; } : 'edge';
 }
 // The page a swipe would lead to, drawn without leaving the current one.
 function peekHTML(to){
