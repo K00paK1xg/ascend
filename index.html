@@ -110,6 +110,7 @@ nav#tabs .dot{position:absolute;margin-left:18px;width:8px;height:8px;border-rad
 select.rcu{flex:1;min-width:0;width:auto;padding:8px 6px;text-overflow:ellipsis}
 input.rcin{width:72px;flex:none;text-align:center;padding:8px 4px}
 .catgrid.flhi{grid-template-columns:repeat(3,1fr);margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.gwp{display:inline-flex;gap:4px}.gwp i{width:16px;height:7px;border-radius:4px;background:#071020;border:1px solid var(--line)}.gwp i.on{background:var(--good);border-color:var(--good)}
 .flb{color:var(--glow);font-size:13px}
 .fll{color:var(--glow);margin:14px 0 0}.fll:first-child{margin-top:0}
 #flmsg{position:sticky;top:calc(env(safe-area-inset-top) + 6px);z-index:3}#flmsg p{margin:0 0 8px;padding:10px 12px;background:#0f1e3a;border:1px solid var(--good);border-radius:10px;color:var(--good);font-weight:700;font-size:14px}
@@ -200,7 +201,7 @@ input.rcin{width:72px;flex:none;text-align:center;padding:8px 4px}
 .tagrow{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
 .tagrow:empty{display:none}
 .exi .sm{flex:none}
-.mbox.secret{border-color:#ff2d55;box-shadow:0 0 40px #ff2d5555}
+.mbox.secret{border-color:var(--bt,#ff2d55);box-shadow:0 0 34px -8px var(--bt,#ff2d55)}
 .qminus{color:#ff8fa3;border-color:#5b1f2a}
 .scenegrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .scenebtn{padding:4px;display:flex;flex-direction:column;gap:4px;font-size:12px;border-radius:12px}
@@ -293,7 +294,7 @@ const SHOP = [
    desc:'+30 seconds of rest between sets for one boss fight. Used up when the fight starts.', where:'Use it from a boss preview.'}
 ];
 // Bonus caps: all gear, sets, pets and rings together. Consumables are one-time and sit outside the cap.
-const APP_VERSION = '3.36.0';
+const APP_VERSION = '3.39.0';
 const XP_CAP = 30, GOLD_CAP = 40, REST_CAP = 40;
 const MYTHIC_LV = 100;
 const SHOPM = {}; SHOP.forEach(i => SHOPM[i.id] = i);
@@ -695,6 +696,20 @@ function checkSecret(){
     btns:[{label:'Later'}, {label:'Go to Gates', primary:true, fn:() => { tab = 'gates'; gatesView = 'quick'; render(); }}]});
 }
 function blueAvailable(){ const p = S.p; return p && p.lostStreak > 0 && p.lostStreakOn && daysBetween(p.lostStreakOn, todayStr()) <= 7; }
+// Hidden challenge for Gates Only (once per player): fully clear two Gates of your current rank or higher in one day, from D-Rank up, without cutting the workout down. Never hinted at beforehand.
+function gateSecret(w){
+  const p = S.p, r = rankIdx(w.atLv || p.level); if (!gatesOnly() || p.gateFound || r < 1 || w.practice || w.boss || w.rival) return;
+  if (RANKS.indexOf(w.rank) < r || workRatio(w) < 0.74) return;   // an untouched Gate never scores below 0.75, whatever the rank or sets setting
+  const d = todayStr(), g = p.gkDay && p.gkDay.d === d ? p.gkDay : (p.gkDay = {d, n:0});
+  if (++g.n < 2) return;
+  delete p.gkDay; p.gateFound = true; p.gateKeys = (p.gateKeys || 0) + 1;
+  const B = GATEKEEPER; log('key', 'Two Gates in one day: earned a Jade Key', 0);
+  modal({title:'Something Opened', cls:'secret', tint:B.color, body:`<div class="center">${bossSVG(B.id,110)}
+    <p style="font-size:17px;margin:6px 0">You cleared <b style="color:${B.color}">two Gates</b> at full strength in one day.</p>
+    <p style="color:${B.color};font-weight:800;margin:4px 0">🗝 +1 Jade Key</p>
+    <p class="muted" style="font-size:13px">A Gate that was never on the list has appeared. <b style="color:var(--text)">${B.name}</b> now waits in the Gates tab. There's no rush: rest first. The key keeps.</p></div>`,
+    btns:[{label:'Later'}, {label:'Go to Gates', primary:true, fn:() => { if (S.workout) return; tab = 'gates'; gatesView = 'quick'; render(); }}]});
+}
 // Secret rewards: granted once, revealed only when earned.
 function grantSecret(id, why){
   const p = S.p, g = GEARM[id]; if (!g || p.owned[id]) return;
@@ -731,7 +746,39 @@ function claimQuest(silent){
 // S.settings.mode === 'gates': no Daily Quest, streak, missed-day penalty or level loss. Gates, bosses and rivals pay exactly the same as always.
 const MODE_WAIT = 7;   // days before switching to Gates Only again after leaving it, so it can't be flipped on just to dodge a penalty
 const gatesOnly = () => !!(S.p && S.settings.mode === 'gates');
-function modeWait(){ const d = S.p.modeBack; if (!d) return 0; const n = daysBetween(d, todayStr()); return n < 0 ? 0 : Math.max(0, MODE_WAIT - n); }
+// Gate streak (Gates Only): work out on GW_DAYS different days, Monday to Sunday, to add a week. Each week adds GW_STEP% Gate XP, up to GW_MAX%. A missed week ends it; nothing else is lost.
+const GW_DAYS = 3, GW_STEP = 5, GW_MAX = 25;
+const weekStart = () => dayAgo((parseDay(todayStr()).getDay() + 6) % 7);
+function gwSync(){   // S.p.gw = {wk:Monday, days:[dates], n:weeks in a row, met, best, lost}
+  const p = S.p, wk = weekStart(), g = p.gw || (p.gw = {wk, days:[], n:0, met:false, best:p.gwBest || 0, lost:0});
+  const gap = daysBetween(g.wk, wk);
+  if (gap > 0){   // a new week (a clock moved back changes nothing)
+    const kept = gap === 7 && g.met; g.lost = kept ? 0 : g.n; if (!kept) g.n = 0;
+    g.wk = wk; g.days = []; g.met = false;
+  }
+  return g;
+}
+const gwBonus = () => gatesOnly() ? Math.min(GW_MAX, gwSync().n*GW_STEP) : 0;
+const gwWeeks = n => `${n} week${n === 1 ? '' : 's'}`;
+function gwTick(){   // a Gate was fully cleared, or a boss or rival beaten
+  if (!gatesOnly()) return;
+  const g = gwSync(), d = todayStr(); if (g.days.includes(d)) return;
+  g.days.push(d);
+  if (!g.met && g.days.length >= GW_DAYS){
+    g.met = true; g.n++; g.lost = 0; g.best = Math.max(g.best || 0, g.n); S.p.gwBest = g.best;
+    log('mode', `Weekly goal met: ${gwWeeks(g.n)} in a row`, 0);
+    modal({title:'Weekly Goal Met', cls:'gold', body:`<div class="center"><div class="big" style="color:var(--gold)">${gwWeeks(g.n)}</div><p>You worked out on ${GW_DAYS} days this week.</p><p style="color:var(--gold);font-weight:700">+${gwBonus()}% XP from your next Gates</p><p class="muted" style="margin-bottom:0">${g.n*GW_STEP >= GW_MAX ? 'That\'s the maximum bonus. Meet the goal each week to keep it.' : 'Meet the goal again next week to raise it.'}</p></div>`});
+  }
+  save(); render();
+}
+function gwPanel(){
+  const g = gwSync(), n = Math.min(GW_DAYS, g.days.length), b = gwBonus(), left = GW_DAYS - n;
+  return `<div class="row between mt"><span>This week</span><span class="row" style="gap:6px"><span class="gwp" aria-hidden="true">${Array.from({length:GW_DAYS}, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span><b class="${g.met ? 'done' : ''}">${g.days.length > GW_DAYS ? `${g.days.length} days` : `${n} of ${GW_DAYS} days`}${g.met ? ' ✓' : ''}</b></span></div>
+    <div class="row between mt"><span>Gate streak</span><b>${gwWeeks(g.n)}${b ? ` <span style="color:var(--gold)">+${b}% XP</span>` : ''} <span class="muted">(best ${g.best || 0})</span></b></div>
+    <p class="muted" style="margin:8px 0 0;font-size:12px">${g.lost && !g.n ? `Your ${g.lost}-week streak ended. ` : ''}${g.met ? (b >= GW_MAX ? 'Goal met. You\'re at the maximum bonus.' : `Goal met. Next week's goal adds another +${GW_STEP}%.`) : `Work out on ${left} more day${left === 1 ? '' : 's'} by Sunday ${g.n*GW_STEP >= GW_MAX ? `to keep +${GW_MAX}%` : `for +${Math.min(GW_MAX, (g.n + 1)*GW_STEP)}%`} Gate XP.`}</p>`;
+}
+// The 7-day wait doesn't apply on the day they left Gates Only, as long as that day's quest hasn't paid out.
+function modeWait(){ const d = S.p.modeBack; if (!d) return 0; if (d === todayStr() && S.quest && !S.quest.claimed && !questComplete(S.quest)) return 0; const n = daysBetween(d, todayStr()); return n < 0 ? 0 : Math.max(0, MODE_WAIT - n); }
 function setMode(m){
   const p = S.p, today = todayStr(); if ((m === 'gates') === gatesOnly()) return;
   if (m === 'gates'){
@@ -740,8 +787,11 @@ function setMode(m){
     if (S.quest && !S.quest.claimed && !S.quest.skipped && questComplete(S.quest)) claimQuest(true);
     if (vacActive()) endVacation();
     p.modeOn = {date:today, streak:p.streak, run:p.missRun || 0, drop:!!p.missDrop}; p.streak = 0; p.missRun = 0; p.missDrop = false;
+    if (p.gwOld && p.gwOld.date === today) p.gw = p.gwOld.gw; else delete p.gw;   // back the same day: the Gate streak returns too
+    delete p.gwOld;
     S.settings.mode = 'gates'; log('mode', 'Switched to Gates Only', 0);
   } else {
+    p.gwOld = {date:today, gw:gwSync()}; delete p.gw;
     S.settings.mode = 'daily';
     const same = p.modeOn && p.modeOn.date === today && S.quest && S.quest.date === today;   // changed their mind the same day: everything goes back as it was
     if (same){ p.streak = Math.max(p.streak, p.modeOn.streak || 0); p.missRun = p.modeOn.run || 0; p.missDrop = !!p.modeOn.drop; }
@@ -755,7 +805,7 @@ function modePanel(){
   return `<div class="panel">
     <div class="h">How you play</div>
     <div class="chips"><button class="chip ${on ? '' : 'on'}" data-a="setmode" data-m="daily" aria-pressed="${!on}">Daily Quests</button><button class="chip ${on ? 'on' : ''}" data-a="setmode" data-m="gates" aria-pressed="${on}" ${!on && w ? 'disabled' : ''}>Gates Only</button></div>
-    <p class="muted" style="margin:10px 0 0;font-size:13px">${on ? 'No Daily Quest, streak or missed-day penalties. Level up with Gates, bosses and rivals whenever you like.' : 'A quest every day, with a streak bonus and a penalty for missed days, plus Gates, bosses and rivals. Prefer no daily requirement? Choose Gates Only.'}</p>
+    <p class="muted" style="margin:10px 0 0;font-size:13px">${on ? `No Daily Quest or missed-day penalties. Level up with Gates, bosses and rivals whenever you like. Work out on ${GW_DAYS} days a week to build a Gate streak, worth up to +${GW_MAX}% Gate XP.` : 'A quest every day, with a streak bonus and a penalty for missed days, plus Gates, bosses and rivals. Prefer no daily requirement? Choose Gates Only.'}</p>
     ${!on && w ? `<p class="muted" style="margin:6px 0 0;font-size:13px">You can switch to Gates Only again in ${w} day${w === 1 ? '' : 's'}.</p>` : ''}
   </div>`;
 }
@@ -763,10 +813,10 @@ function modeAsk(m){
   if ((m === 'gates') === gatesOnly()) return;
   if (m === 'gates'){
     if (modeWait()) return;
-    confirmBox('Switch to Gates Only?', `<ul style="margin:0;padding-left:20px;line-height:1.5"><li>No Daily Quest, and no penalties for days off.</li><li>You level up with Gates, bosses and rivals. They pay the same as now.</li><li>You won't get Daily Quest XP or stats, so leveling is slower unless you do more Gates.</li>${S.p.streak ? `<li>Your ${S.p.streak}-day streak ends. Your best streak stays on record.</li>` : ''}${vacActive() ? '<li>Vacation mode ends.</li>' : ''}</ul><p class="muted" style="margin-bottom:0">Your level, gear and progress stay. You can switch back any time.</p>`, 'Switch', () => setMode('gates'));
+    confirmBox('Switch to Gates Only?', `<ul style="margin:0;padding-left:20px;line-height:1.5"><li>No Daily Quest, and no penalties for days off.</li><li>You level up with Gates, bosses and rivals. They pay the same as now.</li><li>Working out on ${GW_DAYS} days a week builds a Gate streak, worth up to +${GW_MAX}% Gate XP.</li><li>You won't get Daily Quest XP or stats, so leveling is slower unless you do more Gates.</li>${S.p.streak ? `<li>Your ${S.p.streak}-day streak ends. Your best streak stays on record.</li>` : ''}${vacActive() ? '<li>Vacation mode ends.</li>' : ''}</ul><p class="muted" style="margin-bottom:0">Your level, gear and progress stay. You can switch back any time.</p>`, 'Switch', () => setMode('gates'));
   } else {
     const same = S.p.modeOn && S.p.modeOn.date === todayStr();
-    confirmBox('Switch to Daily Quests?', same ? '<p>You switched today, so everything goes back to how it was, including your streak and today\'s quest.</p>' : `<p>Daily Quests, streaks and missed-day penalties come back.</p><p>Today's quest is optional. From tomorrow, a missed quest costs XP.</p><p class="muted" style="margin-bottom:0">After this, you'll need to wait ${MODE_WAIT} days before choosing Gates Only again.</p>`, 'Switch', () => setMode('daily'));
+    confirmBox('Switch to Daily Quests?', same ? '<p>You switched today, so everything goes back to how it was, including your streak and today\'s quest.</p>' : `<p>Daily Quests, streaks and missed-day penalties come back.${gwSync().n ? ` Your ${gwSync().n}-week Gate streak ends.` : ''}</p><p>Today's quest is optional. From tomorrow, a missed quest costs XP.</p><p class="muted" style="margin-bottom:0">After this, you'll need to wait ${MODE_WAIT} days before choosing Gates Only again. Changed your mind? You can undo it today, as long as you haven't finished today's quest.</p>`, 'Switch', () => setMode('daily'));
   }
 }
 /* ================= VACATION ================= */
@@ -968,7 +1018,7 @@ function gateXP(w, completion){
   const pr = rankIdx(S.p.level), gr = RANKS.indexOf(w.rank);
   const below = Math.max(0, pr - gr);
   const mult = Math.max(0.25, 1 - 0.35*below);
-  return Math.round(xpNeeded(S.p.level) * GATE[w.rank].xp * mult * completion * workFactor(w) * (1 + gearFX().xp/100) * (w.elixir && completion >= 1 ? 1.25 : 1));
+  return Math.round(xpNeeded(S.p.level) * GATE[w.rank].xp * mult * completion * workFactor(w) * (1 + (gearFX().xp + gwBonus())/100) * (w.elixir && completion >= 1 ? 1.25 : 1));
 }
 function startGate(warm, warmIds){
   const d = S.draft; if (!d || onVacation()) return;
@@ -1011,10 +1061,10 @@ function finishGate(){
   const total = w.items.reduce((a,i) => a + i.sets, 0), done = w.items.reduce((a,i) => a + i.done, 0);
   const completion = total ? done/total : 0;
   S.workout = null; T = null; keepAwake(false);
-  if (w.boss){ finishBoss(w, done, total); return; }
-  if (w.rival){ finishRival(w, done, total); return; }
+  if (w.boss){ finishBoss(w, done, total); if (done >= total) gwTick(); return; }
+  if (w.rival){ finishRival(w, done, total); if (done >= total) gwTick(); return; }
   if (done === 0){ save(); render(); return; }
-  const xp = gateXP(w, completion), p = S.p;
+  const xp = gateXP(w, completion), gwb = gwBonus(), p = S.p, rk0 = p.level;
   w.items.forEach(i => { const grp = EXM[i.id].group, k = STAT_OF[grp], g = 0.4 * (i.done/i.sets); p.stats[k] += g; p.trained[k] += g; if (grp === 'upper' || grp === 'lower') p.trainedUL[grp] += g; });
   S.counts.workouts++;
   const mins = Math.max(1, Math.round((Date.now() - w.started)/60000));
@@ -1031,10 +1081,12 @@ function finishGate(){
     save(); tab = 'status'; render(); offerCool(w); return;
   }
   log('gate', `${w.rank}-Rank ${focusOf(w.focus, w.muscles, w.planName).label} Gate ${cleared?'cleared':`exited (${Math.round(completion*100)}%)`} · ${mins} min`, xp, gold);
-  modal({title:cleared?'Gate Cleared':'Gate Exited', cls:cleared?'gold':'', body:`<div class="center">${cleared ? avBig(140) : ''}<div class="big" style="color:var(--gold)">+${xp} XP</div>${usedElixir ? '<p style="color:#c084fc;margin:2px 0">Elixir of Focus: +25% XP</p>' : ''}${cleared?`<p style="color:var(--gold);font-weight:700;font-size:18px">+${gold} gold</p>`:'<p class="muted">No gold: Gates only pay gold when fully cleared.</p>'}<p>${w.rank}-Rank · ${focusOf(w.focus, w.muscles, w.planName).label} · ${mins} min</p><p class="muted">${done}/${total} sets completed</p>${pbNews(news)}</div>`});
+  modal({title:cleared?'Gate Cleared':'Gate Exited', cls:cleared?'gold':'', body:`<div class="center">${cleared ? avBig(140) : ''}<div class="big" style="color:var(--gold)">+${xp} XP</div>${usedElixir ? '<p style="color:#c084fc;margin:2px 0">Elixir of Focus: +25% XP</p>' : ''}${gwb ? `<p style="color:var(--glow);margin:2px 0">Gate streak: +${gwb}% XP</p>` : ''}${cleared?`<p style="color:var(--gold);font-weight:700;font-size:18px">+${gold} gold</p>`:'<p class="muted">No gold: Gates only pay gold when fully cleared.</p>'}<p>${w.rank}-Rank · ${focusOf(w.focus, w.muscles, w.planName).label} · ${mins} min</p><p class="muted">${done}/${total} sets completed</p>${pbNews(news)}</div>`});
   if (cleared) poseInModal('victory');
+  if (cleared) w.atLv = rk0;
   addXP(xp);
   save(); tab = 'status'; render();
+  if (cleared){ gwTick(); gateSecret(w); save(); }
   offerCool(w);
 }
 
@@ -1065,7 +1117,14 @@ const BOSS_LIST = [
 const BOSS_IDX = {}; BOSS_LIST.forEach((b,i) => BOSS_IDX[b.id] = i);
 // Hidden boss: unlocked only by doing double the Daily Quest. Never mentioned until the player earns it.
 const SECRET_LV = -1;
-const SECRET_BOSS = {lv:SECRET_LV, id:'warden', name:'The Crimson Warden', color:'#ff2d55', title:'Limit Breaker', blurb:'It guards the line between what you can do and what you refuse to stop doing.', drop:'limit', secret:true};
+const SECRET_BOSS = {lv:SECRET_LV, id:'warden', name:'The Crimson Warden', color:'#ff2d55', title:'Limit Breaker', blurb:'It guards the line between what you can do and what you refuse to stop doing.', drop:'limit', secret:true, key:'Crimson Key', win:'Limit Broken', dark:'#5b0f1c'};
+// The second hidden boss answers only to Gates Only players (see gateSecret).
+const GATEKEEPER = {lv:-2, id:'gatekeeper', name:'The Gatekeeper', color:'#2dd4bf', title:'Gate Breaker', blurb:'Every Gate you ever cleared, it was standing on the other side, counting.', drop:'threshold', secret:true, key:'Jade Key', win:'The Gate Falls', dark:'#0f4a44'};
+const SECRETS = [SECRET_BOSS, GATEKEEPER], isSecretLv = lv => lv < 0;
+const bossById = id => BOSS_LIST[BOSS_IDX[id]] || SECRETS.find(b => b.id === id);
+// keys held, and whether this secret boss has been revealed to the player
+const secretKeysOf = b => S.p[b === GATEKEEPER ? 'gateKeys' : 'secretKeys'] || 0;
+const secretSeen = b => !!(S.p[b === GATEKEEPER ? 'gateFound' : 'secretFound'] || (S.p.bossWins || {})[b.id]);
 
 function bossSVG(id, size){
   const u = 'bs' + (++AVU), K = '#0b0f1a';
@@ -1233,6 +1292,16 @@ function bossSVG(id, size){
       <path d="M52,10 L56,22 L52,28" stroke="#ff2d55" stroke-width="1.2" fill="none" opacity=".8"/>
       <circle cx="60" cy="78" r="9" fill="none" stroke="#fbbf24" stroke-width="3" ${G}/><path d="M60,87 L60,112 M60,100 L67,100 M60,107 L65,107" stroke="#fbbf24" stroke-width="3" stroke-linecap="round" ${G}/>
       <path d="M30,74 L42,80 M90,74 L78,80" stroke="#ff2d55" stroke-width="2" opacity=".7"/>`; break;
+    case 'gatekeeper': art = aura('#2dd4bf', .32, true) + `<radialGradient id="${u}p" cx="50%" cy="42%" r="62%"><stop offset="0" stop-color="#d9fff8"/><stop offset=".3" stop-color="#2dd4bf"/><stop offset=".72" stop-color="#0b4f4a"/><stop offset="1" stop-color="#031a1a"/></radialGradient>
+      ${mir('<path d="M27,60 Q6,62 5,84 L8,99 L23,98 L25,84 Q24,76 31,74 Z" fill="#33424a" stroke="#0b1216" stroke-width="2.5" stroke-linejoin="round"/><path d="M5,97 L3,109 L9,112 L10,102 M12,99 L12,114 L18,114 L18,99 M20,98 L23,110 L28,106 L25,96" fill="#475a63" stroke="#0b1216" stroke-width="1.8" stroke-linejoin="round"/><path d="M9,80 L21,78 M8,88 L23,87" stroke="#2dd4bf" stroke-width="1.6" opacity=".8"/>')}
+      <path d="M22,116 V52 Q22,14 60,14 Q98,14 98,52 V116 H78 V54 Q78,34 60,34 Q42,34 42,54 V116 Z" fill="#3b4c55" stroke="#0b1216" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M42,116 V54 Q42,34 60,34 Q78,34 78,54 V116 Z" fill="url(#${u}p)"/>
+      <g opacity=".75" stroke="#d9fff8" stroke-width="1.6" fill="none" stroke-linecap="round"><animateTransform attributeName="transform" type="rotate" from="0 60 60" to="-360 60 60" dur="9s" repeatCount="indefinite"/><path d="M60,46 Q74,48 73,62 M60,74 Q46,72 47,58 M66,52 Q70,60 64,68 M54,68 Q50,60 56,52"/></g>
+      ${mir('<path d="M42,60 V116 H50 Q53,98 48,84 Q53,72 42,60 Z" fill="#26343b" stroke="#0b1216" stroke-width="2"/><path d="M44,76 H48 M44,92 H49 M44,106 H49" stroke="#5eead4" stroke-width="1.400" opacity=".7"/>')}
+      <path d="M46,59 Q60,46 74,59 Q60,71 46,59 Z" fill="#021110" stroke="#5eead4" stroke-width="2"/><ellipse cx="60" cy="59" rx="4.200" ry="8" fill="#ccfff5" ${G}><animate attributeName="ry" values="8;8;.8;8" keyTimes="0;.9;.95;1" dur="4.6s" repeatCount="indefinite"/></ellipse>
+      ${mir('<path d="M24,48 L41,50 M23,68 H42 M22,86 H42 M22,102 H42 M31,26 L46,38" stroke="#0b1216" stroke-width="1.800"/><path d="M29,55 l5,3 l-5,4 M32,73 v8 M29,77 h6 M29,91 l6,0 l-3,6 Z" stroke="#2dd4bf" stroke-width="1.700" fill="none" stroke-linejoin="round"/>')}
+      <path d="M50,17 L54,2 L60,9 L66,2 L70,17 L60,26 Z" fill="#26343b" stroke="#0b1216" stroke-width="2.500" stroke-linejoin="round"/><circle cx="60" cy="14" r="3" fill="#fbbf24" ${G}/><path d="M60,16 V22" stroke="#fbbf24" stroke-width="2.200" ${G}/>
+      <path d="M58,82 h4 M56,90 h8 M54,99 h12" stroke="#d9fff8" stroke-width="1.500" stroke-linecap="round" opacity=".55"><animate attributeName="opacity" values=".2;.8;.2" dur="2.400s" repeatCount="indefinite"/></path>`; break;
     case 'sovereign': art = `<radialGradient id="${u}s" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ff1f4b" stop-opacity=".55"/><stop offset=".55" stop-color="#7b00ff" stop-opacity=".35"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
       <circle cx="60" cy="60" r="60" fill="url(#${u}s)"><animate attributeName="r" values="56;60;56" dur="1.6s" repeatCount="indefinite"/></circle>
       <g><animateTransform attributeName="transform" type="rotate" from="0 60 50" to="360 60 50" dur="24s" repeatCount="indefinite"/>${Array.from({length:16}, (_,i) => { const a = i*Math.PI/8, r1 = 40, r2 = i%2 ? 50 : 58; return `<path d="M${(60+Math.cos(a-0.12)*r1).toFixed(1)},${(50+Math.sin(a-0.12)*r1).toFixed(1)} L${(60+Math.cos(a)*r2).toFixed(1)},${(50+Math.sin(a)*r2).toFixed(1)} L${(60+Math.cos(a+0.12)*r1).toFixed(1)},${(50+Math.sin(a+0.12)*r1).toFixed(1)} Z" fill="#b026ff" ${G}/>`; }).join('')}</g>
@@ -1243,7 +1312,7 @@ function bossSVG(id, size){
       <path d="M40,26 L44,6 L50,20 L56,2 L60,16 L64,2 L70,20 L76,6 L80,26" fill="#05000a" stroke="#ff1f4b" stroke-width="2" stroke-linejoin="round"/>
       ${[[60,34,6,'#ff1f4b'],[46,48,5,'#ff1f4b'],[74,48,5,'#ff1f4b'],[52,62,4,'#e879f9'],[68,62,4,'#e879f9'],[40,64,3,'#e879f9'],[80,64,3,'#e879f9'],[60,76,5,'#ff1f4b'],[60,90,3,'#e879f9']].map(([x,y,r,c]) => `<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r*0.62}" fill="${c}" ${G}><animate attributeName="ry" values="${r*0.62};${r*0.08};${r*0.62}" dur="${(3+x%5*0.7).toFixed(1)}s" repeatCount="indefinite"/></ellipse>`).join('')}`; break;
   }
-  return `<svg viewBox="0 0 120 120" width="${size}" height="${size}" role="img" aria-label="${id === 'warden' ? SECRET_BOSS.name : (BOSS_LIST[BOSS_IDX[id]]||{}).name||'Boss'}" ><defs>${defs}</defs>${art}</svg>`;
+  return `<svg viewBox="0 0 120 120" width="${size}" height="${size}" role="img" aria-label="${(bossById(id)||{}).name||'Boss'}" ><defs>${defs}</defs>${art}</svg>`;
 }
 
 const FOCUS_FORM = {
@@ -1251,8 +1320,8 @@ const FOCUS_FORM = {
   AGI:{label:'Swift',       groups:['cardio'],        note:'agility'},
   VIT:{label:'Unbreakable', groups:['core'],          note:'vitality'}
 };
-function bossAt(lv){ if (lv === SECRET_LV) return SECRET_BOSS; return BOSS_LIST[(Math.round(lv/5) - 1) % BOSS_LIST.length]; }
-const hasBossKey = b => b.lv === SECRET_LV ? S.p.secretKeys > 0 : S.p.bossQueue.includes(b.lv);
+function bossAt(lv){ if (isSecretLv(lv)) return SECRETS.find(b => b.lv === lv) || SECRET_BOSS; return BOSS_LIST[(Math.round(lv/5) - 1) % BOSS_LIST.length]; }
+const hasBossKey = b => isSecretLv(b.lv) ? secretKeysOf(bossAt(b.lv)) > 0 : S.p.bossQueue.includes(b.lv);
 function nextBossLv(){ const q = S.p.bossQueue || []; return q.length ? Math.min(...q) : null; }
 function grantKeys(p){ let n = 0; while (p.keysGranted + 5 <= p.level){ p.keysGranted += 5; p.bossQueue.push(p.keysGranted); n++; } p.bossKeys = p.bossQueue.length; return n; }
 function weakestStat(){ const t = S.p.trained; return ['STR','AGI','VIT'].sort((a,b) => t[a] - t[b])[0]; }
@@ -1269,20 +1338,20 @@ const bossLabel = b => `${b.splus?'S+ ':''}${bossAt(b.lv).name}`;
 // Each set has a window: rest + time for the set + a setup buffer. Going over uses up a "slow set"; running out only loses the bonus.
 // Higher bosses shrink the buffer and the slow sets allowed, never the time per rep, so nobody has to rush their form.
 const REL_FRAC = 0.10, REL_REP = 4, REL_GEAR = 15;
-function relRules(lv){ const b = lv === SECRET_LV ? 100 : bossAt(lv).lv; return b <= 25 ? {buf:40, slow:3} : b <= 50 ? {buf:35, slow:2} : b <= 75 ? {buf:30, slow:2} : {buf:25, slow:1}; }
+function relRules(lv){ const b = isSecretLv(lv) ? 100 : bossAt(lv).lv; return b <= 25 ? {buf:40, slow:3} : b <= 50 ? {buf:35, slow:2} : b <= 75 ? {buf:30, slow:2} : {buf:25, slow:1}; }
 function relGold(lv){ const pr = rankIdx(S.p.level); return Math.round((pr >= 5 ? 500 : 150 + 50*pr) * (lv === 100 ? 2 : 1) * REL_FRAC); }   // from the boss's base gold: gear and charms don't raise it
 // Rematches: a boss you've beaten without the gold border can be fought again any time. They need no key, pay only the
 // Relentless bonus missed the first time (never more for waiting), and stay off Boss Records and the no-retreat run.
 const canRedo = id => !!((S.p.bossWins || {})[id] && !(S.p.relWins || {})[id]);
-function redoGold(D){ const m = (S.p.relMiss || {})[D.id]; if (m) return m; if (D.secret) return relGold(SECRET_LV); const pr = rankIdx(D.lv); return Math.round((pr >= 5 ? 500 : 150 + 50*pr) * (D.lv === 100 ? 2 : 1) * REL_FRAC); }
+function redoGold(D){ const m = (S.p.relMiss || {})[D.id]; if (m) return m; if (D.secret) return relGold(D.lv); const pr = rankIdx(D.lv); return Math.round((pr >= 5 ? 500 : 150 + 50*pr) * (D.lv === 100 ? 2 : 1) * REL_FRAC); }
 const relPay = b => b.redo ? redoGold(bossAt(b.lv)) : relGold(b.lv);
 function earnBorder(id){ const p = S.p; if ((p.relWins || {})[id]) return false; (p.relWins = p.relWins || {})[id] = 1;
   if (BOSS_LIST.every(b => p.relWins[b.id])) setTimeout(() => grantSecret('relent', 'A gold border on all twenty bosses. You never let up, and neither did they.'), 0);
   return true; }
 function startRedo(id){
-  const b = id === 'warden' ? SECRET_BOSS : BOSS_LIST[BOSS_IDX[id]]; if (!b || !canRedo(id)) return;
+  const b = bossById(id); if (!b || !canRedo(id)) return;
   if (S.workout || S.cool || onVacation()){ modal({title:'Not right now', body:`<p>${onVacation() ? 'Boss battles are paused while vacation mode is on.' : 'Finish what you\'re doing in the Gates tab first.'}</p>`}); return; }
-  tab = 'gates'; gatesView = 'quick'; generateBoss(null, b.secret ? SECRET_LV : b.lv, true);
+  tab = 'gates'; gatesView = 'quick'; generateBoss(null, b.lv, true);
 }
 function finishRedo(w, done, total, D, name, mins){
   const news = recordTrain(w, mins), art = `${bossSVG(D.id,96)}`;
@@ -1334,7 +1403,7 @@ function bossItem(ex, cfg){
 function generateBoss(stat, lvIn, redo){
   if (redo === undefined) redo = !!(S.draft && S.draft.boss && S.draft.boss.redo && S.draft.boss.lv === lvIn);   // changing form or equipment keeps it a rematch
   const lv = lvIn || nextBossLv(); if (!lv) return;
-  if (lv === SECRET_LV && !redo && !(S.p.secretKeys > 0)) return;
+  if (isSecretLv(lv) && !redo && !(secretKeysOf(bossAt(lv)) > 0)) return;
   const st = stat || weakestStat(), F = FOCUS_FORM[st], cfg = bossConfig(lv), used = new Set(), items = [];
   const others = ['upper','lower','core','cardio'].filter(g => !F.groups.includes(g));
   const nMain = Math.round(cfg.n * 2/3);
@@ -1346,7 +1415,7 @@ function generateBoss(stat, lvIn, redo){
   shuffle(items);
   const fin = pickEx(F.groups[0], cfg.diff, equip(), used);
   if (fin) items.push({id:fin.id, sets:1, target:cfg.fin, done:0, fin:true});
-  S.draft = {boss:{lv, stat:st, splus:cfg.splus, rematch: lv > 100, secret: lv === SECRET_LV, redo:!!redo}, rank:cfg.rank, focus:'full', items};
+  S.draft = {boss:{lv, stat:st, splus:cfg.splus, rematch: lv > 100, secret: isSecretLv(lv), redo:!!redo}, rank:cfg.rank, focus:'full', items};
   save(); render(); window.scrollTo(0,0);
 }
 function finishBoss(w, done, total){
@@ -1356,10 +1425,10 @@ function finishBoss(w, done, total){
   if (done < total){
     if (done > 0){ log('boss', `Retreated from the ${name} (${Math.round(100*done/total)}%)`, 0); p.bossRetreated = true; recordGate(w, false, mins); recordTrain(w, mins); }
     bossSays(w.boss, 'left');
-    modal({title:'Retreat', body:`<div class="center">${bossSVG(D.id,110)}<p>The <b style="color:${D.color}">${name}</b> still stands.</p><p class="muted">You kept your ${w.boss.lv === SECRET_LV ? 'Crimson Key' : 'Boss Key'}. Rest up and challenge it again when you're ready.</p></div>`});
+    modal({title:'Retreat', body:`<div class="center">${bossSVG(D.id,110)}<p>The <b style="color:${D.color}">${name}</b> still stands.</p><p class="muted">You kept your ${D.key || 'Boss Key'}. Rest up and challenge it again when you're ready.</p></div>`});
     save(); tab = 'gates'; render(); offerCool(w); return;
   }
-  if (w.boss.lv === SECRET_LV) p.secretKeys = Math.max(0, (p.secretKeys || 0) - 1);
+  if (D.secret){ const k = D === GATEKEEPER ? 'gateKeys' : 'secretKeys'; p[k] = Math.max(0, (p[k] || 0) - 1); }
   else { const qi = p.bossQueue.indexOf(w.boss.lv); if (qi >= 0) p.bossQueue.splice(qi, 1); }
   p.bossKeys = p.bossQueue.length;
   S.counts.bosses = (S.counts.bosses || 0) + 1;
@@ -1383,7 +1452,7 @@ function finishBoss(w, done, total){
   log('boss', `${w.boss.rematch ? 'Rematch: defeated' : 'Defeated'} the ${name} · ${mins} min`, r.xp, gold + relG);
   const finale = D.final && !w.boss.rematch;
   bossSays(w.boss, 'out');
-  modal({title: finale ? 'The Abyss Falls' : D.secret ? 'Limit Broken' : 'Victory!', cls:'gold', body:`<div class="center">${bossSVG(D.id,96)}
+  modal({title: finale ? 'The Abyss Falls' : D.secret ? D.win : 'Victory!', cls:'gold', body:`<div class="center">${bossSVG(D.id,96)}
     <p style="font-size:18px;margin:6px 0">${finale ? 'You have defeated the final boss.<br><b style="color:'+D.color+'">You have Ascended.</b>' : `The <b style="color:${D.color}">${name}</b> has fallen.`}</p>
     ${avBig(130)}<div class="big" style="color:var(--gold)">+${r.xp} XP</div><p style="color:var(--gold);font-weight:700;font-size:18px;margin:6px 0">+${gold} gold${usedCharm ? ' <span style="font-size:13px">(Gold Charm ×2)</span>' : ''}</p>${relG ? `<p style="color:var(--gold);margin:2px 0 6px">⚡ Relentless: <b>+${relG} gold</b>${relNew ? '<br><span style="font-size:13px">Gold border added to the Boss Codex</span>' : ''}</p>` : w.rel && canRedo(D.id) ? '<p class="muted" style="font-size:13px;margin:2px 0 6px">⚡ Relentless missed. Rematch this boss from the Boss Codex to earn its gold border.</p>' : ''}
     <p style="margin:4px 0"><b>+3 ${w.boss.stat}</b> <span class="muted">· weakness strengthened</span></p>
@@ -1397,6 +1466,16 @@ function finishBoss(w, done, total){
 /* ---------- S-Rank bosses are strong enough to speak ---------- */
 // i = first meeting, a = trying again, l = when the player retreats, o = first defeat, r / ro = rematch before / after. {n} is the player's name.
 const BOSS_TALK = {
+  warden:{
+    i:['Halt. The quest asked for one measure. You gave it two.','I keep the line, {n}. On this side, what is asked of you. On the other, what you ask of yourself. Most never learn there is a line at all.','I have turned back the proud, the angry and the ones who only wanted to be seen. They all pushed hard. None of them could say what for.','You crossed on a day when no one was watching. That, I will test myself. Raise your guard.'],
+    a:['Back at the line, {n}. Good. I would have thought less of you if you had stayed away.'], l:['Withdraw, then. Knowing when to stop is part of the test. The key is still yours.'],
+    o:['Enough. Lower your hands. ...The line has moved.','I thought I was guarding your limit. I was only marking where it used to be. Wear my light, {n}, and rest well. You have earned both.'],
+    r:['I drew the line again. Further out, this time.'], ro:['And there it goes. I will need a longer road.']},
+  gatekeeper:{
+    i:['Two in one day. I felt both of them close.','I am not behind the Gate, {n}. I am the Gate. Every one you ever entered was a door in my side, and I let you through.','No one sends you here. No quest, no clock, no penalty for staying home. You just keep turning up. I have never understood that.','So I have shut every door but this one. Show me why you come.'],
+    a:['You left. The door stayed open. It always did, for you.'], l:['Go. Nothing is counting the days but you.'],
+    o:['Cracked... from the outside. In all my years, no one has ever pushed that way.','You came because you wanted to. That was the whole answer. Take my mantle, {n}. Every Gate will know you now.'],
+    r:['I had myself rebuilt. Thicker, this time.'], ro:['Still not thick enough. Good.']},
   lich:{
     i:['Surprised, {n}? The ones before me could only snarl. Past this door, we have words.','I was a king who feared the grave, so I stopped dying. You sweat, you ache, you wake up sore. Let me show you the easier way.'],
     a:['Back to my throne, {n}? The dead are patient. I had begun to miss you.'], l:['Go and rest. I have not slept in nine hundred years, and I can wait.'],
@@ -1435,9 +1514,9 @@ const BOSS_TALK = {
 };
 // One boss line per pop-up, with Skip. mood: '' or 'down' (beaten).
 function bossScene(id, lines, mood){
-  const D = BOSS_LIST[BOSS_IDX[id]], scn = ++SCN;
+  const D = bossById(id), scn = ++SCN;
   lines.forEach((text, i) => { const last = i === lines.length - 1;
-    modal({scn, title:D.final ? 'The Final Boss' : `Boss · Lv ${D.lv}`, cls:'bosstalk' + (D.final ? ' final' : ''), tint:D.color, body:`<div class="btstage ${mood || ''}" style="--bc:${D.color}">${bossSVG(id, D.final ? 190 : 170)}</div><div class="rvsay" style="border-color:${D.color}"><b style="color:${D.color}">${D.name}</b><p>${esc(text).replace(/\s*\b(LION|GOAT|SERPENT):/g, (m, h, at) => `${at ? '<br>' : ''}<b style="color:${D.color}">${h[0] + h.slice(1).toLowerCase()}:</b>`).replace(/\{n\}/g, () => esc(S.p.name || 'Player'))}</p></div>`,
+    modal({scn, title:D.final ? 'The Final Boss' : D.secret ? 'Secret Boss' : `Boss · Lv ${D.lv}`, cls:'bosstalk' + (D.final ? ' final' : ''), tint:D.color, body:`<div class="btstage ${mood || ''}" style="--bc:${D.color}">${bossSVG(id, D.final ? 190 : 170)}</div><div class="rvsay" style="border-color:${D.color}"><b style="color:${D.color}">${D.name}</b><p>${esc(text).replace(/\s*\b(LION|GOAT|SERPENT):/g, (m, h, at) => `${at ? '<br>' : ''}<b style="color:${D.color}">${h[0] + h.slice(1).toLowerCase()}:</b>`).replace(/\{n\}/g, () => esc(S.p.name || 'Player'))}</p></div>`,
       btns:last ? [{label:'Continue', primary:true}] : [{label:'Skip', fn:() => { for (let k = MQ.length-1; k >= 0; k--) if (MQ[k].scn === scn) MQ.splice(k, 1); drawModal(); }}, {label:'Next', primary:true}]}); });
 }
 function bossSays(b, when){   // when: 'in' (Fight! was tapped), 'out' (won), 'left' (retreated)
@@ -1628,12 +1707,12 @@ function rivalInfo(id){
 }
 function codexPanel(){
   const rel = S.p.relWins || {}, relN = BOSS_LIST.filter(b => rel[b.id]).length;
-  const p = S.p, beaten = BOSS_LIST.filter(b => (p.bossWins||{})[b.id]).length;
+  const p = S.p, beaten = BOSS_LIST.filter(b => (p.bossWins||{})[b.id]).length, SEC = SECRETS.filter(secretSeen), secWon = SEC.filter(b => (p.bossWins||{})[b.id]).length;
   return `<div class="panel">
-    <div class="row between"><div class="h" style="margin:0">Boss Codex</div><span class="muted num">${beaten} / ${BOSS_LIST.length} defeated${p.secretFound ? ` <span style="color:#ff2d55">+ ${(p.bossWins||{}).warden ? 1 : 0} / 1 secret</span>` : ''}</span></div>
+    <div class="row between"><div class="h" style="margin:0">Boss Codex</div><span class="muted num">${beaten} / ${BOSS_LIST.length} defeated${SEC.length ? ` <span style="color:${SEC[0].color}">+ ${secWon} / ${SEC.length} secret</span>` : ''}</span></div>
     <div class="codex mt">${BOSS_LIST.map(b => { const won = (p.bossWins||{})[b.id], seen = won || p.keysGranted >= b.lv;
-      return `<button class="cx ${won?'won':seen?'seen':'locked'}${won && rel[b.id] ? ' rel' : ''}" data-a="codex" data-id="${b.id}" aria-label="${seen?b.name:'Unknown boss'}${won && rel[b.id] ? ', beaten with Relentless' : ''}">${bossSVG(b.id,46)}<span>${b.lv}</span></button>`; }).join('')}${p.secretFound ? `<button class="cx ${(p.bossWins||{}).warden?'won':''}${rel.warden ? ' rel' : ''}" style="border-color:#5b0f1c" data-a="codex" data-id="warden" aria-label="${SECRET_BOSS.name}">${bossSVG('warden',46)}<span style="color:#ff2d55">???</span></button>` : ''}</div>
-    ${beaten || (p.bossWins||{}).warden ? `<div class="row between muted" style="font-size:12px;margin-top:10px"><span><b style="color:var(--gold)">Gold border</b> = won with Relentless</span><span class="num">⚡ ${relN} / ${BOSS_LIST.length}</span></div>` : ''}
+      return `<button class="cx ${won?'won':seen?'seen':'locked'}${won && rel[b.id] ? ' rel' : ''}" data-a="codex" data-id="${b.id}" aria-label="${seen?b.name:'Unknown boss'}${won && rel[b.id] ? ', beaten with Relentless' : ''}">${bossSVG(b.id,46)}<span>${b.lv}</span></button>`; }).join('')}${SEC.map(b => `<button class="cx ${(p.bossWins||{})[b.id]?'won':''}${rel[b.id] ? ' rel' : ''}" style="border-color:${b.dark}" data-a="codex" data-id="${b.id}" aria-label="${b.name}">${bossSVG(b.id,46)}<span style="color:${b.color}">???</span></button>`).join('')}</div>
+    ${beaten || secWon ? `<div class="row between muted" style="font-size:12px;margin-top:10px"><span><b style="color:var(--gold)">Gold border</b> = won with Relentless</span><span class="num">⚡ ${relN} / ${BOSS_LIST.length}</span></div>` : ''}
   </div>`;
 }
 
@@ -1667,7 +1746,7 @@ const GEAR_FX = {
   traveler:{gold:3}, tattered:{xp:2}, forest:{xp:4}, sky:{gold:4, xp:2}, shadow:{xp:6}, emerald:{xp:7}, phoenix:{gold:10, xp:3}, frostcape:{xp:9}, solarcape:{gold:6, xp:8},
   mist:{xp:2}, spark:{gold:3}, verdant:{xp:3}, ember:{gold:4}, rose:{gold:6}, storm:{xp:6, gold:2}, jade:{gold:8}, bloodmoon:{gold:10, xp:2}, abyss:{xp:10, gold:2},
   // boss drops: unique mixes
-  wolfpelt:{gold:8, xp:4, form:{AGI:6}}, serpent:{xp:8, rest:5}, horns:{xp:6, pen:10}, wings:{gold:10, xp:5, form:{VIT:5}}, hellfire:{xp:6, bossxp:10}, limit:{xp:8, gold:8, bossxp:5}
+  wolfpelt:{gold:8, xp:4, form:{AGI:6}}, serpent:{xp:8, rest:5}, horns:{xp:6, pen:10}, wings:{gold:10, xp:5, form:{VIT:5}}, hellfire:{xp:6, bossxp:10}, limit:{xp:8, gold:8, bossxp:5}, threshold:{xp:8, gold:8, bossxp:5}
 };
 /* ================= TITLES (cosmetic) ================= */
 // Earned titles the player can show under their name. Secret ones stay hidden until earned.
@@ -1685,7 +1764,7 @@ function titleList(){
   if (p.owned && p.owned.r_hollow) L.push({id:'realest', name:'The Realest One', how:'Defeat The Real Ones', got:true, color:'#c4b5fd', secret:true});
   if (p.owned && p.owned.relent) L.push({id:'relentless', name:'Relentless', how:'Gold border on all 20 bosses', got:true, color:'#ffd166', secret:true});
   if (p.level >= MYTHIC_LV) L.push({id:'mythic', name:'Ascendant', how:'Reach level 100', got:true, color:'#7dd3fc'});
-  if (w.warden) L.push({id:'boss_warden', name:SECRET_BOSS.title, how:'???', got:true, color:SECRET_BOSS.color, secret:true});
+  SECRETS.forEach(b => { if (w[b.id]) L.push({id:'boss_' + b.id, name:b.title, how:'???', got:true, color:b.color, secret:true}); });
   return L;
 }
 function currentTitle(){
@@ -1718,7 +1797,8 @@ const SCENES = [
   {id:'volcano', name:'Volcano', rank:'A', price:1500}, {id:'forge', name:'Dragon Forge', rank:'A', price:1500}, {id:'reef', name:'Sunken City', rank:'A', price:1500},
   {id:'throne', name:'Throne Hall', rank:'S', price:2500}, {id:'cosmos', name:'Edge of the Cosmos', rank:'S', price:2500}, {id:'palace', name:'Celestial Palace', rank:'S', price:2500},
   {id:'abyss', name:'The Abyss', rank:'BOSS', price:0, how:'Defeat the final boss', boss:'sovereign'},
-  {id:'crimson', name:'Crimson Moon', rank:'BOSS', price:0, how:'???', boss:'warden', secret:true}
+  {id:'crimson', name:'Crimson Moon', rank:'BOSS', price:0, how:'???', boss:'warden', secret:true},
+  {id:'threshold', name:'Beyond the Gate', rank:'BOSS', price:0, how:'???', boss:'gatekeeper', secret:true}
 ];
 const SCENEM = {}; SCENES.forEach(x => SCENEM[x.id] = x);
 function sceneOwned(id){ const x = SCENEM[id], p = S.p; if (!x) return false; if (x.boss) return !!(p.bossWins || {})[x.boss]; return !!(p.scenes || {})[id]; }
@@ -1793,6 +1873,11 @@ function sceneSVG(id){
     abyss: () => `<defs><radialGradient id="${k}" cx="50%" cy="45%" r="70%"><stop offset="0" stop-color="#3b0764"/><stop offset=".6" stop-color="#12001f"/><stop offset="1" stop-color="#000"/></radialGradient></defs><rect width="${W}" height="${H}" fill="url(#${k})"/>
       <g opacity=".6"><animateTransform attributeName="transform" type="rotate" from="0 100 110" to="360 100 110" dur="40s" repeatCount="indefinite"/>${[30,55,80,105].map(r => `<circle cx="100" cy="110" r="${r}" fill="none" stroke="#b026ff" stroke-width="1.2" stroke-dasharray="${r/3} ${r/5}"/>`).join('')}</g>
       ${[[40,60],[160,70],[60,180],[150,190]].map(([x,y]) => `<ellipse cx="${x}" cy="${y}" rx="4" ry="2" fill="#ff1f4b"><animate attributeName="ry" values="2;.2;2" dur="4s" begin="${x%3}s" repeatCount="indefinite"/></ellipse>`).join('')}`,
+    threshold: () => `<defs>${lg('#04211f','#010807')}<radialGradient id="${k}g" cx="50%" cy="45%" r="60%"><stop offset="0" stop-color="#e6fffa"/><stop offset=".35" stop-color="#2dd4bf"/><stop offset="1" stop-color="#063b37"/></radialGradient></defs><rect width="${W}" height="${H}" fill="url(#${k})"/>${stars(16)}
+      ${[[22,74,.42],[176,60,.36],[30,150,.3],[172,142,.32]].map(([x,y,z],i) => `<g transform="translate(${x} ${y}) scale(${z})" opacity=".75"><g><animateTransform attributeName="transform" type="translate" values="0,0;0,-14;0,0" dur="${5+i}s" repeatCount="indefinite"/><path d="M-26,40 V-8 Q-26,-40 0,-40 Q26,-40 26,-8 V40 H16 V-6 Q16,-28 0,-28 Q-16,-28 -16,-6 V40 Z" fill="#33424a" stroke="#0b1216" stroke-width="3"/><path d="M-16,40 V-6 Q-16,-28 0,-28 Q16,-28 16,-6 V40 Z" fill="#2dd4bf" opacity=".55"/></g></g>`).join('')}
+      <circle cx="100" cy="104" r="96" fill="#2dd4bf" opacity=".1"/><path d="M42,212 V96 Q42,30 100,30 Q158,30 158,96 V212 H142 V98 Q142,48 100,48 Q58,48 58,98 V212 Z" fill="#3b4c55" stroke="#0b1216" stroke-width="3"/><path d="M58,212 V98 Q58,48 100,48 Q142,48 142,98 V212 Z" fill="url(#${k}g)"><animate attributeName="opacity" values="1;.8;1" dur="4s" repeatCount="indefinite"/></path>
+      <path d="M44,120 H58 M43,150 H58 M43,180 H58 M142,120 H156 M142,150 H157 M142,180 H157 M66,50 L76,60 M134,50 L124,60" stroke="#0b1216" stroke-width="2.500"/><path d="M48,134 l5,3 l-5,4 M50,162 v8 M147,134 l5,3 l-5,4 M150,162 v8" stroke="#5eead4" stroke-width="2" fill="none"/>
+      <path d="M0,212 H200 V240 H0 Z" fill="#08201f"/><path d="M58,212 L34,240 H166 L142,212 Z" fill="#2dd4bf" opacity=".35"/>`,
     crimson: () => `<defs>${lg('#1a0509','#050102')}</defs><rect width="${W}" height="${H}" fill="url(#${k})"/>${stars(14)}<circle cx="100" cy="70" r="40" fill="#ff2d55" opacity=".85"/><circle cx="100" cy="70" r="54" fill="#ff2d55" opacity=".15"/>
       <path d="M0,150 Q50,130 100,160 T200,140 M0,175 Q60,160 110,185 T200,170" stroke="#5b0f1c" stroke-width="4" fill="none" stroke-dasharray="7 4"/><rect y="210" width="${W}" height="30" fill="#0a0203"/>`
   }[id]();
@@ -2038,6 +2123,7 @@ const GEAR = [
   ['head','horns','Bone Horns','BOSS',0], ['cape','wings','Wyvern Wings','BOSS',0], ['aura','hellfire','Hellfire Aura','BOSS',0], ['weapon','sovend',"Sovereign's End",'BOSS',0]
 ].map(([slot,id,name,rank,price]) => ({slot,id,name,rank,price}));
 GEAR.push({slot:'aura', id:'limit', name:'Limit Breaker Aura', rank:'BOSS', price:0, secret:true});
+GEAR.push({slot:'cape', id:'threshold', name:'Threshold Mantle', rank:'BOSS', price:0, secret:true});
 // Secret rewards for effort: hidden until earned, never sold.
 GEAR.push({slot:'cape', id:'unbroken', name:'Cloak of the Unbroken', rank:'SECRET', price:0, secret:true, how:'Reach a 30-day Daily Quest streak'});
 GEAR.push({slot:'head', id:'flawless', name:'Circlet of Discipline', rank:'SECRET', price:0, secret:true, how:'A flawless week: Daily Quest and a cleared Gate, 7 days in a row'});
@@ -2193,7 +2279,7 @@ function avatarSVG(av, h, opt){
     capeB = wg + mirror(wg);
   } else if (av.cape){
     const C = {crimson:['#b91c1c','#7f1010','#7f1010'], royal:['#1e3a8a','#122458','#e0b040'], vcloak:['#170d2b','#07040f','#b26bff'], wolfpelt:['#64748b','#334155','#7dd3fc'],
-      ascmantle:['#f8fafc','#bae6fd','#ffd166'], unbroken:['#1e3a5f','#0f172a','#e2e8f0'],
+      threshold:['#12403d','#071f1e','#2dd4bf'], ascmantle:['#f8fafc','#bae6fd','#ffd166'], unbroken:['#1e3a5f','#0f172a','#e2e8f0'],
       traveler:['#7c5a3a','#4e3822','#3a2a18'], tattered:['#57534e','#3f3b37','#292524'], forest:['#166534','#0f3d21','#a3b86c'], sky:['#38bdf8','#0c6a96','#e0f2fe'],
       shadow:['#111827','#030712','#4b5563'], emerald:['#047857','#064e3b','#e0b040'], phoenix:['#ea580c','#9a3412','#fbbf24'], frostcape:['#a5f3fc','#0e7490','#ecfeff'], solarcape:['#fde68a','#b45309','#fff7d6']}[av.cape] || ['#444','#222','#666'];
     const cp = `M${100-sw+2},138 Q100,130 ${100+sw-2},138 L${100+sw+24},270 Q100,284 ${100-sw-24},270 Z`;
@@ -2206,6 +2292,7 @@ function avatarSVG(av, h, opt){
     if (av.cape === 'unbroken'){ const fl = (x, y) => `<path d="M${x},${y} Q${x-7},${y+12} ${x},${y+22} Q${x+7},${y+12} ${x},${y} Z" fill="#60a5fa" filter="url(#${u}gl)"/><path d="M${x},${y+8} Q${x-3},${y+14} ${x},${y+20} Q${x+3},${y+14} ${x},${y+8} Z" fill="#e0f2fe"/>`;
       capeB += `<path d="${cp}" fill="none" stroke="#93c5fd" stroke-width="2" opacity=".9" filter="url(#${u}gl)"/>` + fl(100-sw-12, 236) + fl(100+sw+12, 236); }
     if (av.cape === 'phoenix') capeB += `<path d="M${100-sw-20},262 Q${100-sw-10},236 ${100-sw},252 Q100,220 ${100+sw},252 Q${100+sw+10},236 ${100+sw+20},262" fill="#fbbf24" opacity=".7" filter="url(#${u}gl)"/>`;
+    if (av.cape === 'threshold') capeB += `<path d="${cp}" fill="none" stroke="#5eead4" stroke-width="2" opacity=".9" filter="url(#${u}gl)"/>` + [-1,1].map(d => { const x = 100 + d*(sw + 9); return `<path d="M${x-7},262 V238 Q${x-7},226 ${x},226 Q${x+7},226 ${x+7},238 V262 Z" fill="#5eead4" stroke="#d9fff8" stroke-width="1.5" filter="url(#${u}gl)"><animate attributeName="opacity" values="1;.55;1" dur="2.6s" repeatCount="indefinite"/></path><path d="M${x + d*-1},196 l-4,5 l4,5 l4,-5 Z M${x + d*-4},172 v8 m-3,-4 h6" fill="none" stroke="#5eead4" stroke-width="1.8"/>`; }).join('');
     if (av.cape === 'solarcape') capeB += `<circle cx="100" cy="210" r="16" fill="none" stroke="#fff7d6" stroke-width="2.5" filter="url(#${u}gl)"/>`;
     if (av.cape === 'vcloak') capeB += `<path d="${cp}" fill="none" stroke="#b26bff" stroke-width="2" opacity=".8" filter="url(#${u}gl)"/>`;
   }
@@ -4372,7 +4459,7 @@ function render(){
   rivalCheck();
 }
 
-const MODE_NOTE = {daily:'A short workout every day, with streaks and a penalty for missed days, plus Gates and bosses. The fastest way to level up.', gates:'No daily requirement, streaks or penalties. Work out when you want and level up with Gates, bosses and rivals. You can change this in Settings.'};
+const MODE_NOTE = {daily:'A short workout every day, with streaks and a penalty for missed days, plus Gates and bosses. The fastest way to level up.', gates:'No daily requirement or penalties. Work out when you want and level up with Gates, bosses and rivals. An optional weekly goal gives bonus Gate XP. You can change this in Settings.'};
 let introMode = 'daily';
 function renderIntro(){
   if (introStep === 0) return `
@@ -4404,7 +4491,7 @@ function renderIntro(){
 function renderStatus(){
   const p = S.p, r = rankIdx(p.level), need = xpNeeded(p.level);
   const next = r < 5 ? `Next rank (${RANKS[r+1]}) at Lv ${RANK_MIN_LEVEL[r+1]}` : 'Highest rank reached';
-  const gd = trainData().d, gCount = i => (gd[dayAgo(i)] || {}).g || 0, gToday = gCount(0), gWeek = [0,1,2,3,4,5,6].reduce((a, i) => a + gCount(i), 0);
+  const gd = trainData().d, gCount = i => (gd[dayAgo(i)] || {}).g || 0, gToday = gCount(0);
   const q = gatesOnly() ? null : S.quest, qDone = q ? q.tasks.filter(t => t.done >= t.target).length : 0;
   return `
   <div class="panel sys">
@@ -4433,7 +4520,7 @@ function renderStatus(){
   <div class="panel">
     <div class="h">Today</div>
     ${gatesOnly() ? `<div class="row between"><span>Workouts today</span><b class="${gToday ? 'done' : ''}">${gToday}</b></div>
-    <div class="row between mt"><span>Last 7 days</span><b>${gWeek} workout${gWeek === 1 ? '' : 's'}</b></div>` : `<div class="row between"><span>Daily Quest</span><b class="${q&&(q.claimed||q.skipped)?'done':''}">${q&&q.claimed?'Complete ✓':q&&q.skipped?'Skipped (Red Potion)':onVacation()?'🏖 Paused (vacation)':q&&q.free?`${qDone}/4 tasks (optional today)`:`${qDone}/4 tasks`}</b></div>
+    ${gwPanel()}` : `<div class="row between"><span>Daily Quest</span><b class="${q&&(q.claimed||q.skipped)?'done':''}">${q&&q.claimed?'Complete ✓':q&&q.skipped?'Skipped (Red Potion)':onVacation()?'🏖 Paused (vacation)':q&&q.free?`${qDone}/4 tasks (optional today)`:`${qDone}/4 tasks`}</b></div>
     <div class="row between mt"><span>Streak</span><b>${p.streak} day${p.streak===1?'':'s'} <span class="muted">(best ${p.best})</span></b></div>`}
     <div class="row between mt"><span>Boss Keys</span><b style="color:${p.bossQueue.length?'#ff9f43':'var(--dim)'}">🗝 ${p.bossQueue.length}</b></div>
     <div class="row mt" style="gap:8px">
@@ -4521,7 +4608,7 @@ function renderGates(){
     const B = bossAt(d.boss.lv), F = FOCUS_FORM[d.boss.stat], r = bossRewards(d.boss.lv), g0 = d.items.find(x => !x.fin) || {sets:0}, dropG = B.drop && !d.boss.rematch ? GEARM[B.drop] : null;
     html = gatesNav() + bossPanel() + `
     <div class="panel sys" style="border-color:${B.color}88">
-      <div class="row" style="gap:12px">${bossSVG(B.id,96)}<div class="grow"><div class="h" style="margin:0;color:${B.color}">${B.secret ? (d.boss.redo ? 'Secret Boss · Gold border rematch' : 'Secret Boss · Crimson Key') : `${d.boss.redo ? 'Gold border rematch' : d.boss.rematch ? 'Rematch' : B.final ? 'Final Boss' : `Boss ${BOSS_IDX[B.id]+1} of ${BOSS_LIST.length}`} · Lv ${d.boss.lv}`}</div><b style="font-size:19px">${bossLabel(d.boss)}</b>
+      <div class="row" style="gap:12px">${bossSVG(B.id,96)}<div class="grow"><div class="h" style="margin:0;color:${B.color}">${B.secret ? (d.boss.redo ? 'Secret Boss · Gold border rematch' : 'Secret Boss · ' + B.key) : `${d.boss.redo ? 'Gold border rematch' : d.boss.rematch ? 'Rematch' : B.final ? 'Final Boss' : `Boss ${BOSS_IDX[B.id]+1} of ${BOSS_LIST.length}`} · Lv ${d.boss.lv}`}</div><b style="font-size:19px">${bossLabel(d.boss)}</b>
         <div class="muted" style="font-size:12px"><b style="color:var(--text)">${F.label} form</b> · targets your weakest stat, ${d.boss.stat} · ${d.boss.splus?'S+':d.rank+'-Rank'}</div></div></div>
       <p class="muted" style="font-size:13px;margin:10px 0">${B.blurb}</p>
       <div class="kpi" style="margin-bottom:10px"><div><span class="muted">Rules</span><b style="font-size:14px;font-weight:600">${g0.sets} sets each · ${bossRest() + gearFX().rest + (d.salts ? 30 : 0)}s rest · ${d.items.find(x=>x.fin)?.target||60}s final phase</b></div>
@@ -4543,6 +4630,7 @@ function renderGates(){
       <div class="row between"><div class="h" style="margin:0"><span style="color:${RANK_COLORS[RANKS.indexOf(d.rank)]}">${d.rank}-Rank</span> ${focusOf(d.focus, d.muscles, d.planName).label} Gate</div><b style="color:var(--gold)">+${est} XP · +${gateGold(d.rank, d.items)}g</b></div>
       ${(() => { if (d.focus === 'plan') return ''; const r = workRatio(d), pct = Math.round(r*100);
         return `<div class="splitinfo" style="margin:6px 0 4px;${r < 0.5 ? 'border-color:var(--bad)' : ''}">Work: <b style="color:${r < 0.5 ? 'var(--bad)' : r > 1.01 ? 'var(--good)' : 'var(--text)'}">${pct}%</b> of the ${d.rank}-Rank standard${r < 0.5 ? ` · <b style="color:var(--bad)">too light, counts as practice (no XP or gold)</b>` : r > 4/3 ? ' · rewards capped at +33%' : r > 1.01 ? ` · +${Math.round((Math.min(4/3, r)-1)*100)}% rewards` : r < 0.99 ? ` · ${Math.round((1-r)*100)}% fewer rewards` : ''}</div>`; })()}
+      ${gwBonus() ? `<p style="margin:6px 0 0;font-size:13px;color:var(--glow)">Includes your Gate streak: +${gwBonus()}% XP</p>` : ''}
       ${boostRow(d)}
       <p class="muted" style="margin:6px 0 4px">${d.items.length} exercises · ${d.items.reduce((a,i)=>a+i.sets,0)} sets total · ${S.settings.rest}s rest</p>
       ${(() => { const F = focusOf(d.focus, d.muscles, d.planName); if (F.split || F.isPlan) return ''; const off = d.items.filter(it => !F.plan.some(m => EXM[it.id].m.includes(m))).length; return off ? `<p class="muted" style="font-size:12px;margin:0 0 4px">Only ${d.items.length - off} exercise${d.items.length-off===1?'':'s'} for ${F.label} fit your equipment and rank, so ${off} related move${off>1?'s were':' was'} added. Pick more muscle groups or more equipment for a fuller workout.</p>` : ''; })()}
@@ -4612,15 +4700,15 @@ function reapplyDraft(resetReps){
   if (dr && !dr.boss && dr.focus !== 'plan') dr.items.forEach(it => { const ex = EXM[it.id]; it.sets = gateSets(ex, dr.rank); if (resetReps) it.cust = false; if (!it.cust) it.target = modeTarget(ex, dr.rank, it.sets); });
   save(); render();
 }
-function secretPanel(){
-  const p = S.p, n = p.secretKeys || 0, B = SECRET_BOSS;
-  if (!n) return '';
-  const st = weakestStat(), cfg = bossConfig(SECRET_LV);
+function secretPanel(){ return SECRETS.map(secretCard).join(''); }
+function secretCard(B){
+  const n = secretKeysOf(B); if (!n) return '';
+  const st = weakestStat(), cfg = bossConfig(B.lv);
   return `<div class="panel" style="border-color:${B.color};box-shadow:0 0 26px ${B.color}44">
-    <div class="row" style="gap:12px">${bossSVG(B.id,84)}<div class="grow"><div class="row between"><div class="h" style="margin:0;color:${B.color}">Secret Gate</div><span class="pill" style="color:${B.color};border-color:#5b0f1c">🗝 ${n}</span></div>
+    <div class="row" style="gap:12px">${bossSVG(B.id,84)}<div class="grow"><div class="row between"><div class="h" style="margin:0;color:${B.color}">Secret Gate</div><span class="pill" style="color:${B.color};border-color:${B.dark}">🗝 ${n}</span></div>
       <b style="font-size:18px">${cfg.splus?'S+ ':''}${B.name}</b><div class="muted" style="font-size:12px">${FOCUS_FORM[st].label} form · targets ${st}</div></div></div>
     <p class="muted" style="font-size:13px;margin:10px 0 0">${B.blurb}</p>
-    <button class="full primary mt" style="border-color:${B.color}" data-a="secretgen">Use the Crimson Key</button></div>`;
+    <button class="full primary mt" style="border-color:${B.color}" data-a="secretgen" data-lv="${B.lv}">Use the ${B.key}</button></div>`;
 }
 function bossPanel(){
   const p = S.p, keys = p.bossQueue.length;
@@ -4753,7 +4841,7 @@ function renderShop(){
     }).join('');
   } else {
     list = GEAR.filter(g => g.slot === shopCat && (!g.secret || p.owned[g.id]) && (g.rank !== 'M' || p.level >= MYTHIC_LV || p.owned[g.id])).map(g => {
-      const isBoss = g.rank === 'BOSS' || g.rank === 'SECRET', isSecretR = g.rank === 'SECRET', isMyth = g.rank === 'M', bossFor = g.rank === 'BOSS' ? (BOSS_LIST.find(B => B.drop === g.id) || SECRET_BOSS) : null;
+      const isBoss = g.rank === 'BOSS' || g.rank === 'SECRET', isSecretR = g.rank === 'SECRET', isMyth = g.rank === 'M', bossFor = g.rank === 'BOSS' ? (BOSS_LIST.concat(SECRETS).find(B => B.drop === g.id) || SECRET_BOSS) : null;
       const gi = isBoss || isMyth ? 5 : RANKS.indexOf(g.rank), owned = !!p.owned[g.id], unlocked = !isBoss && (isMyth ? p.level >= MYTHIC_LV : pr >= gi), can = p.gold >= g.price, worn = p.avatar[g.slot] === g.id;
       const preview = Object.assign({}, p.avatar, {[g.slot]: g.id});
       let btn;
@@ -4785,14 +4873,14 @@ function renderShop(){
 function bossRecordsPanel(){
   const p = S.p, v = ((S.gstats || {}).type || {}).boss || {c:0, x:0}, x = Math.max(v.x, p.bossRetreated ? 1 : 0), all = v.c + x, won = p.bossWins || {};
   // the hidden boss only shows (+ 1) once the player has earned its key; beating it adds to the count
-  const secret = !!(p.secretFound || won.warden), slain = BOSS_LIST.filter(b => won[b.id]).length + (won.warden ? 1 : 0);
+  const SEC = SECRETS.filter(secretSeen), slain = BOSS_LIST.concat(SECRETS).filter(b => won[b.id]).length;
   return `<div class="panel sys">
     <div class="h">Boss Records</div>
     <div class="kpi">
       <div><span class="muted">Boss wins</span><b style="color:#ff9f43">${v.c}</b></div>
       <div><span class="muted">Exited early</span><b>${x}</b></div>
       <div><span class="muted">Clear rate</span><b>${all ? Math.round(100*v.c/all) + '%' : '—'}</b></div>
-      <div><span class="muted">Bosses slain</span><b>${slain} / ${BOSS_LIST.length}${secret ? ' <span style="color:#ff2d55">+ 1</span>' : ''}</b></div>
+      <div><span class="muted">Bosses slain</span><b>${slain} / ${BOSS_LIST.length}${SEC.length ? ` <span style="color:${SEC[0].color}">+ ${SEC.length}</span>` : ''}</b></div>
       <div style="grid-column:1/-1"><span class="muted">Boss Keys</span><b>🗝 ${p.bossQueue.length}</b></div>
     </div>
   </div>`;
@@ -5890,7 +5978,7 @@ function renderLog(){
     <div class="kpi">
       <div><span class="muted">Gates</span><b>${c.workouts}</b></div>
       <div><span class="muted">Quests done</span><b>${c.quests}</b></div>
-      <div><span class="muted">Best streak</span><b>${p.best}</b></div>
+      <div><span class="muted">${gatesOnly() ? 'Best Gate streak' : 'Best streak'}</span><b>${gatesOnly() ? gwWeeks(p.gwBest || 0) : p.best}</b></div>
       <div><span class="muted">Total XP</span><b>${p.totalXP.toLocaleString()}</b></div>
       <div><span class="muted">Gold earned</span><b style="color:var(--gold)">${(p.goldEarned||0).toLocaleString()}</b></div>
       <div><span class="muted">Potions used</span><b>${c.potions||0}</b></div>
@@ -6137,9 +6225,9 @@ const A = {
       modal({title:'Streak Restored', body:`<div class="center">${itemSVG('blue',48)}<p>Your streak is back: <b>${p.streak} days</b>.</p></div>`});
     }, true);
   },
-  secretgen: () => { if (!onVacation()) generateBoss(null, SECRET_LV); },
+  secretgen: d => { const lv = +d.lv; if (!onVacation() && isSecretLv(lv)) generateBoss(null, lv); },
   codex: d => {
-    const b = d.id === 'warden' ? SECRET_BOSS : BOSS_LIST[BOSS_IDX[d.id]], p = S.p, won = (p.bossWins||{})[b.id] || 0, seen = won || (b.secret ? p.secretFound : p.keysGranted >= b.lv);
+    const b = bossById(d.id); if (!b) return; const p = S.p, won = (p.bossWins||{})[b.id] || 0, seen = won || (b.secret ? secretSeen(b) : p.keysGranted >= b.lv);
     const g = b.drop ? GEARM[b.drop] : null;
     modal({title: seen ? `${b.secret ? 'Secret' : 'Lv ' + b.lv} · ${b.name}` : `Lv ${b.lv} · ???`, body: seen ? `<div class="center"><div class="avstage" style="height:170px;align-items:center;border-color:${b.color}55">${bossSVG(b.id,150)}</div>
       <p class="muted">${b.blurb}</p><p>${won ? `<b style="color:var(--gold)">Defeated ×${won}</b> · Title: <b>${b.title}</b>` : '<span class="muted">Not yet defeated</span>'}</p>${won ? `<p style="margin:6px 0">${(p.relWins||{})[b.id] ? '<b style="color:var(--gold)">⚡ Beaten with Relentless</b>' : '<span class="muted">⚡ Relentless not earned yet</span>'}</p>` : ''}
@@ -6174,7 +6262,7 @@ const A = {
       modal({title:'Are you sure?', body:`<p>${esc(bossLabel(w.boss))} is at <b>${100-pct}% HP</b>.</p>${w.boss.redo ? '<p>This is a rematch, so leaving won\'t count as an early exit.</p>' : done
           ? '<p>Retreating now goes on your Boss Records as an <b style="color:var(--bad)">early exit, permanently</b>.</p>'
           : '<p>You haven\'t finished a set yet, so leaving now won\'t count as an early exit.</p>'}
-        <p class="muted">${w.boss.redo ? 'You can try again any time from the Boss Codex.' : `You keep your ${w.boss.lv === SECRET_LV ? 'Crimson Key' : 'Boss Key'}, but earn no rewards for this attempt.`}</p>`,
+        <p class="muted">${w.boss.redo ? 'You can try again any time from the Boss Codex.' : `You keep your ${bossAt(w.boss.lv).key || 'Boss Key'}, but earn no rewards for this attempt.`}</p>`,
         btns:[{label:'Retreat', danger:true, fn:() => { if (S.workout) finishGate(); }}, {label:'Keep fighting', primary:true}]});
       return;
     }
