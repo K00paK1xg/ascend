@@ -309,7 +309,7 @@ const SHOP = [
    desc:'+30 seconds of rest between sets for one boss fight. Used up when the fight starts.', where:'Use it from a boss preview.'}
 ];
 // Bonus caps: all gear, sets, pets and rings together. Consumables are one-time and sit outside the cap.
-const APP_VERSION = '3.43.0';
+const APP_VERSION = '3.44.1';
 const XP_CAP = 30, GOLD_CAP = 40, REST_CAP = 40;
 const MYTHIC_LV = 100;
 const SHOPM = {}; SHOP.forEach(i => SHOPM[i.id] = i);
@@ -356,6 +356,20 @@ const EX = [
  ['ppush','Pseudo-planche push-ups','upper',5,'reps',8,'bw','Hands by your hips, fingers turned out, lean forward.'],
  ['typew','Typewriter push-ups','upper',5,'reps',6,'bw','Wide hands, lower, slide to one side and the other at the bottom. Reps per side.'],
  ['wallwalk','Wall walks','upper',5,'reps',5,'bw','From a plank with feet at the wall, walk feet up and hands in, then back down.'],
+ ['wallpush','Wall push-ups','upper',1,'reps',15,'bw','Hands on a wall at chest height, body straight, bring your chest to the wall.'],
+ ['scappush','Scapular push-ups','upper',1,'reps',12,'bw','High plank with straight arms. Let your shoulder blades pinch together, then push the floor away.'],
+ ['stagpush','Staggered push-ups','upper',2,'reps',10,'bw','One hand a little forward, the other a little back. Switch hands halfway.'],
+ ['tpush','T push-ups','upper',3,'reps',10,'bw','Push up, then turn and reach one arm to the ceiling. Switch sides each time. Total reps.'],
+ ['sphinx','Sphinx push-ups','upper',3,'reps',8,'bw','From a forearm plank, press both palms down until your arms are straight, then lower both elbows together.'],
+ ['bwtriext','Bodyweight triceps extensions','upper',3,'reps',10,'bw','Hands on a sturdy counter edge, bend only your elbows to lower your head below your hands, then press back.'],
+ ['towelrow','Seated towel rows','upper',1,'reps',12,'bw','Sit with a towel around your feet. Row it toward your stomach while your legs push back against it.'],
+ ['whold','Prone W hold','upper',1,'sec',25,'bw','Face down, elbows bent into a W. Hold your arms and chest just off the floor.'],
+ ['onedoor','One-arm doorframe rows','upper',2,'reps',10,'bw','Grip a sturdy doorframe with one hand, lean back and row. Keep your chest square. Reps per side.'],
+ ['elbowlift','Reverse elbow presses','upper',2,'reps',12,'bw','Lie on your back, knees bent, and drive your elbows into the floor to lift your upper back.'],
+ ['swimmer','Prone swimmers','upper',2,'reps',10,'bw','Face down, sweep your arms from overhead to the small of your back without touching the floor.'],
+ ['latslide','Towel lat slides','upper',3,'reps',8,'bw','Face down on a smooth floor with a towel under your chest and hips. Pull your body forward to your hands.'],
+ ['rowhold','Table row hold','upper',3,'sec',20,'bw','At the top of an inverted table row, hold your chest at the edge. Use a sturdy table that won\'t tip.'],
+ ['row15','One-and-a-half table rows','upper',4,'reps',8,'bw','Sturdy table that won\'t tip. Pull all the way up, lower halfway, pull up again, then lower fully. That is 1 rep.'],
  // ---------- UPPER · dumbbells ----------
  ['dbcurl','Dumbbell curls','upper',1,'reps',12,'db','Elbows pinned to your sides.'],
  ['dblat','Dumbbell lateral raises','upper',1,'reps',12,'db','Light weight, raise to shoulder height, slow down.'],
@@ -363,6 +377,26 @@ const EX = [
  ['dbpress','Dumbbell shoulder press','upper',2,'reps',10,'db','Press overhead without arching your lower back.'],
  ['dbfloor','Dumbbell floor press','upper',2,'reps',10,'db','Lie on the floor, lower until elbows touch, press up.'],
  ['renegade','Renegade rows','upper',3,'reps',8,'db','Plank on dumbbells, row one side at a time, hips square. Reps per side.'],
+ ['dbfly','Dumbbell flys','upper',2,'reps',12,'db','On the floor or a bench, soft elbows. Open your arms wide, then hug them back together.'],
+ ['dbfront','Dumbbell front raises','upper',1,'reps',12,'db','Raise the weights in front of you to shoulder height. No swinging.'],
+ ['dbkick','Dumbbell triceps kickbacks','upper',1,'reps',12,'db','Hinge forward, upper arms still beside your ribs, straighten your elbows behind you.'],
+ ['dbohext','Overhead dumbbell triceps extensions','upper',2,'reps',12,'db','Hold one dumbbell overhead with both hands, lower it behind your head, elbows pointing up.'],
+ ['dbskull','Dumbbell skull crushers','upper',2,'reps',10,'db','Lie on your back, upper arms still, bend your elbows to lower the weights beside your head.'],
+ ['dbsqueeze','Dumbbell squeeze press','upper',3,'reps',10,'db','Lie on the floor, press the dumbbells hard against each other the whole time as you press.'],
+ ['dbarnold','Arnold press','upper',3,'reps',10,'db','Start with palms facing you at chin height, turn them forward as you press overhead.'],
+ ['dbdeficit','Dumbbell push-ups','upper',3,'reps',10,'db','Grip two dumbbells that won\'t roll and lower your chest between them for extra depth.'],
+ ['dbonefloor','One-arm dumbbell floor press','upper',4,'reps',8,'db','One dumbbell, other arm on the floor. Don\'t let your body roll. Reps per side.'],
+ ['dbpushpress','Dumbbell push press','upper',4,'reps',8,'db','Small dip with the legs, then drive the dumbbells overhead.'],
+ ['dbhammer','Hammer curls','upper',1,'reps',12,'db','Palms facing each other the whole time, elbows pinned.'],
+ ['dbshrug','Dumbbell shrugs','upper',1,'reps',15,'db','Lift your shoulders straight up toward your ears, pause, lower slowly.'],
+ ['dbrfly','Reverse dumbbell flys','upper',2,'reps',12,'db','Hinge forward with a flat back, light weights. Open your arms out to the sides and squeeze your shoulder blades.'],
+ ['dbbent','Bent-over dumbbell rows','upper',2,'reps',10,'db','Hinge with a flat back and row both dumbbells to your hips together.'],
+ ['dbconc','Concentration curls','upper',2,'reps',10,'db','Sit, brace your elbow against your inner thigh and curl. Reps per side.'],
+ ['dbpullover','Dumbbell pullovers','upper',2,'reps',10,'db','Lie on your back, hold one dumbbell over your chest and lower it behind your head with soft elbows.'],
+ ['dbzottman','Zottman curls','upper',3,'reps',10,'db','Curl up with palms up, turn your palms down at the top and lower slowly.'],
+ ['dbgorilla','Gorilla rows','upper',3,'reps',10,'db','Dumbbells on the floor between your feet, flat back. Row one while pushing down on the other. Reps per side.'],
+ ['dbrdlrow','Dumbbell deadlift rows','upper',4,'reps',8,'db','Lower into a Romanian deadlift, row both dumbbells to your hips, lower them, then stand.'],
+ ['dbbearrow','Bear plank rows','upper',4,'reps',8,'db','On dumbbells with your knees hovering just off the floor, row one side at a time. Reps per side.'],
  // ---------- UPPER · gym ----------
  ['mchest','Machine chest press','upper',1,'reps',12,'gym','Seat so handles line up with mid-chest.'],
  ['latpd','Lat pulldown','upper',1,'reps',12,'gym','Pull the bar to your upper chest, elbows down and back.'],
@@ -507,6 +541,7 @@ const MUSCLES = {chest:'Chest', back:'Back', shoulders:'Shoulders', biceps:'Bice
 const MUSCLE_REGION = {chest:'upper', back:'upper', shoulders:'upper', biceps:'upper', triceps:'upper', quads:'lower', hamstrings:'lower', glutes:'lower', calves:'lower', core:'core', cardio:'cardio'};
 // id: 'primary,secondary...|p' (p = push, l = pull, - = neither)
 const EX_TAGS = {
+  wallpush:'chest,triceps,shoulders|p', scappush:'shoulders,chest|p', stagpush:'chest,triceps,shoulders|p', tpush:'chest,core,shoulders|p', sphinx:'triceps,chest|p', bwtriext:'triceps|p', towelrow:'back,biceps|l', whold:'back,shoulders|l', onedoor:'back,biceps|l', elbowlift:'back,shoulders|l', swimmer:'back,shoulders|l', latslide:'back,biceps|l', rowhold:'back,biceps|l', row15:'back,biceps|l', dbfly:'chest,shoulders|p', dbfront:'shoulders|p', dbkick:'triceps|p', dbohext:'triceps|p', dbskull:'triceps|p', dbsqueeze:'chest,triceps|p', dbarnold:'shoulders,triceps|p', dbdeficit:'chest,triceps,shoulders|p', dbonefloor:'chest,triceps,core|p', dbpushpress:'shoulders,triceps,quads|p', dbhammer:'biceps|l', dbshrug:'back|l', dbrfly:'shoulders,back|l', dbbent:'back,biceps|l', dbconc:'biceps|l', dbpullover:'back,chest|l', dbzottman:'biceps|l', dbgorilla:'back,biceps,core|l', dbrdlrow:'back,hamstrings,biceps|l', dbbearrow:'back,core,biceps|l',
   ipush:'chest,triceps,shoulders|p', kpush:'chest,triceps|p', taps:'core,shoulders|-', snow:'back,shoulders|l', push:'chest,triceps,shoulders|p', wpush:'chest,shoulders|p',
   dips:'triceps,chest|p', hindu:'chest,shoulders,triceps|p', dpush:'triceps,chest|p', pike:'shoulders,triceps|p', decl:'chest,shoulders,triceps|p', spider:'chest,core,triceps|p',
   archer:'chest,triceps|p', clap:'chest,triceps|p', epike:'shoulders,triceps|p', hshold:'shoulders,core|p', ppush:'shoulders,chest,triceps|p', typew:'chest,triceps|p', wallwalk:'shoulders,core|p',
@@ -1643,7 +1678,7 @@ function storyCheck(){   // same manners as the rivals: only on Status or Gates,
   if (stTimer || !free()) return;
   stTimer = setTimeout(() => { stTimer = 0; if (!free()) return; const x = storyState();
     if (x.note){ delete x.note; x.n = storyOpen(); save();
-      return modal({title:'A Story Begins', cls:'story', body:`<div class="storyart">${storyArt(0)}</div><p>Ascend now has a story, told one chapter per rank. Bosses of every rank talk, too.</p><p class="muted">${x.n > 1 ? `The ${x.n} chapters you've already reached are` : 'The first chapter is'} waiting in your journal, on the Status screen.</p>`, btns:[{label:'Later'}, {label:'Open journal', primary:true, fn:() => openJournal()}]}); }
+      return modal({title:'A Story Begins', cls:'story', body:`<div class="storyart">${storyArt(0)}</div><p>Ascend now has a story, told one chapter per rank.</p><p class="muted">${x.n > 1 ? `The ${x.n} chapters you've already reached are` : 'The first chapter is'} waiting in your journal, on the Status screen.</p>`, btns:[{label:'Later'}, {label:'Open journal', primary:true, fn:() => openJournal()}]}); }
     const i = x.n; x.n = i + 1; x.read[i] = 1; save(); render(); chapterScene(i); }, 700);
 }
 function chapterScene(i){
@@ -2910,6 +2945,8 @@ const PR = {
   dipbar: {t:'bar', a:[78,110], b:[140,110], posts:true}
 };
 
+const DBS = [{t:'db', at:'W0'}, {t:'db', at:'W1'}];
+
 // ---------- movement patterns ----------
 function squatP(o){
   o = o || {};
@@ -3188,10 +3225,10 @@ function benchP(o){
 }
 function rowP(o){
   o = o || {};
-  if (o.bar){
+  if (o.bar || o.two){
     const a = fr({H:[82,136], S:[120,106], W:[[122,158],[118,158]], k:[[1,0],[1,0]], e:[[-1,-0.5],[-1,-0.5]]});
     const b = Object.assign({}, a, {W:[[104,140],[100,140]]});
-    return D([a,b], {pr:[{t:'plate', at:'Wm', d:[0,0]}]});
+    return D([a,b], {pr:o.two ? DBS : [{t:'plate', at:'Wm', d:[0,0]}]});
   }
   const a = fr({H:[78,136], S:[124,122], F:[[100,DG],[70,DG]], W:[[126,174],[136,152]], e:[[-1,-0.5],[0,1]], k:[[1,0],[1,0]]});
   const b = Object.assign({}, a, {W:[[104,142],[136,152]]});
@@ -3200,7 +3237,7 @@ function rowP(o){
 function curlP(o){
   const a = fr({W:[[104,132],[100,132]], e:[[-0.3,1],[-0.3,1]]});
   const b = Object.assign({}, a, {W:[[118,92],[114,92]]});
-  return D([a,b], {pr: o === 'bar' ? [{t:'plate', at:'Wm', d:[0,0]}] : [{t:'db',at:'W0'},{t:'db',at:'W1'}]});
+  return D([a,b], {pr: o === 'bar' ? [{t:'plate', at:'Wm', d:[0,0]}] : DBS});
 }
 // Face-down moves. E gives the elbow positions directly: an arm sweeping out to the side points at the viewer,
 // so it looks shorter instead of swinging up over the back or down through the floor.
@@ -3211,6 +3248,7 @@ function proneP(o){
   const wide = at([[129,176],[122,167]], [[127,183],[124,178]]), pulled = at([[124,174],[118,169]], [[104,176],[100,172]]);
   if (o === 'snow') return D([hips, wide, over], {ms:900, hold:0, lin:true});
   if (o === 'pulldown') return D([over, pulled], {ms:900});
+  if (o === 'whold') return D([pulled, Object.assign({}, pulled, {S:[126,189]})], {ms:1500});
   if (o === 'ytw'){
     const low = f => Object.assign({}, f, {W:f.W.map(p => [p[0], Math.min(196, p[1]+5)]), E:f.E.map(p => [p[0], Math.min(195, p[1]+4)])});
     return D([low(over), over, low(over), low(wide), wide, low(wide), low(pulled), pulled, low(pulled)], {loop:'cyc', ms:480, hold:120});
@@ -3455,9 +3493,10 @@ function sledP(){
   return D([a,b], {ms:420, hold:40, pr:[BOX(150,160,42,38), BOX(150,104,6,58)]});
 }
 
-function doorRowP(){
+function doorRowP(one){
   const a = fr({H:[94,134], S:[80,88], F:[[112,DG],[108,DG]], W:[[128,98],[124,100]], k:[[1,0],[1,0]], e:[[0,1],[0,1]]});
   const b = fr({H:[102,132], S:[100,84], F:[[112,DG],[108,DG]], W:[[128,98],[124,100]], k:[[1,0],[1,0]], e:[[-1,0.3],[-1,0.3]]});
+  if (one) [a, b].forEach(f => { f.W = [f.W[0], [f.S[0] + 4, f.S[1] + 48]]; f.e = [f.e[0], [-1,0]]; });   // the free arm hangs
   return D([a,b], {pr:[{t:'bar', a:[132,30], b:[132,200]}]});
 }
 function tableRowP(){
@@ -3487,9 +3526,122 @@ function bridgeWalkP(){
   const b = fr(Object.assign({}, base, {H:[104,176], F:[[166,DG],[162,DG]]}));
   return D([a,b], {ms:1000});
 }
+// ---------- more dumbbell and bodyweight push / pull ----------
+// As in proneP, E places the elbows directly wherever an arm points toward or away from the viewer.
+const LIE = {S:[56,190], H:[106,190], F:[[146,DG],[142,DG]], k:[[0,-1],[0,-1]], T:[[8,2],[8,2]], e:[[0,1],[0,1]]};   // on the back, knees bent
+function flyLieP(){
+  const up = fr(Object.assign({}, LIE, {W:[[60,140],[54,140]], E:[[64,165],[49,165]]}));
+  const mid = Object.assign({}, up, {W:[[63,164],[51,150]], E:[[65,178],[49,169]]});
+  const open = Object.assign({}, up, {W:[[62,196],[49,166]], E:[[60,195],[50,177]]});
+  return D([up, mid, open], {ms:600, hold:0, lin:true, pr:DBS});
+}
+function frontRaiseP(){
+  const a = fr({W:[[108,130],[104,130]], e:[[-1,0.3],[-1,0.3]]});
+  return D([a, Object.assign({}, a, {W:[[152,80],[148,80]]})], {pr:DBS, softArms:true, arc:['0:1','1:0']});
+}
+const HINGE = {H:[82,136], S:[120,106], k:[[1,0],[1,0]]};
+function kickbackP(){
+  const a = fr(Object.assign({}, HINGE, {W:[[98,142],[94,142]], E:[[95,117],[91,117]]}));
+  const m = Object.assign({}, a, {W:[[77,135],[73,135]]});
+  return D([a, m, Object.assign({}, a, {W:[[69,120],[65,120]]})], {ms:450, hold:0, pr:DBS});
+}
+function overExtP(){
+  const a = fr({W:[[104,28],[100,28]], E:[[106,53],[98,53]]});
+  const m = Object.assign({}, a, {W:[[80,38],[76,38]], E:[[106,53],[98,53]]});
+  return D([a, m, Object.assign({}, a, {W:[[84,66],[80,66]]})], {ms:500, hold:0, pr:[{t:'db', at:'Wm', v:true}]});
+}
+function skullP(){
+  const a = fr(Object.assign({}, LIE, {W:[[58,138],[54,138]], E:[[57,163],[53,163]]}));
+  const m = Object.assign({}, a, {W:[[38,146],[34,146]]});
+  return D([a, m, Object.assign({}, a, {W:[[32,170],[28,170]]})], {ms:500, hold:0, pr:DBS});
+}
+function dbPushP(){
+  const hands = [[128,188],[122,188]], pr = [{t:'db', at:'W0'}, {t:'db', at:'W1'}];
+  return D([plank([26,194], [128,137], hands), plank([26,194], [138,178], hands)], {pr});
+}
+function oneFloorP(){
+  const a = fr(Object.assign({}, LIE, {W:[[58,138],[78,196]]})), b = Object.assign({}, a, {W:[[60,184],[78,196]]});
+  return D([a,b], {pr:[{t:'db', at:'W0'}]});
+}
+function shrugP(){
+  const a = fr({S:[100,82], W:[[106,134],[102,134]], e:[[-1,0],[-1,0]]});
+  return D([a, Object.assign({}, a, {S:[100,74], W:[[106,126],[102,126]]})], {pr:DBS, hold:350});
+}
+function revFlyP(){
+  const a = fr(Object.assign({}, HINGE, {W:[[122,156],[118,156]], E:[[118,132],[122,131]]}));
+  const m = Object.assign({}, a, {W:[[130,142],[118,122]], E:[[122,126],[122,116]]});
+  return D([a, m, Object.assign({}, a, {W:[[134,122],[112,80]], E:[[127,117],[117,92]]})], {ms:550, hold:0, lin:true, pr:DBS});
+}
+function concCurlP(){
+  const a = fr({H:[76,158], S:[104,120], F:[[122,DG],[114,DG]], k:[[0,-1],[0,-1]], W:[[118,172],[100,160]], E:[[112,147],[100,142]]});
+  const m = Object.assign({}, a, {W:[[137,150],[100,160]]});
+  return D([a, m, Object.assign({}, a, {W:[[126,125],[100,160]]})], {ms:500, hold:0, pr:[BOX(54,162,42,8), BOX(56,170,6,28), BOX(88,170,6,28), {t:'db', at:'W0'}]});
+}
+function pulloverP(){
+  const a = fr(Object.assign({}, LIE, {W:[[62,140],[58,140]], E:[[64,165],[60,165]]}));
+  const m = Object.assign({}, a, {W:[[24,150],[20,150]], E:[[43,167],[39,167]]});
+  return D([a, m, Object.assign({}, a, {W:[[8,178],[4,178]], E:[[32,179],[28,179]]})], {ms:600, hold:0, pr:[{t:'db', at:'Wm', v:true}]});
+}
+function gorillaP(){
+  const base = {H:[74,148], S:[120,138], F:[[108,DG],[84,DG]], k:[[1,0],[1,0]], e:[[-1,-0.5],[-1,-0.5]]}, L = [124,188], R = [112,188];
+  const dn = fr(Object.assign({}, base, {W:[L, R]})), l = Object.assign({}, dn, {W:[[100,160], R]}), g = Object.assign({}, dn, {W:[L, [94,158]]});
+  return D([dn, l, dn, g], {loop:'cyc', ms:650, hold:120, pr:DBS});
+}
+function rdlRowP(){
+  const top = fr({W:[[108,130],[104,130]]}), low = fr(Object.assign({}, HINGE, {W:[[122,157],[118,157]], e:[[-1,-0.5],[-1,-0.5]]})), row = Object.assign({}, low, {W:[[104,140],[100,140]]});
+  return D([top, low, row, Object.assign({}, low)], {loop:'cyc', ms:750, hold:120, pr:DBS});
+}
+function bearRowP(){
+  const base = {H:[84,158], S:[132,142], F:[[54,196],[50,196]], k:[[0,1],[0,1]], e:[[-1,-0.3],[-1,-0.3]], T:[[-2,-6],[-2,-6]]}, L = [136,190], R = [128,190];
+  const dn = fr(Object.assign({}, base, {W:[L, R]})), l = Object.assign({}, dn, {W:[[110,162], R]}), g = Object.assign({}, dn, {W:[L, [106,160]]});
+  return D([dn, l, dn, g], {loop:'cyc', ms:650, hold:120, pr:DBS});
+}
+function wallPushP(){
+  const hands = [[158,102],[158,98]], o = {k:[[1,0],[1,0]], e:[[-0.3,1],[-0.3,1]], T:[[9,2],[9,2]]};
+  return D([plank([72,198], [110,86], hands, o), plank([72,198], [132,96], hands, o)], {pr:[{t:'wall', x:162, side:'r'}]});
+}
+function scapPushP(){
+  const hands = [[128,198],[124,198]];
+  return D([plank([26,194], [128,145], hands, {E:[[127,172],[123,172]]}), plank([26,194], [128,152], hands, {E:[[127,175],[123,175]]})], {ms:800});
+}
+function stagPushP(){
+  const hands = [[142,198],[112,198]];
+  return D([plank([26,194], [127,148], hands), plank([26,194], [135,178], hands)]);
+}
+function tPushP(){   // the far arm turns up past the viewer's line of sight, so it shortens and lengthens instead of swinging round
+  const hands = [[128,198],[124,198]], a = plank([26,194], [128,146], hands, {E:[[129,172],[125,172]]}), b = plank([26,194], [136,178], hands, {E:[[111,186],[107,186]]});
+  return D([a, b, a, Object.assign({}, a, {W:[hands[0], [129,94]], E:[[129,172],[128,120]]})], {loop:'cyc', ms:750, hold:120});
+}
+function sphinxP(){
+  const hands = [[156,197],[152,197]];
+  return D([plank([26,194], [130,170], hands, {E:[[130,195],[126,195]]}), plank([26,194], [130,152], hands, {E:[[141,177],[137,177]]})], {ms:1000});
+}
+function triExtP(){
+  const hands = [[136,146],[132,146]], o = {k:[[1,0],[1,0]]};
+  return D([plank([28,196], [112,101], hands, Object.assign({E:[[125,124],[121,124]]}, o)), plank([28,196], [126,121], hands, Object.assign({E:[[123,149],[119,149]]}, o))], {pr:[BOX(132,148,52,8), BOX(172,156,8,42)]});
+}
+function towelRowP(){
+  const base = {H:[62,188], S:[62,138], k:[[0,-1],[0,-1]], e:[[0,1],[0,1]], T:[[2,-9],[2,-9]]};
+  const a = fr(Object.assign({}, base, {F:[[126,190],[122,190]], W:[[108,158],[104,158]]})), b = fr(Object.assign({}, base, {S:[59,138], F:[[106,190],[102,190]], W:[[82,160],[78,160]], e:[[-1,0.6],[-1,0.6]]}));
+  return D([a,b], {ms:1100, pr:[{t:'towel'}]});
+}
+function elbowLiftP(){
+  const a = fr(Object.assign({}, LIE, {W:[[64,172],[60,172]], E:[[62,196],[58,196]]}));
+  return D([a, Object.assign({}, a, {S:[57,179], W:[[66,172],[62,172]], E:[[62,197],[58,197]]})], {hold:400});
+}
+function latSlideP(){
+  const hands = [[182,196],[178,196]], base = {k:[[0,-1],[0,-1]], T:[[-8,3],[-8,3]], W:hands};
+  const a = fr(Object.assign({}, base, {S:[130,191], H:[80,191], F:[[13,194],[13,194]], E:[[156,194],[153,192]]}));
+  const m = fr(Object.assign({}, base, {S:[148,190], H:[98,191], F:[[31,194],[31,194]], E:[[158,190],[154,186]]}));
+  return D([a, m, fr(Object.assign({}, base, {S:[164,189], H:[114,191], F:[[47,194],[47,194]], E:[[156,187],[152,182]]}))], {ms:650, hold:0});
+}
+const tableRowAt = y => plank([30,196], [120,y], [[122,124],[118,124]], {e:[[-1,0.6],[-1,0.6]], T:[[2,-8],[2,-8]]}), TABLE = [BOX(96,114,80,8), BOX(100,122,6,78), BOX(166,122,6,78)];
+function rowHoldP(){ return D([tableRowAt(141), tableRowAt(143)], {ms:1500, pr:TABLE}); }
+function rowHalfP(){ const lo = tableRowAt(174), hi = tableRowAt(141), half = tableRowAt(157); return D([lo, hi, half, hi], {loop:'cyc', ms:650, hold:100, pr:TABLE}); }
 // ---------- exercise -> diagram ----------
 const DEMO = {
   // upper
+  wallpush:()=>wallPushP(), scappush:()=>scapPushP(), stagpush:()=>stagPushP(), tpush:()=>tPushP(), sphinx:()=>sphinxP(), bwtriext:()=>triExtP(), towelrow:()=>towelRowP(), whold:()=>proneP('whold'), onedoor:()=>doorRowP(true), elbowlift:()=>elbowLiftP(), swimmer:()=>proneP('snow'), latslide:()=>latSlideP(), rowhold:()=>rowHoldP(), row15:()=>rowHalfP(), dbfly:()=>flyLieP(), dbfront:()=>frontRaiseP(), dbkick:()=>kickbackP(), dbohext:()=>overExtP(), dbskull:()=>skullP(), dbsqueeze:()=>benchP({floor:true}), dbarnold:()=>pressP(), dbdeficit:()=>dbPushP(), dbonefloor:()=>oneFloorP(), dbpushpress:()=>pressP({push:true}), dbhammer:()=>curlP(), dbshrug:()=>shrugP(), dbrfly:()=>revFlyP(), dbbent:()=>rowP({two:true}), dbconc:()=>concCurlP(), dbpullover:()=>pulloverP(), dbzottman:()=>curlP(), dbgorilla:()=>gorillaP(), dbrdlrow:()=>rdlRowP(), dbbearrow:()=>bearRowP(),
   doorrow:()=>doorRowP(), tablerow:()=>tableRowP(), towelcurl:()=>towelCurlP(),
   ytw:()=>proneP('ytw'), pronepd:()=>proneP('pulldown'), uhrow:()=>tableRowP(), elevrow:()=>tableRowP(), archrow:()=>tableRowP(), onerow:()=>tableRowP(),
   slcalf:()=>calfP(), pogo:()=>pogoP(), hamwalk:()=>bridgeWalkP(), slidecurl:()=>bridgeWalkP(), seatcalf:()=>seatCalfP(), dbcalf:()=>calfP(),
@@ -3674,6 +3826,7 @@ function propSVG(p, J, ms){
     case 'plate': { const [x,y] = add(J[p.at], p.d || [0,0]); return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="11" fill="#1f2937" stroke="${MET}" stroke-width="3"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.5" fill="${MET}"/>`; }
     case 'kb': { const [x,y] = J[p.at]; return `<path d="M${x-5},${y+1} Q${x},${y-6} ${x+5},${y+1}" stroke="${MET}" stroke-width="2.5" fill="none"/><circle cx="${x}" cy="${y+9}" r="8" fill="#334155" stroke="${MET}" stroke-width="2"/>`; }
     case 'cable': { const [x,y] = J[p.at || 'Wm']; return `<line x1="${x.toFixed(1)}" y1="${y.toFixed(1)}" x2="${p.to[0]}" y2="${p.to[1]}" stroke="${MET}" stroke-width="1.5" stroke-dasharray="4 3"/><circle cx="${p.to[0]}" cy="${p.to[1]}" r="4" fill="${ST}"/>` + (p.bar ? `<line x1="${x-14}" y1="${y}" x2="${x+14}" y2="${y}" stroke="${MET}" stroke-width="3" stroke-linecap="round"/>` : p.rope ? `<path d="M${x-5},${y+6} L${x},${y} L${x+5},${y+6}" stroke="#c0a062" stroke-width="2.5" fill="none"/>` : `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.5" fill="none" stroke="${MET}" stroke-width="2"/>`); }
+    case 'towel': { const [x,y] = J.Wm, [u,v] = J.F0; return `<path d="M${x.toFixed(1)},${y.toFixed(1)} L${(u+7).toFixed(1)},${(v-9).toFixed(1)}" stroke="#d8c9a3" stroke-width="4" stroke-linecap="round"/>`; }
     case 'handle': { const [x,y] = J[p.at]; return `<rect x="${x-3}" y="${y-8}" width="6" height="16" rx="2" fill="${MET}"/>`; }
     case 'pad': { const [x,y] = J[p.at]; return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${p.big?8:6}" fill="#334155" stroke="${MET}" stroke-width="2"/>`; }
     case 'plat': { const [x,y] = J[p.at]; return `<line x1="${x+2}" y1="${y-22}" x2="${x+18}" y2="${y+12}" stroke="${MET}" stroke-width="5" stroke-linecap="round"/>`; }
@@ -3693,7 +3846,7 @@ const DEMO_DEFS = '<defs><filter id="dglow" x="-20%" y="-20%" width="140%" heigh
 let DEMO_RUN = null;
 const DEMO_KEEP = ['mc', 'skate', 'jj'];
 // Figures drawn lying face-up with the head on the right are mirror images, so their knees bend the other way.
-const MIRRORED_KNEES = ['tablerow', 'uhrow', 'elevrow', 'archrow', 'onerow'];
+const MIRRORED_KNEES = ['rowhold', 'row15', 'tablerow', 'uhrow', 'elevrow', 'archrow', 'onerow'];
 // ---------- feet ----------
 const FEET_KEEP = ['mc', 'skate', 'jj', 'butt'];   // left exactly as they are
 const FEET_ANCHORED = ['nordic'];   // ankles hooked under a pad
@@ -4148,6 +4301,40 @@ function syncGuide(){
 
 /* ================= HOW-TO TEXT ================= */
 const HOW = {
+  wallpush:{m:'Chest, shoulders, triceps', s:['Stand a big step from a wall and place your hands on it at chest height, slightly wider than your shoulders.','Keep your body straight and bend your elbows to bring your chest toward the wall.','Push back to straight arms. Step your feet further back to make it harder.']},
+  scappush:{m:'Muscles around the shoulder blades, shoulders', s:['Start in a high plank with your arms straight.','Without bending your elbows, let your chest sink a little so your shoulder blades come together.','Push the floor away until your shoulder blades spread apart. The movement is small.']},
+  stagpush:{m:'Chest, triceps, shoulders', s:['Start in a high plank with one hand a few inches ahead of your shoulder and the other a few inches behind it.','Lower your chest toward the floor, keeping your hips level.','Push back up. Switch which hand is in front halfway through the set.']},
+  tpush:{m:'Chest, shoulders, triceps, core', s:['Do a push-up with your feet about hip-width apart.','At the top, shift onto one hand and turn your whole body, reaching the other arm to the ceiling.','Turn back to a plank with control, then do the next rep to the other side.']},
+  sphinx:{m:'Triceps, chest, core', s:['Start in a forearm plank with your palms flat and your elbows slightly ahead of your shoulders.','Press through your palms and lift both elbows at the same time until your arms are straight.','Lower both elbows back to the floor slowly. Drop to your knees to make it easier.']},
+  bwtriext:{m:'Triceps', s:['Put your hands shoulder-width apart on the edge of a counter or sturdy table that won\'t move, and walk your feet back into a straight line.','Bend only at the elbows, lowering your forehead below your hands. Keep your elbows pointing down, not out.','Press through your palms until your arms are straight. Step closer to make it easier.']},
+  towelrow:{m:'Upper back, lats, biceps', s:['Sit tall on the floor, loop a towel around the soles of your feet and hold one end in each hand.','Pull your elbows back past your ribs while your legs push against the towel, so every inch is hard work.','Let your legs win slowly until your arms are straight again. You control the resistance.']},
+  whold:{m:'Upper back, rear shoulders', s:['Lie face down with your elbows bent by your ribs so your arms make a W.','Lift your arms and chest slightly and squeeze your shoulder blades together.','Hold and keep breathing. Look at the floor to keep your neck relaxed.']},
+  onedoor:{m:'Upper back, lats, biceps', s:['Stand facing the edge of a sturdy doorframe and grip it with one hand at chest height.','Walk your feet close to the frame and lean back until that arm is straight, body in one line.','Pull your chest toward the frame without twisting, then lower slowly. Finish all reps, then switch sides.']},
+  elbowlift:{m:'Upper back, rear shoulders', s:['Lie on your back with your knees bent and your elbows on the floor beside you, hands pointing up.','Drive your elbows into the floor and squeeze your shoulder blades until your upper back lifts.','Pause for a second, then lower slowly. Don\'t push with your head.']},
+  swimmer:{m:'Upper back, rear shoulders, lats', s:['Lie face down with your arms stretched overhead, just off the floor.','Sweep your arms out wide and round until your hands meet over your lower back, turning your palms up on the way.','Sweep back overhead the same way. Your hands stay off the floor for the whole set.']},
+  latslide:{m:'Lats, upper back, biceps', s:['Lie face down on a smooth floor with a towel or blanket under your chest and hips, arms stretched overhead, palms flat.','Press your palms into the floor and pull your body forward until your chest is level with your hands.','Push yourself slowly back to the start. Bend your knees and lift your feet if they drag.']},
+  rowhold:{m:'Upper back, lats, biceps', s:['Lie under a sturdy table that won\'t tip and grip the edge with both hands.','Pull your chest up to the edge and keep your body straight.','Hold there with your shoulder blades squeezed and keep breathing. Lower slowly when the time is up.']},
+  row15:{m:'Upper back, lats, biceps', s:['Get into an inverted row under a sturdy table that won\'t tip, body straight.','Pull your chest to the edge, lower halfway, then pull back up to the edge.','Lower all the way to straight arms. That whole sequence is one rep.']},
+  dbfly:{m:'Chest, front shoulders', s:['Lie on your back on the floor or a bench with the dumbbells above your chest, palms facing each other, elbows slightly bent.','Open your arms out to the sides in a wide arc. On the floor, stop when your upper arms touch. On a bench, stop at chest height.','Squeeze your chest to bring the weights back together along the same arc. Go lighter than you would for a press.']},
+  dbfront:{m:'Front shoulders', s:['Stand tall with light dumbbells in front of your thighs.','Raise your arms straight in front of you to shoulder height, elbows slightly bent.','Lower slowly. If you have to lean back, go lighter.']},
+  dbkick:{m:'Triceps', s:['Hinge forward with a flat back and tuck your upper arms against your ribs, elbows bent.','Straighten your arms behind you without letting your upper arms drop.','Squeeze for a second, then bend your elbows slowly.']},
+  dbohext:{m:'Triceps', s:['Stand tall and hold one dumbbell overhead with both hands, arms straight.','Bend your elbows to lower it behind your head, keeping your elbows pointing up and close to your ears.','Press back up to straight arms without arching your lower back.']},
+  dbskull:{m:'Triceps', s:['Lie on the floor with your knees bent and the dumbbells above your chest, palms facing each other.','Keep your upper arms still and bend your elbows to lower the weights beside your head.','Straighten your arms again. Move slowly and keep a firm grip.']},
+  dbsqueeze:{m:'Inner chest, triceps', s:['Lie on the floor with your knees bent, holding the dumbbells together over your chest, palms facing each other.','Squeeze them against each other as hard as you can and lower them to your chest.','Press back up without letting the squeeze go.']},
+  dbarnold:{m:'Shoulders, triceps', s:['Hold the dumbbells at chin height with your palms facing you and your elbows in front.','Open your elbows and turn your palms forward as you press overhead.','Reverse the turn on the way down. Keep your ribs down and your back straight.']},
+  dbdeficit:{m:'Chest, triceps, shoulders', s:['Set two dumbbells shoulder-width apart, hex-shaped ones if you can so they won\'t roll, and grip the handles in a high plank.','Lower your chest between your hands, a little deeper than a normal push-up.','Push back up to straight arms with your wrists straight.']},
+  dbonefloor:{m:'Chest, triceps, core', s:['Lie on the floor with your knees bent and one dumbbell above your chest. Rest the other arm on the floor.','Lower until your upper arm touches the floor, keeping both shoulders down.','Press back up without rolling toward either side. Finish all reps, then switch.']},
+  dbpushpress:{m:'Shoulders, triceps, legs', s:['Hold the dumbbells at your shoulders with your feet hip-width apart.','Dip a few inches by bending your knees, then drive up hard through your legs.','Use that push to press the weights overhead. Lower them to your shoulders with control.']},
+  dbhammer:{m:'Biceps, forearms', s:['Stand tall with the dumbbells at your sides, palms facing each other.','Curl them up toward your shoulders without turning your wrists.','Lower slowly until your arms are straight.']},
+  dbshrug:{m:'Upper back (traps)', s:['Stand tall with a dumbbell in each hand, arms straight.','Lift your shoulders straight up toward your ears. Don\'t roll them.','Pause for a second at the top, then lower slowly.']},
+  dbrfly:{m:'Rear shoulders, upper back', s:['Hinge forward at the hips with a flat back and soft knees, light dumbbells hanging under your chest, palms facing each other.','With your elbows slightly bent, open your arms out to the sides until they reach shoulder height.','Squeeze your shoulder blades, then lower slowly. Don\'t swing or stand up.']},
+  dbbent:{m:'Upper back, lats, biceps', s:['Hinge forward to about 45° with a flat back and soft knees, a dumbbell in each hand.','Pull both weights toward your hips, elbows close to your body.','Squeeze your shoulder blades, then lower until your arms are straight.']},
+  dbconc:{m:'Biceps', s:['Sit on a chair with your knees apart, lean forward and rest the back of your upper arm against your inner thigh.','Curl the dumbbell toward your shoulder without moving your upper arm.','Lower all the way down slowly. Finish all reps, then switch sides.']},
+  dbpullover:{m:'Lats, chest', s:['Lie on the floor with your knees bent, holding one dumbbell over your chest with both hands.','Keep a slight bend in your elbows and lower it in an arc behind your head until your arms are near the floor.','Pull it back over your chest along the same arc. Keep your lower back down.']},
+  dbzottman:{m:'Biceps, forearms', s:['Curl the dumbbells up with your palms facing up.','At the top, turn your wrists so your palms face down.','Lower slowly in that position, then turn your palms up again at the bottom.']},
+  dbgorilla:{m:'Upper back, lats, biceps, core', s:['Set two dumbbells on the floor between your feet, wide stance, and hinge down with a flat back to grip both.','Row one to your hip while you press the other into the floor.','Set it down with control and row the other side. Keep your hips low and your back flat.']},
+  dbrdlrow:{m:'Upper back, lats, hamstrings, glutes, biceps', s:['Stand with the dumbbells in front of your thighs. Push your hips back and lower them with a flat back.','Hold that hinge and row both weights to your hips.','Lower the weights until your arms are straight, then squeeze your glutes to stand up. That is one rep.']},
+  dbbearrow:{m:'Upper back, core, biceps', s:['Get on all fours with your hands on two dumbbells that won\'t roll, then lift your knees an inch or two off the floor.','Row one dumbbell to your hip without letting your hips turn.','Lower it quietly and row the other side. Keep your knees hovering the whole set.']},
   push:{m:'Chest, shoulders, triceps, core', s:['Start in a high plank: hands slightly wider than your shoulders, body straight from head to heels.','Bend your elbows to lower your chest toward the floor, elbows angled about 45° from your body.','Push the floor away until your arms are straight. Keep your hips from sagging or piking up.']},
   kpush:{m:'Chest, shoulders, triceps', s:['Kneel and place your hands slightly wider than your shoulders. Walk your hands forward until your body is straight from knees to head.','Bend your elbows to lower your chest toward the floor.','Push back up to straight arms, keeping your hips in line.']},
   ipush:{m:'Chest, shoulders, triceps', s:['Place your hands on a sturdy counter, table or bench and walk your feet back into a straight plank.','Bend your elbows to bring your chest toward the edge.','Push back to straight arms. The lower the surface, the harder it gets.']},
@@ -4277,6 +4464,7 @@ const HOW = {
   sled:{m:'Legs, full body', s:['Hold the sled posts with arms extended and your body leaning forward.','Drive with your legs in short, powerful steps.','Keep your back flat and push for the whole interval.']}
 };
 const HOWMAP = {
+  wallpush:'wallpush', scappush:'scappush', stagpush:'stagpush', tpush:'tpush', sphinx:'sphinx', bwtriext:'bwtriext', towelrow:'towelrow', whold:'whold', onedoor:'onedoor', elbowlift:'elbowlift', swimmer:'swimmer', latslide:'latslide', rowhold:'rowhold', row15:'row15', dbfly:'dbfly', dbfront:'dbfront', dbkick:'dbkick', dbohext:'dbohext', dbskull:'dbskull', dbsqueeze:'dbsqueeze', dbarnold:'dbarnold', dbdeficit:'dbdeficit', dbonefloor:'dbonefloor', dbpushpress:'dbpushpress', dbhammer:'dbhammer', dbshrug:'dbshrug', dbrfly:'dbrfly', dbbent:'dbbent', dbconc:'dbconc', dbpullover:'dbpullover', dbzottman:'dbzottman', dbgorilla:'dbgorilla', dbrdlrow:'dbrdlrow', dbbearrow:'dbbearrow',
   doorrow:'doorrow', tablerow:'tablerow', towelcurl:'towelcurl', ytw:'ytw', pronepd:'pronepd', uhrow:'tablerow', elevrow:'tablerow', archrow:'tablerow', onerow:'tablerow',
   slcalf:'calf', pogo:'pogo', seatcalf:'seatcalf', dbcalf:'calf', smithcalf:'calf', lpcalf:'lpcalf', hamwalk:'hamwalk', slidecurl:'slidecurl', dbslrdl:'slrdl',
   push:'push', wpush:'push', dpush:'push', archer:'push', clap:'push', spider:'push', typew:'push', ppush:'push',
@@ -4344,7 +4532,7 @@ const EX_SYN = [[/\bdbs?\b/g,'dumbbell'],[/\bbbs?\b/g,'barbell'],[/\bkbs?\b/g,'k
   [/\bsl\b/g,'single leg'],[/\bone[\s-]*leg(ged)?\b/g,'single leg'],[/\bone[\s-]*arm(ed)?\b/g,'single arm'],[/\brdl\b/g,'romanian deadlift'],
   [/\bohp\b/g,'overhead press'],[/\bmil(itary)?\s*press\b/g,'overhead press'],[/\bsit[\s-]*ups?\b/g,'situp'],[/\bpush[\s-]*ups?\b/g,'pushup'],
   [/\bpull[\s-]*ups?\b/g,'pullup'],[/\bchin[\s-]*ups?\b/g,'chinup'],[/\bstep[\s-]*ups?\b/g,'stepup'],[/\bpress[\s-]*ups?\b/g,'pushup'],
-  [/\bw\/\b/g,'with'],[/&/g,'and'],[/\bext\b/g,'extension'],[/\binc\b/g,'incline'],[/\bdec\b/g,'decline']];
+  [/\bfl(ye|ie)s\b/g,'flys'],[/\brear delt (fly|raise)s?\b/g,'reverse dumbbell flys'],[/\bw\/\b/g,'with'],[/&/g,'and'],[/\bext\b/g,'extension'],[/\binc\b/g,'incline'],[/\bdec\b/g,'decline']];
 function exKey(name){
   let n = ' ' + String(name || '').toLowerCase().replace(/[’']/g, '') + ' ';
   EX_SYN.forEach(([re, to]) => { n = n.replace(re, to); });
@@ -6057,7 +6245,7 @@ const FOOD_ACTIONS = {
 /* ================= TRAINING METRICS ================= */
 // S.train = {d:{day:{m:{muscle:sets}, min, g, q, s, r}}, pb:{exercise:{v, d}}, r}. For information only: never affects XP, gold or stats.
 // r = reps weighted by the share of bodyweight each one moves (rough published or estimated shares), so pounds follow the player's logged weight.
-const BW_SHARE = {ipush:.41, kpush:.5, push:.64, wpush:.64, dpush:.64, hindu:.64, spider:.64, archer:.64, clap:.64, typew:.64, ppush:.7, decl:.74, pike:.7, epike:.8, dips:.6,
+const BW_SHARE = {wallpush:.25, stagpush:.64, tpush:.64, sphinx:.55, bwtriext:.45, dbdeficit:.64, onedoor:.35, row15:.6, latslide:.3, ipush:.41, kpush:.5, push:.64, wpush:.64, dpush:.64, hindu:.64, spider:.64, archer:.64, clap:.64, typew:.64, ppush:.7, decl:.74, pike:.7, epike:.8, dips:.6,
   doorrow:.3, tablerow:.6, uhrow:.6, elevrow:.7, archrow:.6, onerow:.6, pullup:.95, chinup:.95, wpullup:.95, pdips:.95, wdips:.95,
   sq:.88, sumo:.88, jsq:.88, jsq180:.88, rlunge:.85, curtsy:.85, latlunge:.85, jlunge:.85, stepup:.88, bss:.85, cossack:.85, pistol:.9, pistolf:.9, skater:.9, shrimp:.9, sissy:.7,
   slrdl:.6, bridge:.5, slbridge:.5, calf:.95, slcalf:.95, burpee:.64, bbj:.64, btj:.64, tuck:.88, star:.88};
