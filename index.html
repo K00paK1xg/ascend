@@ -152,7 +152,9 @@ input.rcin{width:72px;flex:none;text-align:center;padding:8px 4px}
 .mbox.bosstalk>.h{color:var(--bt,#8b5cf6)}
 .mbox.bosstalk.final{background:radial-gradient(circle at 50% 22%,#2a0b45,#030208 74%)}
 .liftrow{display:flex;align-items:center;justify-content:center;gap:8px;margin:8px 0 2px}.liftrow input{width:92px;text-align:center;font-size:20px;font-weight:700;padding:8px 4px;margin:0}
-.liftrow button{width:46px;height:46px;padding:0;font-size:22px;flex:none}.liftrow span{min-width:22px;text-align:left}
+.liftrow button{width:46px;height:46px;padding:0;font-size:22px;flex:none}.liftrow .lunit{width:auto;height:46px;padding:0 10px;font-size:15px;color:var(--glow)}
+.bdrow{width:100%;display:flex;align-items:center;gap:10px;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:8px 4px}.bdrow.me{background:rgba(79,209,255,.08);border-radius:10px}
+.bdp{width:22px;flex:none;text-align:center;font-weight:800}.bdf{flex:none;width:44px;height:44px;border-radius:50%;overflow:hidden;background:#0b0d1a;border:1px solid var(--line)}.bdf svg{display:block}.bdn{flex:1;min-width:0}.bdn>b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bdn>.muted{display:block;font-size:12px}
 .liftnote{font-size:12px;margin:0 0 10px;text-align:center}
 .feel{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}.feel button{padding:10px 2px;font-size:14px;min-width:0}.feel button.on{border-color:var(--glow);color:var(--glow)}
 .liftq{border-top:1px solid var(--line);padding:12px 0}.liftq:first-of-type{border-top:0}
@@ -314,7 +316,7 @@ const SHOP = [
    desc:'+30 seconds of rest between sets for one boss fight. Used up when the fight starts.', where:'Use it from a boss preview.'}
 ];
 // Bonus caps: all gear, sets, pets and rings together. Consumables are one-time and sit outside the cap.
-const APP_VERSION = '3.45.0';
+const APP_VERSION = '3.46.0';
 const XP_CAP = 30, GOLD_CAP = 40, REST_CAP = 40;
 const MYTHIC_LV = 100;
 const SHOPM = {}; SHOP.forEach(i => SHOPM[i.id] = i);
@@ -335,7 +337,6 @@ const EX = [
  // ---------- UPPER · bodyweight ----------
  ['ipush','Incline push-ups','upper',1,'reps',12,'bw','Hands on a counter or chair, body straight.'],
  ['doorrow','Doorframe rows','upper',1,'reps',12,'bw','Grip both sides of a sturdy doorframe, lean back with straight arms and pull your chest to the frame.'],
- ['towelcurl','Towel curls','upper',1,'reps',12,'bw',"Loop a towel under one foot, hold both ends and curl up while your leg resists. Reps per side."],
  ['tablerow','Inverted table rows','upper',2,'reps',10,'bw','Lie under a sturdy table that won\'t tip, grip the edge and pull your chest up to it, body straight.'],
  ['ytw','Prone Y-T-W raises','upper',1,'reps',10,'bw','Face down, lift your arms into a Y, then a T, then a W. Squeeze your shoulder blades. One Y-T-W = 1 rep.'],
  ['pronepd','Prone pull-downs','upper',1,'reps',12,'bw','Face down, arms overhead and off the floor, pull your elbows down to your ribs and squeeze your back.'],
@@ -367,12 +368,10 @@ const EX = [
  ['tpush','T push-ups','upper',3,'reps',10,'bw','Push up, then turn and reach one arm to the ceiling. Switch sides each time. Total reps.'],
  ['sphinx','Sphinx push-ups','upper',3,'reps',8,'bw','From a forearm plank, press both palms down until your arms are straight, then lower both elbows together.'],
  ['bwtriext','Bodyweight triceps extensions','upper',3,'reps',10,'bw','Hands on a sturdy counter edge, bend only your elbows to lower your head below your hands, then press back.'],
- ['towelrow','Seated towel rows','upper',1,'reps',12,'bw','Sit with a towel around your feet. Row it toward your stomach while your legs push back against it.'],
  ['whold','Prone W hold','upper',1,'sec',25,'bw','Face down, elbows bent into a W. Hold your arms and chest just off the floor.'],
  ['onedoor','One-arm doorframe rows','upper',2,'reps',10,'bw','Grip a sturdy doorframe with one hand, lean back and row. Keep your chest square. Reps per side.'],
  ['elbowlift','Reverse elbow presses','upper',2,'reps',12,'bw','Lie on your back, knees bent, and drive your elbows into the floor to lift your upper back.'],
  ['swimmer','Prone swimmers','upper',2,'reps',10,'bw','Face down, sweep your arms from overhead to the small of your back without touching the floor.'],
- ['latslide','Towel lat slides','upper',3,'reps',8,'bw','Face down on a smooth floor with a towel under your chest and hips. Pull your body forward to your hands.'],
  ['rowhold','Table row hold','upper',3,'sec',20,'bw','At the top of an inverted table row, hold your chest at the edge. Use a sturdy table that won\'t tip.'],
  ['row15','One-and-a-half table rows','upper',4,'reps',8,'bw','Sturdy table that won\'t tip. Pull all the way up, lower halfway, pull up again, then lower fully. That is 1 rep.'],
  // ---------- UPPER · dumbbells ----------
@@ -431,7 +430,7 @@ const EX = [
  ['slcalf','Single-leg calf raises','lower',2,'reps',15,'bw','Stand on one foot, hold a wall for balance, rise all the way up. Reps per side.'],
  ['pogo','Pogo hops','lower',2,'sec',30,'bw','Small, quick bounces on the balls of your feet with stiff ankles.'],
  ['hamwalk','Bridge walkouts','lower',3,'reps',8,'bw','From a glute bridge, walk your heels out a few steps and back without dropping your hips.'],
- ['slidecurl','Sliding leg curls','lower',3,'reps',10,'bw','Bridge up with heels on a towel on a smooth floor, slide your feet out and pull them back in.'],
+ ['slidecurl','Sliding leg curls','lower',3,'reps',10,'bw','Bridge up in socks (or with sliders) on a smooth floor, slide your feet out and pull them back in.'],
  ['rlunge','Reverse lunges','lower',2,'reps',12,'bw','Step back, back knee just above the floor. Reps per side.'],
  ['sumo','Sumo squats','lower',2,'reps',15,'bw','Wide stance, toes turned out.'],
  ['wallsit','Wall sit','lower',2,'sec',40,'bw','Thighs parallel to the floor, back flat on the wall.'],
@@ -546,11 +545,11 @@ const MUSCLES = {chest:'Chest', back:'Back', shoulders:'Shoulders', biceps:'Bice
 const MUSCLE_REGION = {chest:'upper', back:'upper', shoulders:'upper', biceps:'upper', triceps:'upper', quads:'lower', hamstrings:'lower', glutes:'lower', calves:'lower', core:'core', cardio:'cardio'};
 // id: 'primary,secondary...|p' (p = push, l = pull, - = neither)
 const EX_TAGS = {
-  wallpush:'chest,triceps,shoulders|p', scappush:'shoulders,chest|p', stagpush:'chest,triceps,shoulders|p', tpush:'chest,core,shoulders|p', sphinx:'triceps,chest|p', bwtriext:'triceps|p', towelrow:'back,biceps|l', whold:'back,shoulders|l', onedoor:'back,biceps|l', elbowlift:'back,shoulders|l', swimmer:'back,shoulders|l', latslide:'back,biceps|l', rowhold:'back,biceps|l', row15:'back,biceps|l', dbfly:'chest,shoulders|p', dbfront:'shoulders|p', dbkick:'triceps|p', dbohext:'triceps|p', dbskull:'triceps|p', dbsqueeze:'chest,triceps|p', dbarnold:'shoulders,triceps|p', dbdeficit:'chest,triceps,shoulders|p', dbonefloor:'chest,triceps,core|p', dbpushpress:'shoulders,triceps,quads|p', dbhammer:'biceps|l', dbshrug:'back|l', dbrfly:'shoulders,back|l', dbbent:'back,biceps|l', dbconc:'biceps|l', dbpullover:'back,chest|l', dbzottman:'biceps|l', dbgorilla:'back,biceps,core|l', dbrdlrow:'back,hamstrings,biceps|l', dbbearrow:'back,core,biceps|l',
+  wallpush:'chest,triceps,shoulders|p', scappush:'shoulders,chest|p', stagpush:'chest,triceps,shoulders|p', tpush:'chest,core,shoulders|p', sphinx:'triceps,chest|p', bwtriext:'triceps|p', whold:'back,shoulders|l', onedoor:'back,biceps|l', elbowlift:'back,shoulders|l', swimmer:'back,shoulders|l', rowhold:'back,biceps|l', row15:'back,biceps|l', dbfly:'chest,shoulders|p', dbfront:'shoulders|p', dbkick:'triceps|p', dbohext:'triceps|p', dbskull:'triceps|p', dbsqueeze:'chest,triceps|p', dbarnold:'shoulders,triceps|p', dbdeficit:'chest,triceps,shoulders|p', dbonefloor:'chest,triceps,core|p', dbpushpress:'shoulders,triceps,quads|p', dbhammer:'biceps|l', dbshrug:'back|l', dbrfly:'shoulders,back|l', dbbent:'back,biceps|l', dbconc:'biceps|l', dbpullover:'back,chest|l', dbzottman:'biceps|l', dbgorilla:'back,biceps,core|l', dbrdlrow:'back,hamstrings,biceps|l', dbbearrow:'back,core,biceps|l',
   ipush:'chest,triceps,shoulders|p', kpush:'chest,triceps|p', taps:'core,shoulders|-', snow:'back,shoulders|l', push:'chest,triceps,shoulders|p', wpush:'chest,shoulders|p',
   dips:'triceps,chest|p', hindu:'chest,shoulders,triceps|p', dpush:'triceps,chest|p', pike:'shoulders,triceps|p', decl:'chest,shoulders,triceps|p', spider:'chest,core,triceps|p',
   archer:'chest,triceps|p', clap:'chest,triceps|p', epike:'shoulders,triceps|p', hshold:'shoulders,core|p', ppush:'shoulders,chest,triceps|p', typew:'chest,triceps|p', wallwalk:'shoulders,core|p',
-  doorrow:'back,biceps|l', towelcurl:'biceps|l', tablerow:'back,biceps|l',
+  doorrow:'back,biceps|l', tablerow:'back,biceps|l',
   ytw:'shoulders,back|l', pronepd:'back,shoulders|l', uhrow:'biceps,back|l', elevrow:'back,biceps|l', archrow:'back,biceps|l', onerow:'back,biceps|l',
   slcalf:'calves|p', pogo:'calves,cardio|p', hamwalk:'hamstrings,glutes|l', slidecurl:'hamstrings,glutes|l', seatcalf:'calves|p', dbcalf:'calves|p', dbslrdl:'hamstrings,glutes|l',
   smithcalf:'calves|p', lpcalf:'calves|p',
@@ -635,7 +634,7 @@ function migrateBossQueue(st){
 // Every save, loaded or imported, passes through here first. Text the player can type keeps its characters (and is escaped wherever it's shown).
 // Everything else is an id, date, colour or number, so characters that could turn into page code are removed.
 // (The rules live inside the function because the save is loaded before the rest of this file has run.)
-function freeText(path){ return ([/^p\.name$/, /^logs\.\d+\.text$/, /^plans\.\d+\.name$/, /^customEx\.\d+\.(name|cue|steps\.\d+)$/, /^food\.meals\.\d+\.(n|b|sv|svn)$/, /^food\.meals\.\d+\.ing\.\d+\.(n|sv)$/, /^food\.d\.[^.]+\.\d+\.n$/, /^(draft|workout)\.(name|planName|title)$/, /^(draft|workout)\.plan\.name$/]).some(x => x.test(path)); }
+function freeText(path){ return ([/^p\.name$/, /^board\.n$/, /^board\.f\.\d+\.n$/, /^logs\.\d+\.text$/, /^plans\.\d+\.name$/, /^customEx\.\d+\.(name|cue|steps\.\d+)$/, /^food\.meals\.\d+\.(n|b|sv|svn)$/, /^food\.meals\.\d+\.ing\.\d+\.(n|sv)$/, /^food\.d\.[^.]+\.\d+\.n$/, /^(draft|workout)\.(name|planName|title)$/, /^(draft|workout)\.plan\.name$/]).some(x => x.test(path)); }
 function cleanSave(v, path, deep){
   path = path || ''; deep = deep || 0;
   if (typeof v === 'string') return /[<>"'`&]/.test(v) && !freeText(path) ? v.replace(/[<>"'`&]/g, '') : v;
@@ -650,6 +649,13 @@ function mergeSave(s){ s = cleanSave(s); const b = blank(); const out = Object.a
   if (s.settings && s.settings.equip === undefined && s.settings.db) out.settings.equip = 'db';
   delete out.settings.db;
   (out.customEx || []).forEach(c => { try { registerCustom(c); } catch(e){} });
+  // Exercises taken out in 3.46: saved plans and any workout in progress get the closest move instead (or lose the extra one if it's already there).
+  const gone = {towelcurl:'uhrow', towelrow:'doorrow', latslide:'tablerow'}, fixed = [];
+  const swap = L => { const o = []; L.forEach(it => { if (!it || !gone[it.id]) return o.push(it); const to = gone[it.id]; if (!L.some(x => x && x.id === to) && !o.some(x => x && x.id === to)) o.push(Object.assign(it, {id:to})); }); return o; };
+  (Array.isArray(out.plans) ? out.plans : []).forEach(p => { if (p && Array.isArray(p.items) && p.items.some(it => it && gone[it.id])){ p.items = swap(p.items); fixed.push(p.name); } });
+  if (out.draft && Array.isArray(out.draft.items)) out.draft.items = swap(out.draft.items);
+  if (out.workout && Array.isArray(out.workout.items)) out.workout.items.forEach(it => { if (it && gone[it.id]) it.id = gone[it.id]; });
+  if (fixed.length) out._planNotice = fixed.length;
   if (out.draft && out.draft.items.some(i => !EXM[i.id])) out.draft = null; out.counts = Object.assign(blank().counts, s.counts || {});
   if (out.settings.focus === 'upper') out.settings.focus = 'full';
   if (out.settings.focus === 'lower') out.settings.focus = 'legs';
@@ -829,7 +835,8 @@ function gwSync(){   // S.p.gw = {wk:Monday, days:[dates], n:weeks in a row, met
 }
 const gwBonus = () => gatesOnly() ? Math.min(GW_MAX, gwSync().n*GW_STEP) : 0;
 const gwWeeks = n => `${n} week${n === 1 ? '' : 's'}`;
-function gwTick(){   // a Gate was fully cleared, or a boss or rival beaten
+function gwTick(boss){   // a Gate was fully cleared, or a boss or rival beaten
+  boardTick(boss); save();
   if (!gatesOnly()) return;
   const g = gwSync(), d = todayStr(); if (g.days.includes(d)) return;
   g.days.push(d);
@@ -1131,7 +1138,7 @@ function finishGate(){
   const total = w.items.reduce((a,i) => a + i.sets, 0), done = w.items.reduce((a,i) => a + i.done, 0);
   const completion = total ? done/total : 0;
   S.workout = null; T = null; keepAwake(false);
-  if (w.boss){ finishBoss(w, done, total); if (done >= total) gwTick(); return; }
+  if (w.boss){ finishBoss(w, done, total); if (done >= total) gwTick(true); return; }
   if (w.rival){ finishRival(w, done, total); if (done >= total) gwTick(); return; }
   if (done === 0){ save(); render(); return; }
   const xp = gateXP(w, completion), gwb = gwBonus(), p = S.p, rk0 = p.level;
@@ -3511,11 +3518,6 @@ function tableRowP(){
   const b = plank([30,196], [118,140], hands, {e:[[-1,0.6],[-1,0.6]], T:[[2,-8],[2,-8]]});
   return D([a,b], {pr:[BOX(96,114,80,8), BOX(100,122,6,78), BOX(166,122,6,78)]});
 }
-function towelCurlP(){
-  const a = fr({F:[[103,DG],[112,176]], k:[[1,0],[1,-0.3]], W:[[110,150],[106,150]], e:[[-0.3,1],[-0.3,1]]});
-  const b = Object.assign({}, a, {W:[[118,96],[114,96]]});
-  return D([a,b], {pr:[{t:'cable', at:'Wm', to:[114,178]}]});
-}
 function pogoP(){
   const a = fr({F:[[103,DG],[97,DG]], T:[[10,2],[10,2]], W:[[108,128],[104,128]]});
   const b = fr({H:[100,118], S:[100,68], F:[[103,186],[97,186]], T:[[8,8],[8,8]], W:[[108,116],[104,116]]});
@@ -3626,20 +3628,9 @@ function triExtP(){
   const hands = [[136,146],[132,146]], o = {k:[[1,0],[1,0]]};
   return D([plank([28,196], [112,101], hands, Object.assign({E:[[125,124],[121,124]]}, o)), plank([28,196], [126,121], hands, Object.assign({E:[[123,149],[119,149]]}, o))], {pr:[BOX(132,148,52,8), BOX(172,156,8,42)]});
 }
-function towelRowP(){
-  const base = {H:[62,188], S:[62,138], k:[[0,-1],[0,-1]], e:[[0,1],[0,1]], T:[[2,-9],[2,-9]]};
-  const a = fr(Object.assign({}, base, {F:[[126,190],[122,190]], W:[[108,158],[104,158]]})), b = fr(Object.assign({}, base, {S:[59,138], F:[[106,190],[102,190]], W:[[82,160],[78,160]], e:[[-1,0.6],[-1,0.6]]}));
-  return D([a,b], {ms:1100, pr:[{t:'towel'}]});
-}
 function elbowLiftP(){
   const a = fr(Object.assign({}, LIE, {W:[[64,172],[60,172]], E:[[62,196],[58,196]]}));
   return D([a, Object.assign({}, a, {S:[57,179], W:[[66,172],[62,172]], E:[[62,197],[58,197]]})], {hold:400});
-}
-function latSlideP(){
-  const hands = [[182,196],[178,196]], base = {k:[[0,-1],[0,-1]], T:[[-8,3],[-8,3]], W:hands};
-  const a = fr(Object.assign({}, base, {S:[130,191], H:[80,191], F:[[13,194],[13,194]], E:[[156,194],[153,192]]}));
-  const m = fr(Object.assign({}, base, {S:[148,190], H:[98,191], F:[[31,194],[31,194]], E:[[158,190],[154,186]]}));
-  return D([a, m, fr(Object.assign({}, base, {S:[164,189], H:[114,191], F:[[47,194],[47,194]], E:[[156,187],[152,182]]}))], {ms:650, hold:0});
 }
 const tableRowAt = y => plank([30,196], [120,y], [[122,124],[118,124]], {e:[[-1,0.6],[-1,0.6]], T:[[2,-8],[2,-8]]}), TABLE = [BOX(96,114,80,8), BOX(100,122,6,78), BOX(166,122,6,78)];
 function rowHoldP(){ return D([tableRowAt(141), tableRowAt(143)], {ms:1500, pr:TABLE}); }
@@ -3647,8 +3638,8 @@ function rowHalfP(){ const lo = tableRowAt(174), hi = tableRowAt(141), half = ta
 // ---------- exercise -> diagram ----------
 const DEMO = {
   // upper
-  wallpush:()=>wallPushP(), scappush:()=>scapPushP(), stagpush:()=>stagPushP(), tpush:()=>tPushP(), sphinx:()=>sphinxP(), bwtriext:()=>triExtP(), towelrow:()=>towelRowP(), whold:()=>proneP('whold'), onedoor:()=>doorRowP(true), elbowlift:()=>elbowLiftP(), swimmer:()=>proneP('snow'), latslide:()=>latSlideP(), rowhold:()=>rowHoldP(), row15:()=>rowHalfP(), dbfly:()=>flyLieP(), dbfront:()=>frontRaiseP(), dbkick:()=>kickbackP(), dbohext:()=>overExtP(), dbskull:()=>skullP(), dbsqueeze:()=>benchP({floor:true}), dbarnold:()=>pressP(), dbdeficit:()=>dbPushP(), dbonefloor:()=>oneFloorP(), dbpushpress:()=>pressP({push:true}), dbhammer:()=>curlP(), dbshrug:()=>shrugP(), dbrfly:()=>revFlyP(), dbbent:()=>rowP({two:true}), dbconc:()=>concCurlP(), dbpullover:()=>pulloverP(), dbzottman:()=>curlP(), dbgorilla:()=>gorillaP(), dbrdlrow:()=>rdlRowP(), dbbearrow:()=>bearRowP(),
-  doorrow:()=>doorRowP(), tablerow:()=>tableRowP(), towelcurl:()=>towelCurlP(),
+  wallpush:()=>wallPushP(), scappush:()=>scapPushP(), stagpush:()=>stagPushP(), tpush:()=>tPushP(), sphinx:()=>sphinxP(), bwtriext:()=>triExtP(), whold:()=>proneP('whold'), onedoor:()=>doorRowP(true), elbowlift:()=>elbowLiftP(), swimmer:()=>proneP('snow'), rowhold:()=>rowHoldP(), row15:()=>rowHalfP(), dbfly:()=>flyLieP(), dbfront:()=>frontRaiseP(), dbkick:()=>kickbackP(), dbohext:()=>overExtP(), dbskull:()=>skullP(), dbsqueeze:()=>benchP({floor:true}), dbarnold:()=>pressP(), dbdeficit:()=>dbPushP(), dbonefloor:()=>oneFloorP(), dbpushpress:()=>pressP({push:true}), dbhammer:()=>curlP(), dbshrug:()=>shrugP(), dbrfly:()=>revFlyP(), dbbent:()=>rowP({two:true}), dbconc:()=>concCurlP(), dbpullover:()=>pulloverP(), dbzottman:()=>curlP(), dbgorilla:()=>gorillaP(), dbrdlrow:()=>rdlRowP(), dbbearrow:()=>bearRowP(),
+  doorrow:()=>doorRowP(), tablerow:()=>tableRowP(),
   ytw:()=>proneP('ytw'), pronepd:()=>proneP('pulldown'), uhrow:()=>tableRowP(), elevrow:()=>tableRowP(), archrow:()=>tableRowP(), onerow:()=>tableRowP(),
   slcalf:()=>calfP(), pogo:()=>pogoP(), hamwalk:()=>bridgeWalkP(), slidecurl:()=>bridgeWalkP(), seatcalf:()=>seatCalfP(), dbcalf:()=>calfP(),
   dbslrdl:()=>hingeP({single:true, db:true}), smithcalf:()=>calfP({machine:true}), lpcalf:()=>legPressP(),
@@ -3832,7 +3823,6 @@ function propSVG(p, J, ms){
     case 'plate': { const [x,y] = add(J[p.at], p.d || [0,0]); return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="11" fill="#1f2937" stroke="${MET}" stroke-width="3"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.5" fill="${MET}"/>`; }
     case 'kb': { const [x,y] = J[p.at]; return `<path d="M${x-5},${y+1} Q${x},${y-6} ${x+5},${y+1}" stroke="${MET}" stroke-width="2.5" fill="none"/><circle cx="${x}" cy="${y+9}" r="8" fill="#334155" stroke="${MET}" stroke-width="2"/>`; }
     case 'cable': { const [x,y] = J[p.at || 'Wm']; return `<line x1="${x.toFixed(1)}" y1="${y.toFixed(1)}" x2="${p.to[0]}" y2="${p.to[1]}" stroke="${MET}" stroke-width="1.5" stroke-dasharray="4 3"/><circle cx="${p.to[0]}" cy="${p.to[1]}" r="4" fill="${ST}"/>` + (p.bar ? `<line x1="${x-14}" y1="${y}" x2="${x+14}" y2="${y}" stroke="${MET}" stroke-width="3" stroke-linecap="round"/>` : p.rope ? `<path d="M${x-5},${y+6} L${x},${y} L${x+5},${y+6}" stroke="#c0a062" stroke-width="2.5" fill="none"/>` : `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.5" fill="none" stroke="${MET}" stroke-width="2"/>`); }
-    case 'towel': { const [x,y] = J.Wm, [u,v] = J.F0; return `<path d="M${x.toFixed(1)},${y.toFixed(1)} L${(u+7).toFixed(1)},${(v-9).toFixed(1)}" stroke="#d8c9a3" stroke-width="4" stroke-linecap="round"/>`; }
     case 'handle': { const [x,y] = J[p.at]; return `<rect x="${x-3}" y="${y-8}" width="6" height="16" rx="2" fill="${MET}"/>`; }
     case 'pad': { const [x,y] = J[p.at]; return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${p.big?8:6}" fill="#334155" stroke="${MET}" stroke-width="2"/>`; }
     case 'plat': { const [x,y] = J[p.at]; return `<line x1="${x+2}" y1="${y-22}" x2="${x+18}" y2="${y+12}" stroke="${MET}" stroke-width="5" stroke-linecap="round"/>`; }
@@ -4314,12 +4304,10 @@ const HOW = {
   tpush:{m:'Chest, shoulders, triceps, core', s:['Do a push-up with your feet about hip-width apart.','At the top, shift onto one hand and turn your whole body, reaching the other arm to the ceiling.','Turn back to a plank with control, then do the next rep to the other side.']},
   sphinx:{m:'Triceps, chest, core', s:['Start in a forearm plank with your palms flat and your elbows slightly ahead of your shoulders.','Press through your palms and lift both elbows at the same time until your arms are straight.','Lower both elbows back to the floor slowly. Drop to your knees to make it easier.']},
   bwtriext:{m:'Triceps', s:['Put your hands shoulder-width apart on the edge of a counter or sturdy table that won\'t move, and walk your feet back into a straight line.','Bend only at the elbows, lowering your forehead below your hands. Keep your elbows pointing down, not out.','Press through your palms until your arms are straight. Step closer to make it easier.']},
-  towelrow:{m:'Upper back, lats, biceps', s:['Sit tall on the floor, loop a towel around the soles of your feet and hold one end in each hand.','Pull your elbows back past your ribs while your legs push against the towel, so every inch is hard work.','Let your legs win slowly until your arms are straight again. You control the resistance.']},
   whold:{m:'Upper back, rear shoulders', s:['Lie face down with your elbows bent by your ribs so your arms make a W.','Lift your arms and chest slightly and squeeze your shoulder blades together.','Hold and keep breathing. Look at the floor to keep your neck relaxed.']},
   onedoor:{m:'Upper back, lats, biceps', s:['Stand facing the edge of a sturdy doorframe and grip it with one hand at chest height.','Walk your feet close to the frame and lean back until that arm is straight, body in one line.','Pull your chest toward the frame without twisting, then lower slowly. Finish all reps, then switch sides.']},
   elbowlift:{m:'Upper back, rear shoulders', s:['Lie on your back with your knees bent and your elbows on the floor beside you, hands pointing up.','Drive your elbows into the floor and squeeze your shoulder blades until your upper back lifts.','Pause for a second, then lower slowly. Don\'t push with your head.']},
   swimmer:{m:'Upper back, rear shoulders, lats', s:['Lie face down with your arms stretched overhead, just off the floor.','Sweep your arms out wide and round until your hands meet over your lower back, turning your palms up on the way.','Sweep back overhead the same way. Your hands stay off the floor for the whole set.']},
-  latslide:{m:'Lats, upper back, biceps', s:['Lie face down on a smooth floor with a towel or blanket under your chest and hips, arms stretched overhead, palms flat.','Press your palms into the floor and pull your body forward until your chest is level with your hands.','Push yourself slowly back to the start. Bend your knees and lift your feet if they drag.']},
   rowhold:{m:'Upper back, lats, biceps', s:['Lie under a sturdy table that won\'t tip and grip the edge with both hands.','Pull your chest up to the edge and keep your body straight.','Hold there with your shoulder blades squeezed and keep breathing. Lower slowly when the time is up.']},
   row15:{m:'Upper back, lats, biceps', s:['Get into an inverted row under a sturdy table that won\'t tip, body straight.','Pull your chest to the edge, lower halfway, then pull back up to the edge.','Lower all the way to straight arms. That whole sequence is one rep.']},
   dbfly:{m:'Chest, front shoulders', s:['Lie on your back on the floor or a bench with the dumbbells above your chest, palms facing each other, elbows slightly bent.','Open your arms out to the sides in a wide arc. On the floor, stop when your upper arms touch. On a bench, stop at chest height.','Squeeze your chest to bring the weights back together along the same arc. Go lighter than you would for a press.']},
@@ -4360,11 +4348,10 @@ const HOW = {
   pogo:{m:'Calves, ankles', s:['Stand tall with feet hip-width apart.','Bounce quickly on the balls of your feet with stiff ankles and slightly bent knees.','Keep the hops small and fast for the whole interval.']},
   seatcalf:{m:'Calves (soleus)', s:['Sit on a chair with feet flat and a dumbbell resting on each knee.','Raise your heels as high as you can.','Pause at the top, then lower slowly.']},
   hamwalk:{m:'Hamstrings, glutes', s:['Lie on your back and lift into a glute bridge.','Keeping your hips up, take small steps to walk your heels away from you.','Walk them back in, then lower. Stop if your hamstrings cramp.']},
-  slidecurl:{m:'Hamstrings, glutes', s:['Lie on your back with heels on a towel (on a smooth floor) or sliders, and lift into a bridge.','Slide your heels away until your legs are almost straight, keeping your hips up.','Pull your heels back in using your hamstrings.']},
+  slidecurl:{m:'Hamstrings, glutes', s:['Lie on your back on a smooth floor in socks, or with your heels on sliders, and lift into a bridge.','Slide your heels away until your legs are almost straight, keeping your hips up.','Pull your heels back in using your hamstrings.']},
   lpcalf:{m:'Calves', s:['Sit in the leg press with legs straight (knees soft) and the balls of your feet on the bottom edge of the platform.','Push the platform away by pointing your toes.','Let it come back slowly for a full stretch. Never lock your knees.']},
   doorrow:{m:'Back, biceps', s:['Stand facing an open doorway and grip both sides of the frame at chest height.','Walk your feet forward and lean back until your arms are straight, body in a straight line.','Pull your chest toward the frame, squeezing your shoulder blades, then lower slowly. Walk your feet further forward to make it harder.']},
   tablerow:{m:'Back, biceps, rear shoulders', s:['Lie on your back under a sturdy table that won\'t tip and grip the edge with both hands.','Keep your body straight from heels to head (bend your knees to make it easier).','Pull your chest up to the edge of the table, then lower with control.']},
-  towelcurl:{m:'Biceps', s:['Stand (or sit) and loop a towel under one foot, holding an end in each hand.','Curl your hands up toward your shoulders while your leg pushes down to resist.','Lower slowly against the resistance. Finish all reps, then switch feet.']},
   curl:{m:'Biceps, forearms', s:['Stand tall holding the weight at your sides or thighs, palms facing forward.','Keep your elbows pinned to your sides and curl the weight up toward your shoulders.','Lower slowly until your arms are straight.']},
   latraise:{m:'Side shoulders', s:['Stand holding light dumbbells at your sides with a slight bend in your elbows.','Raise your arms out to the sides until they reach shoulder height.','Lower slowly. Don\'t shrug or swing.']},
   row1:{m:'Upper back, lats, biceps', s:['Put one hand (and optionally one knee) on a bench, back flat, dumbbell hanging in the other hand.','Pull the weight up toward your hip, elbow close to your side.','Lower until your arm is straight. Finish all reps, then switch sides.']},
@@ -4471,8 +4458,8 @@ const HOW = {
   sled:{m:'Legs, full body', s:['Hold the sled posts with arms extended and your body leaning forward.','Drive with your legs in short, powerful steps.','Keep your back flat and push for the whole interval.']}
 };
 const HOWMAP = {
-  wallpush:'wallpush', scappush:'scappush', stagpush:'stagpush', tpush:'tpush', sphinx:'sphinx', bwtriext:'bwtriext', towelrow:'towelrow', whold:'whold', onedoor:'onedoor', elbowlift:'elbowlift', swimmer:'swimmer', latslide:'latslide', rowhold:'rowhold', row15:'row15', dbfly:'dbfly', dbfront:'dbfront', dbkick:'dbkick', dbohext:'dbohext', dbskull:'dbskull', dbsqueeze:'dbsqueeze', dbarnold:'dbarnold', dbdeficit:'dbdeficit', dbonefloor:'dbonefloor', dbpushpress:'dbpushpress', dbhammer:'dbhammer', dbshrug:'dbshrug', dbrfly:'dbrfly', dbbent:'dbbent', dbconc:'dbconc', dbpullover:'dbpullover', dbzottman:'dbzottman', dbgorilla:'dbgorilla', dbrdlrow:'dbrdlrow', dbbearrow:'dbbearrow',
-  doorrow:'doorrow', tablerow:'tablerow', towelcurl:'towelcurl', ytw:'ytw', pronepd:'pronepd', uhrow:'tablerow', elevrow:'tablerow', archrow:'tablerow', onerow:'tablerow',
+  wallpush:'wallpush', scappush:'scappush', stagpush:'stagpush', tpush:'tpush', sphinx:'sphinx', bwtriext:'bwtriext', whold:'whold', onedoor:'onedoor', elbowlift:'elbowlift', swimmer:'swimmer', rowhold:'rowhold', row15:'row15', dbfly:'dbfly', dbfront:'dbfront', dbkick:'dbkick', dbohext:'dbohext', dbskull:'dbskull', dbsqueeze:'dbsqueeze', dbarnold:'dbarnold', dbdeficit:'dbdeficit', dbonefloor:'dbonefloor', dbpushpress:'dbpushpress', dbhammer:'dbhammer', dbshrug:'dbshrug', dbrfly:'dbrfly', dbbent:'dbbent', dbconc:'dbconc', dbpullover:'dbpullover', dbzottman:'dbzottman', dbgorilla:'dbgorilla', dbrdlrow:'dbrdlrow', dbbearrow:'dbbearrow',
+  doorrow:'doorrow', tablerow:'tablerow', ytw:'ytw', pronepd:'pronepd', uhrow:'tablerow', elevrow:'tablerow', archrow:'tablerow', onerow:'tablerow',
   slcalf:'calf', pogo:'pogo', seatcalf:'seatcalf', dbcalf:'calf', smithcalf:'calf', lpcalf:'lpcalf', hamwalk:'hamwalk', slidecurl:'slidecurl', dbslrdl:'slrdl',
   push:'push', wpush:'push', dpush:'push', archer:'push', clap:'push', spider:'push', typew:'push', ppush:'push',
   kpush:'kpush', ipush:'ipush', decl:'decl', pike:'pike', epike:'pike', hindu:'hindu', taps:'taps', snow:'snow', renegade:'renegade',
@@ -4904,6 +4891,7 @@ function renderStatus(){
   </div>
   ${physiquePanel()}
   ${powerPanel()}
+  ${boardPanel()}
   ${storyPanel()}
   ${rivalPanel()}
   ${codexPanel()}
@@ -4989,7 +4977,7 @@ function renderGates(){
     <div class="chips">${[30,45,60,90,120,150,180,210,240].map(sec => `<button class="chip ${S.settings.rest===sec?'on':''}" data-a="rest" data-s="${sec}">${sec < 60 ? sec+'s' : Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')}</button>`).join('')}</div>
     <label>Equipment</label>
     <div class="chips">${Object.entries(EQUIP).map(([k,o]) => `<button class="chip ${equip()===k?'on':''}" data-a="equip" data-v="${k}">${o.label}</button>`).join('')}</div>
-    ${equip() === 'bw' ? '' : `<label>Weight suggestions <span class="muted">(optional)</span></label>${liftSwitch()}<div class="splitinfo">${liftOn() ? 'Shows a weight to try for each lift, then asks how it felt.' : 'Turn on to see a weight to try for each lift. More in Settings.'}</div>`}
+    ${equip() === 'bw' ? '' : `<label>Weight suggestions <span class="muted">(optional)</span></label>${liftSwitch()}<div class="splitinfo">${liftOn() ? 'Shows a weight to try for each lift, then asks how it felt.' : 'Turn on to see a weight to try for each lift. More in Settings.'}</div>${liftOn() ? `<label>Weight units</label>${liftUnits()}` : ''}`}
     <label>Gate rank <span class="muted">(you can enter up to one rank above your own)</span></label>
     <div class="grid6">${RANKS.map((R,i) => `<button class="rbtn ${d&&d.rank===R?'on':''}" style="color:${RANK_COLORS[i]}" data-a="gen" data-r="${R}" ${i>maxR?'disabled':''}>${i>maxR?'🔒':R}</button>`).join('')}</div>
     <p class="muted" style="margin:10px 0 0;font-size:12px">Higher ranks: more exercises, more sets, harder moves, more XP. Gates below your rank give reduced XP.</p>
@@ -6251,6 +6239,101 @@ const FOOD_ACTIONS = {
     confirmBox(m.food ? 'Delete food?' : 'Delete usual meal?', `<p>${esc(foodName(m))}</p><p class="muted">Days you already logged don't change.</p>`, 'Delete', () => { F.meals = F.meals.filter(x => x.i !== d.i); F.rec = F.rec.filter(x => x !== d.i); FL.msg = ''; save(); render(); }, true); }
 };
 
+/* ================= FRIENDS LEADERBOARD ================= */
+// No server: players send each other short codes. A code holds only a nickname, level, face, and training days and boss wins for this week and last week.
+// It can be faked by anyone determined to, so it never gives XP, gold or anything else. Everything read from a code is checked and limited before it's kept.
+// S.board = {on, id, n (nickname), f:[{i id, n, l level, w Monday, d days, b boss, pd, pb (last week), t minutes, a face}]}
+const BD_DAYS = 5, BD_PTS = 20, BD_BOSS = 10, BD_MAX = 30, BD_NAME = 20;
+const BD_OPT = ['g','hair','eyes','brows','nose','mouth','fh','acc','mark','top','bottom'], BD_COL = [['skin',SKINS],['hairC',HAIRC],['eyeC',EYEC],['topC',CLOTH],['pantsC',PANTS],['shoeC',SHOES]];
+const boardOn = () => !!(S.board && S.board.on);
+const bdScore = (d, b) => Math.min(BD_DAYS, d)*BD_PTS + (b ? BD_BOSS : 0);
+const bdInt = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.floor(+v) || 0));
+const bdName = v => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, '').trim().slice(0, BD_NAME).trim();
+const bdMonday = (back) => dayAgo(7*(back || 0), weekStart());
+function boardTick(boss){ const x = trainDay(todayStr()); x.c = 1; if (boss) x.b = 1; }   // a Gate fully cleared, or a boss or rival beaten
+function bdWeek(mon){ const t = trainData().d; let d = 0, b = 0; for (let i = 0; i < 7; i++){ const x = t[dayAgo(-i, mon)]; if (x && (x.c || x.q)) d++; if (x && x.b) b = 1; } return {d, b}; }
+function bdFace(){ const av = S.p.avatar; return BD_OPT.map(k => Math.max(0, AV_OPTS[k].findIndex(o => o[0] === av[k]))).concat(BD_COL.map(c => bdInt(av[c[0]], 0, c[1].length - 1))); }
+function bdFaceSVG(a){
+  const av = defaultAvatar('m'); a = Array.isArray(a) ? a : [];
+  BD_OPT.forEach((k, i) => { av[k] = (AV_OPTS[k][bdInt(a[i], 0, 99)] || AV_OPTS[k][0])[0]; }); BD_COL.forEach((c, i) => { av[c[0]] = bdInt(a[BD_OPT.length + i], 0, c[1].length - 1); });
+  av.phys = {up:1, lo:1, core:1, agi:1};
+  return avatarSVG(av, 60).replace(/viewBox="[^"]+"/, 'viewBox="34 6 132 132"').replace(/width="[^"]+"/, 'width="44"').replace(/height="[^"]+"/, 'height="44"');
+}
+const bdMe = () => { const w = bdWeek(bdMonday()), l = bdWeek(bdMonday(1)); return {i:S.board.id, n:bdName(S.board.n) || 'Player', l:S.p.level, w:bdMonday(), d:w.d, b:w.b, pd:l.d, pb:l.b, a:bdFace(), me:true}; };
+// ---------- codes ----------
+const bdSum = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = (h*33 ^ s.charCodeAt(i)) >>> 0; return h.toString(36).padStart(7, '0').slice(-4); };   // catches a code cut short or mistyped
+function bdEncode(){
+  const m = bdMe(), raw = JSON.stringify([1, m.i, m.n, m.l, m.w, m.d, m.b, m.pd, m.pb, Math.floor(Date.now()/6e4), m.a]);
+  const b = btoa(String.fromCharCode(...new TextEncoder().encode(raw))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return `ASC1-${b}-${bdSum(b)}`;
+}
+function bdDecode(code){
+  try {
+    const m = /^ASC1-([A-Za-z0-9_-]{20,700})-([a-z0-9]{4})$/.exec(code); if (!m || bdSum(m[1]) !== m[2]) return null;
+    const x = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(m[1].replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))));
+    if (!Array.isArray(x) || x[0] !== 1 || !/^[a-z0-9]{8}$/.test(x[1]) || typeof x[2] !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(x[4])) return null;
+    const day = parseDay(x[4]); if (todayStr(day) !== x[4] || day.getDay() !== 1 || daysBetween(bdMonday(), x[4]) > 7 || +x[9] > Date.now()/6e4 + 1500) return null;
+    const d = bdInt(x[5], 0, 7), pd = bdInt(x[7], 0, 7), n = bdName(x[2]);
+    return {i:x[1], n:n || 'Player', l:bdInt(x[3], 1, 999), w:x[4], d, b:d && x[6] ? 1 : 0, pd, pb:pd && x[8] ? 1 : 0, t:bdInt(x[9], 0, 1e9), a:(Array.isArray(x[10]) ? x[10] : []).slice(0, 17).map(v => bdInt(v, 0, 99))};
+  } catch(e){ return null; }
+}
+const bdList = () => (S.board && Array.isArray(S.board.f) ? S.board.f : []).filter(f => f && typeof f === 'object').map(f => (f.n = bdName(f.n) || 'Player', f));
+function bdAdd(text){
+  const codes = String(text || '').match(/ASC1-[A-Za-z0-9_-]+/g) || [], added = [], updated = []; let bad = 0, own = 0, old = 0, full = 0; S.board.f = bdList();
+  codes.forEach(c => {
+    const f = bdDecode(c); if (!f){ bad++; return; } if (f.i === S.board.id){ own++; return; }
+    const L = S.board.f, k = L.findIndex(x => x.i === f.i);
+    if (k >= 0){ if (f.t <= +L[k].t){ old++; return; } L[k] = f; updated.push(f.n); }
+    else if (L.length >= BD_MAX) full++;
+    else { L.push(f); added.push(f.n); }
+  });
+  save();
+  const out = [];
+  if (added.length) out.push(`<b>Added:</b> ${added.map(esc).join(', ')}`);
+  if (updated.length) out.push(`<b>Updated:</b> ${updated.map(esc).join(', ')}`);
+  if (old) out.push('You already have that code or a newer one.');
+  if (own) out.push('That\'s your own code. Send it to a friend, and paste theirs here.');
+  if (full) out.push(`Your leaderboard is full (${BD_MAX} friends). Remove someone first.`);
+  if (bad) out.push('A code couldn\'t be read. Ask your friend to copy the whole code and send it again.');
+  if (!codes.length) out.push('No code found. A code starts with ASC1-');
+  return {ok:added.length + updated.length > 0, msg:out.map(x => `<p>${x}</p>`).join('')};
+}
+// ---------- screen ----------
+let bdLast = false;
+function boardPanel(){
+  if (!boardOn()) return `<div class="panel"><div class="h">Friends leaderboard</div><p class="muted" style="margin:0">Compare training weeks with friends by swapping short codes. Optional, with no account.</p><button class="full mt" data-a="bdjoin">Set up</button></div>`;
+  const wk = bdMonday(bdLast ? 1 : 0), at = f => f.w === wk ? {d:+f.d, b:+f.b} : dayAgo(7, f.w) === wk ? {d:+f.pd, b:+f.pb} : null;
+  const all = [bdMe()].concat(bdList().filter(f => /^\d{4}-\d\d-\d\d$/.test(f.w))).map(f => ({f, s:at(f)}));
+  const L = all.filter(x => x.s).map(x => Object.assign(x, {p:bdScore(x.s.d, x.s.b)})).sort((a, b) => b.p - a.p || (a.f.n.toLowerCase() < b.f.n.toLowerCase() ? -1 : 1)), rest = all.filter(x => !x.s);
+  const row = (x, place) => { const f = x.f, lv = bdInt(f.l, 1, 999), r = rankIdx(lv); return `<button class="bdrow ${f.me ? 'me' : ''}" data-a="bdopen" data-id="${f.me ? 'me' : esc(f.i)}"><span class="bdp num" ${place === 1 && x.p ? 'style="color:var(--gold)"' : ''}>${place || '–'}</span><span class="bdf">${bdFaceSVG(f.a)}</span><span class="bdn"><b>${esc(f.n)}${f.me ? ' <span class="muted">(you)</span>' : ''}</b><span class="muted">Lv ${lv} · <span style="color:${RANK_COLORS[r]}">${RANKS[r]}</span>${x.s ? ` · ${x.s.d} day${x.s.d === 1 ? '' : 's'}${x.s.b ? ' · boss' : ''}` : ' · needs a new code'}</span></span><b class="num">${x.s ? x.p : ''}</b></button>`; };
+  return `<div class="panel"><div class="h">Friends leaderboard</div>
+    <div class="seg"><button class="${bdLast ? '' : 'on'}" data-a="bdweek" data-v="0">This week</button><button class="${bdLast ? 'on' : ''}" data-a="bdweek" data-v="1">Last week</button></div>
+    ${L.map(x => row(x, 1 + L.filter(y => y.p > x.p).length)).join('')}${rest.map(x => row(x, 0)).join('')}
+    ${bdList().length ? '' : '<p class="muted" style="margin:10px 0 0">Send your code to a friend and paste theirs to get started.</p>'}
+    <div class="row mt" style="gap:8px"><button class="grow" data-a="bdadd">Add a code</button><button class="grow primary" data-a="bdshare">Share my code</button></div>
+    <p class="muted" style="font-size:12px;margin:10px 0 0">${BD_PTS} points per training day, up to ${BD_DAYS} days, plus ${BD_BOSS} for beating a boss. A day counts when you finish a Gate, boss, rival or Daily Quest. Scores change only when someone sends a new code. Resets Monday.</p></div>`;
+}
+const bdNameBox = v => `<label>Nickname</label><input id="mIn" maxlength="${BD_NAME}" autocomplete="off" value="${esc(v)}"><p class="muted" style="font-size:13px">Friends will see this. A nickname is safer than your full name.</p>`;
+const BOARD_A = {
+  bdjoin: () => modal({title:'Friends Leaderboard', body:`<p style="margin-top:0">Send your code in a text. Friends paste it into their app, and you paste theirs into yours.</p><p>Your code shares your nickname, level, face, and your training days and boss wins for this week and last week. It never includes your weight, food or lifts.</p>${bdNameBox(bdName(S.board && S.board.n || S.p.name))}`, btns:[{label:'Cancel'}, {label:'Join', primary:true, fn:v => {
+    const o = S.board && typeof S.board === 'object' ? S.board : {}; let id = o.id;
+    if (!/^[a-z0-9]{8}$/.test(id || '')){ const r = crypto.getRandomValues(new Uint8Array(8)); id = Array.from(r, x => 'abcdefghijklmnopqrstuvwxyz0123456789'[x % 36]).join(''); }
+    S.board = {on:true, id, n:bdName(v) || 'Player', f:Array.isArray(o.f) ? o.f : []}; save(); render(); }}]}),
+  bdweek: d => { bdLast = d.v === '1'; render(); },
+  bdshare: () => {
+    const code = bdEncode(), text = `My Ascend code: ${code}`;
+    const copy = async () => { try { await navigator.clipboard.writeText(text); modal({title:'Copied', body:'<p>Paste it into a message to your friend.</p>'}); } catch(e){ modal({title:'Copy it by hand', body:'<p>Copying is blocked here. Press and hold the code, then choose Select All and Copy.</p><textarea rows="5" readonly>' + esc(code) + '</textarea>', nofocus:true}); } };
+    const btns = [{label:'Copy', primary:!navigator.share, fn:copy}]; if (navigator.share) btns.push({label:'Send', primary:true, fn:async () => { try { await navigator.share({text}); } catch(e){ if (e && e.name !== 'AbortError') copy(); } }});
+    modal({title:'My Code', nofocus:true, body:`<p style="margin-top:0">This is your week so far. Send a new code whenever you want friends to see your latest score.</p><textarea rows="5" readonly style="font-size:13px" aria-label="Your code">${code}</textarea>`, btns:[{label:'Close'}].concat(btns)});
+  },
+  bdadd: () => modal({title:'Add a Code', body:'<p style="margin-top:0">Paste a friend\'s code or their whole message. You can paste several at once.</p><textarea id="mIn" rows="5" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ASC1-…"></textarea>', btns:[{label:'Cancel'}, {label:'Add', primary:true, fn:v => { const r = bdAdd(v); render(); modal({title:r.ok ? 'Leaderboard Updated' : 'Nothing Added', body:r.msg}); }}]}),
+  bdopen: d => {
+    if (d.id === 'me') return modal({title:'My Leaderboard Profile', nofocus:true, body:bdNameBox(S.board.n), btns:[{label:'Turn off', fn:() => confirmBox('Turn off the leaderboard?', '<p>Your friends stay saved in case you turn it back on. They\'ll keep your last code until they remove you.</p>', 'Turn off', () => { S.board.on = false; save(); render(); })}, {label:'Save', primary:true, fn:v => { S.board.n = bdName(v) || S.board.n; save(); render(); }}]});
+    const f = bdList().find(x => x.i === d.id); if (!f) return;
+    modal({title:esc(f.n), body:`<div class="center">${bdFaceSVG(f.a).replace('width="44"', 'width="96"').replace('height="44"', 'height="96"')}<p>Level ${bdInt(f.l, 1, 999)} · ${RANKS[rankIdx(bdInt(f.l, 1, 999))]}-Rank</p><p class="muted">Code from ${new Date(+f.t*6e4).toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'})}</p></div>`, btns:[{label:'Remove', danger:true, fn:() => confirmBox('Remove friend?', `<p>${esc(f.n)} will leave your leaderboard. You can add them again with a new code.</p>`, 'Remove', () => { S.board.f = bdList().filter(x => x.i !== f.i); save(); render(); }, true)}, {label:'Close', primary:true}]});
+  }
+};
+
 /* ================= WEIGHT SUGGESTIONS ================= */
 // Optional, off until switched on. Information only: weights never change XP, gold, stats or bosses, so there's no reason to lift too heavy or make numbers up.
 // S.lift = {on, adult, max (heaviest dumbbell, kg), h:{exercise:{w kg, r reps, s sets, f 'easy'|'ok'|'hard', n good sessions in a row, d day, u unit, b:{w, r, d}}}}
@@ -6269,7 +6352,7 @@ const LIFT_OF = {each:'each dumbbell', one:'one dumbbell', kb:'kettlebell', bar:
 const LIFT_FEEL = {easy:'Too easy', ok:'Just right', hard:'Too hard'}, LIFT_FIT = [1, 1.25, 1.5];
 function liftData(){ if (!S.lift || typeof S.lift !== 'object') S.lift = {on:false, h:{}}; if (!S.lift.h || typeof S.lift.h !== 'object') S.lift.h = {}; return S.lift; }
 const liftOn = () => !!(S.lift && S.lift.on);
-const liftUnit = () => bodyData().unit === 'kg' ? 'kg' : 'lb';
+const liftUnit = () => ((S.lift && S.lift.u) || bodyData().unit) === 'kg' ? 'kg' : 'lb';   // its own setting: a gym's plates and a bathroom scale can use different units
 const liftKind = e => !e || e.unit !== 'reps' || e.eq === 'bw' ? null : e.custom ? (e.eq === 'db' ? 'each' : 'own') : LIFT[e.id] ? LIFT[e.id][0] : null;
 const range = (a, b, st) => { const o = []; for (let v = a; v <= b + 1e-9; v += st) o.push(+v.toFixed(2)); return o; };
 const LIFT_GRID = {
@@ -6323,7 +6406,7 @@ function liftItem(it){
   return it;
 }
 const liftVal = kg => kg == null || !okLift(+kg) ? '' : liftNum(liftUnit() === 'kg' ? +kg : kg/LB);
-const stepper = (src, i, kg, name) => `<div class="liftrow"><button data-a="lstep" data-s="${src}" data-i="${i}" data-d="-1" aria-label="Less weight">−</button><input data-lift="${src}" data-i="${i}" inputmode="decimal" maxlength="6" value="${liftVal(kg)}" placeholder="–" aria-label="Weight for ${esc(name)}"><span class="muted">${liftUnit()}</span><button data-a="lstep" data-s="${src}" data-i="${i}" data-d="1" aria-label="More weight">+</button></div>`;
+const stepper = (src, i, kg, name) => `<div class="liftrow"><button data-a="lstep" data-s="${src}" data-i="${i}" data-d="-1" aria-label="Less weight">−</button><input data-lift="${src}" data-i="${i}" inputmode="decimal" maxlength="6" value="${liftVal(kg)}" placeholder="–" aria-label="Weight for ${esc(name)}"><button class="lunit" data-a="lunit" aria-label="Switch between pounds and kilograms">${liftUnit()} ⇄</button><button data-a="lstep" data-s="${src}" data-i="${i}" data-d="1" aria-label="More weight">+</button></div>`;
 const feelRow = (src, i, on) => `<div class="feel">${Object.keys(LIFT_FEEL).map(f => `<button class="${on === f ? 'on' : ''}" data-a="lfeel" data-s="${src}" data-i="${i}" data-f="${f}">${LIFT_FEEL[f]}</button>`).join('')}</div>`;
 function liftBox(w, i){
   const it = liftItem(w.items[i]), e = EXM[it.id];
@@ -6360,14 +6443,22 @@ function offerLift(w){
 const liftSrc = (s, i) => s === 'q' ? LQ && LQ[+i] : S.workout && S.workout.items[+i];
 function liftInput(el){
   const D = el.dataset || {};
-  if (D.lift){ const o = liftSrc(D.lift, D.i), v = readNum(el.value); if (!o) return; o.w = v != null && okLift(liftKg(v)) ? liftKg(v) : null; document.querySelectorAll(`[data-lift="${D.lift}"][data-i="${+D.i}"]`).forEach(x => { if (x !== el) x.value = el.value; }); if (D.lift === 'w') save(); }
+  if (D.lift){ const o = liftSrc(D.lift, D.i), v = readNum(el.value); if (!o) return; o.wt = 1; o.w = v != null && okLift(liftKg(v)) ? liftKg(v) : null; document.querySelectorAll(`[data-lift="${D.lift}"][data-i="${+D.i}"]`).forEach(x => { if (x !== el) x.value = el.value; }); if (D.lift === 'w') save(); }
   if (D.lmax != null){ const v = readNum(el.value); liftData().max = v != null && okLift(liftKg(v)) ? liftKg(v) : null; save(); }
+}
+// Weights the player typed or already lifted are converted. Suggestions not used yet are worked out again, so they land on a size that exists in the new unit.
+function liftSetUnit(u){
+  liftData().u = u === 'kg' ? 'kg' : 'lb';
+  if (S.workout){ S.workout.saved = null; S.workout.items.forEach(it => { if (it.w === undefined) return; if (!it.wt && !it.done) it.w = undefined; else { const x = liftFor(it.id, liftReps(it), it.sets); it.why = x ? x.why : ''; } }); }
+  save(); render();
+  if (LQ) document.querySelectorAll('#modal [data-lift="q"]').forEach(x => { x.value = liftVal(LQ[+x.dataset.i].w); });
+  document.querySelectorAll('#modal .lunit').forEach(x => { x.textContent = liftUnit() + ' ⇄'; });
 }
 const LIFT_A = {
   lstep: d => {
     const o = liftSrc(d.s, d.i); if (!o) return;
     const u = liftUnit(), k = liftKind(EXM[o.id]), cur = o.w == null ? null : u === 'kg' ? o.w : o.w/LB, v = cur == null ? (+d.d > 0 ? liftGrid(k, u)[0] : null) : +d.d > 0 ? liftUp(cur, k, u) : liftDown(cur, k, u);
-    o.w = v == null ? null : liftKg(v); document.querySelectorAll(`[data-lift="${d.s === 'q' ? 'q' : 'w'}"][data-i="${+d.i}"]`).forEach(x => { x.value = liftVal(o.w); }); if (d.s === 'w') save();
+    o.w = v == null ? null : liftKg(v); o.wt = 1; document.querySelectorAll(`[data-lift="${d.s === 'q' ? 'q' : 'w'}"][data-i="${+d.i}"]`).forEach(x => { x.value = liftVal(o.w); }); if (d.s === 'w') save();
   },
   lfeel: (d, el) => {
     const o = liftSrc(d.s, d.i); if (!o || !LIFT_FEEL[d.f]) return;
@@ -6385,17 +6476,19 @@ const LIFT_A = {
     modal({title:'Weight Suggestions', body:`<p style="margin-top:0">For dumbbell and gym lifts, Ascend will suggest a weight to try, then ask how it felt so the next suggestion fits you better.</p><p>These are estimates, not coaching. Stop if something hurts, and use a spotter or safety bars for heavy barbell lifts.</p><p class="muted" style="font-size:13px">Under 18, you won't get a calculated starting weight. Suggestions will come only from what you've lifted. Learn new lifts with a coach or another adult who knows them.</p>`,
       btns:[{label:'I\'m under 18', fn:() => go(false)}, {label:'I\'m 18 or older', primary:true, fn:() => go(true)}]});
   },
-  liftunit: d => { bodyData().unit = d.v === 'kg' ? 'kg' : 'lb'; BF = null; save(); render(); },
+  liftunit: d => liftSetUnit(d.v),
+  lunit: () => liftSetUnit(liftUnit() === 'kg' ? 'lb' : 'kg'),
   liftwipe: () => confirmBox('Delete saved weights?', '<p>The weights you\'ve entered for your lifts and your best weights will be removed. Everything else stays.</p>', 'Delete', () => { liftData().h = {}; save(); render(); }, true),
   liftall: () => { liftAll = !liftAll; render(); }
 };
+const liftUnits = () => `<div class="chips"><button class="chip ${liftUnit() === 'lb' ? 'on' : ''}" data-a="liftunit" data-v="lb">Pounds</button><button class="chip ${liftUnit() === 'kg' ? 'on' : ''}" data-a="liftunit" data-v="kg">Kilograms</button></div>`;
 const liftSwitch = () => `<div class="chips"><button class="chip ${liftOn() ? 'on' : ''}" data-a="liftset" data-v="1">On</button><button class="chip ${liftOn() ? '' : 'on'}" data-a="liftset" data-v="0">Off</button></div>`;
 function liftPanel(){
   const L = liftData(), u = liftUnit(), n = Object.keys(L.h).length, bw = bodyLast(bodyData());
   return `<div class="panel"><div class="h">Weight suggestions</div>${liftSwitch()}
     <p class="muted" style="margin:8px 0 0;font-size:13px">Optional. Suggests a weight for dumbbell and gym lifts from your reps, sets and how each lift felt last time. It never changes XP, gold or stats.</p>
     ${L.on ? `${L.adult && bw == null ? '<p style="margin:8px 0 0;font-size:13px">Add your weight in Body progress on the Log screen to get starting weights for new lifts.</p>' : ''}
-      <label>Units</label><div class="chips"><button class="chip ${u === 'lb' ? 'on' : ''}" data-a="liftunit" data-v="lb">Pounds</button><button class="chip ${u === 'kg' ? 'on' : ''}" data-a="liftunit" data-v="kg">Kilograms</button></div>
+      <label>Units</label>${liftUnits()}
       <label>Heaviest dumbbell you have <span class="muted">(${u}, optional)</span></label><input data-lmax="1" inputmode="decimal" maxlength="6" placeholder="No limit" value="${liftVal(L.max)}">` : ''}
     ${n ? `<button class="full mt" data-a="liftwipe">Delete saved weights (${n})</button>` : ''}</div>`;
 }
@@ -6409,7 +6502,7 @@ function liftBests(){
 /* ================= TRAINING METRICS ================= */
 // S.train = {d:{day:{m:{muscle:sets}, min, g, q, s, r}}, pb:{exercise:{v, d}}, r}. For information only: never affects XP, gold or stats.
 // r = reps weighted by the share of bodyweight each one moves (rough published or estimated shares), so pounds follow the player's logged weight.
-const BW_SHARE = {wallpush:.25, stagpush:.64, tpush:.64, sphinx:.55, bwtriext:.45, dbdeficit:.64, onedoor:.35, row15:.6, latslide:.3, ipush:.41, kpush:.5, push:.64, wpush:.64, dpush:.64, hindu:.64, spider:.64, archer:.64, clap:.64, typew:.64, ppush:.7, decl:.74, pike:.7, epike:.8, dips:.6,
+const BW_SHARE = {wallpush:.25, stagpush:.64, tpush:.64, sphinx:.55, bwtriext:.45, dbdeficit:.64, onedoor:.35, row15:.6, ipush:.41, kpush:.5, push:.64, wpush:.64, dpush:.64, hindu:.64, spider:.64, archer:.64, clap:.64, typew:.64, ppush:.7, decl:.74, pike:.7, epike:.8, dips:.6,
   doorrow:.3, tablerow:.6, uhrow:.6, elevrow:.7, archrow:.6, onerow:.6, pullup:.95, chinup:.95, wpullup:.95, pdips:.95, wdips:.95,
   sq:.88, sumo:.88, jsq:.88, jsq180:.88, rlunge:.85, curtsy:.85, latlunge:.85, jlunge:.85, stepup:.88, bss:.85, cossack:.85, pistol:.9, pistolf:.9, skater:.9, shrimp:.9, sissy:.7,
   slrdl:.6, bridge:.5, slbridge:.5, calf:.95, slcalf:.95, burpee:.64, bbj:.64, btj:.64, tuck:.88, star:.88};
@@ -6732,6 +6825,7 @@ const A = {
   },
   focus: d => { S.settings.focus = d.f; S.settings.muscles = []; if (S.draft && !S.draft.boss) generate(S.draft.rank); else { save(); render(); } },
   ...LIFT_A,
+  ...BOARD_A,
   setsmode: d => { S.settings.setsMode = d.v; reapplyDraft(); },
   repsmode: d => { S.settings.repsMode = d.v; reapplyDraft(true); },
   greps: d => {
@@ -7053,6 +7147,7 @@ rollover();
 if (S.p){ if (S.p.missRun === undefined) S.p.missRun = 0; S.p.peak = Math.max(S.p.peak || 0, S.p.level); }
 if (S.workout || S.cool) keepAwake(true);
 render();
+if (S._planNotice){ const n = S._planNotice; delete S._planNotice; save(); modal({title:'Plans Updated', body:`<p>The towel exercises were removed from Ascend. ${n > 1 ? `${n} of your plans` : 'One of your plans'} used them, so they were swapped for similar rows.</p>`}); }
 if (S._keyNotice){ const n = S._keyNotice; delete S._keyNotice; save();
   modal({title:'System Notice', cls:'gold', body:`<div class="center"><div class="big" style="color:#ff9f43">🗝 ×${n}</div><p>Boss Battles have arrived! You earned <b>${n} Boss Key${n>1?'s':''}</b> for the levels you've already reached (one every 5 levels).</p><p class="muted">Find your first boss at the top of the Gates tab.</p></div>`}); }
 setInterval(tick, 250);
