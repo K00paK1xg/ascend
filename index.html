@@ -230,6 +230,15 @@ input.rcin{width:72px;flex:none;text-align:center;padding:8px 4px}
 .dyegrid button{padding:4px;display:flex;flex-direction:column;align-items:center;font-size:12px;border-radius:12px}
 .dyegrid button.on{border-color:var(--glow)}
 .mythtag{font-weight:800;background:linear-gradient(90deg,#ffd166,#7dd3fc,#f0abfc);-webkit-background-clip:text;background-clip:text;color:transparent}
+.bodymap{display:flex;justify-content:center;gap:34px;margin:12px 0 8px}.bodymap>div{display:flex;flex-direction:column;align-items:center;gap:4px}.bodymap span,.sidemap span{font-size:11px;color:var(--dim)}
+.sidemap{flex:none;width:50px;display:flex;flex-direction:column;align-items:center;gap:3px}.avstage.mapped{justify-content:space-between;padding:0 4px}.avstage.mapped #gdemo{flex:1;min-width:0;width:auto}
+.reach{display:flex;flex-direction:column;gap:4px;font-size:14px;line-height:1.35;margin:10px auto 0;text-align:left;width:fit-content;max-width:100%}.reach span{display:block;padding-left:18px;position:relative}.reach i{position:absolute;left:0;top:4px;width:11px;height:11px;border-radius:3px}
+.center .reach{flex-direction:row;flex-wrap:wrap;justify-content:center;gap:2px 14px;font-size:13px;margin-top:8px}.center .reach span{padding-left:16px}.center .reach i{top:3px}
+.insts{margin:0 0 12px;padding-left:22px}.insts li{margin:0 0 9px;line-height:1.45}
+#instbar{position:fixed;left:12px;right:12px;bottom:calc(70px + env(safe-area-inset-bottom));z-index:6;max-width:496px;margin:0 auto;padding:14px;border-radius:16px;background:linear-gradient(180deg,#0f1e3a,#0a1222);border:1px solid var(--glow);box-shadow:0 0 26px rgba(79,209,255,.3),0 10px 30px rgba(0,0,0,.6)}
+.noNav #instbar{bottom:calc(12px + env(safe-area-inset-bottom))}#instbar img{border-radius:11px;flex:none}#instbar p{margin:3px 0 0;font-size:14px;line-height:1.35;color:var(--dim)}
+#instbar .instx{background:none;border:0;padding:0;width:40px;height:40px;margin:-8px -8px 0 0;font-size:24px;line-height:1;color:var(--dim);flex:none}#instbar .instno{background:none;border:0;padding:10px 4px;font-size:14px;color:var(--dim);text-decoration:underline}
+body.hasInst{padding-bottom:calc(250px + env(safe-area-inset-bottom))}body.noNav.hasInst{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
 .updbar{position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:60;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:14px;background:#0b1630;border:1px solid var(--glow);box-shadow:0 0 18px #4fd1ff44;font-weight:700}
 .relbtn{display:flex;align-items:center;gap:6px;background:none;border:0;padding:8px 0 0;font-size:12.5px;text-align:left}
 .relbtn .muted{font-size:12.5px}
@@ -316,7 +325,7 @@ const SHOP = [
    desc:'+30 seconds of rest between sets for one boss fight. Used up when the fight starts.', where:'Use it from a boss preview.'}
 ];
 // Bonus caps: all gear, sets, pets and rings together. Consumables are one-time and sit outside the cap.
-const APP_VERSION = '3.46.0';
+const APP_VERSION = '3.52.0';
 const XP_CAP = 30, GOLD_CAP = 40, REST_CAP = 40;
 const MYTHIC_LV = 100;
 const SHOPM = {}; SHOP.forEach(i => SHOPM[i.id] = i);
@@ -691,10 +700,6 @@ function addXP(n){
     const lvGold = addGold(gained * LEVEL_GOLD);
     let body = `<div class="center"><div class="lv">Lv. ${p.level}</div><p>You have leveled up${gained>1?` ${gained} times`:''}!</p><p style="color:var(--gold);font-weight:700">+${lvGold} gold</p><p class="muted">+${gained*3} stat points to assign on the Status screen.</p></div>`;
     log('level', `Reached level ${p.level}`, 0, lvGold);
-    const qr0 = questReps(peak, questFit(p)), qr1 = questReps(p.level, questFit(p));
-    const qu = S.settings.dist === 'mi' ? 'mi' : 'km', qd0 = kmIn(questKm(peak, questFit(p)), qu), qd1 = kmIn(questKm(p.level, questFit(p)), qu);
-    const qup = [qr1 > qr0 ? `${qr0} → ${qr1} reps` : '', qd1 > qd0 ? `${qd0} → ${qd1} ${qu}` : ''].filter(Boolean);
-    if (qup.length && !gatesOnly()) body += `<p class="center" style="margin:8px 0 0">Daily Quest increased: <b>${qup.join(' · ')}</b><br><span class="muted" style="font-size:13px">${qr1 === questReps(999, questFit(p)) && questKm(p.level, questFit(p)) === questKm(999, questFit(p)) ? 'That is the maximum. Starts' : 'Starts'} with your next quest.</span></p>`;
     const newKeys = grantKeys(p);
     if (newKeys){ const nb = bossAt(p.keysGranted); body += `<div class="center" style="margin-top:8px">${bossSVG(nb.id,64)}<p style="color:#ff9f43;font-weight:700;margin:4px 0">🗝 +${newKeys} Boss Key${newKeys>1?'s':''}</p><p class="muted" style="margin:0">${p.keysGranted > 100 ? 'A past boss returns for a rematch.' : `The <b style="color:${nb.color}">${nb.name}</b> awaits in the Gates tab.`}</p></div>`; log('key', `Earned ${newKeys} Boss Key${newKeys>1?'s':''}`, 0); }
     if (nr > oldRank){
@@ -731,16 +736,15 @@ function missWarning(){   // shown while the player is on a run of missed days
 function loseXP(n){ const p = S.p; const lost = Math.min(p.xp, Math.round(n)); p.xp -= lost; return lost; }
 
 /* ================= DAILY QUEST ================= */
-// Reps step up every 5 levels: beginners reach 25 at S rank (level 70), intermediates 50 at level 50, advanced stay at 50.
-const QUEST_REP_FULL_LV = 50, QUEST_REPS = [[10,25,70], [25,50,50], [50,50,50]];   // [start, max, level the max is reached]
-function questReps(l, fit){ const [b, top, full] = QUEST_REPS[fit]; return Math.round(b + (top - b)*Math.min(1, Math.floor(l/5)*5/full)); }
-// The run follows the same steps: up to 3 km for beginner and intermediate, a flat 4 km for advanced.
-function questKm(l, fit){ const b = [1,2,4][fit], top = [3,3,4][fit], step = Math.min(1, Math.floor(l/5)*5/QUEST_REP_FULL_LV); return Math.round((b + (top - b)*step)*2)/2; }
+// Reps and the run depend only on the Daily Quest fitness level (beginner, intermediate, advanced), never on the player's level.
+const QUEST_REPS = [10, 25, 50];
+const questReps = fit => QUEST_REPS[fit];
+const questKm = fit => [1, 2, 4][fit];
 const kmIn = (km, u) => u === 'mi' ? Math.max(0.5, Math.round(km/KM_PER_MI*2)/2) : km;
 function newQuest(date){
-  const p = S.p, l = p.level;
-  const reps = questReps(l, questFit(p));
-  const km = questKm(l, questFit(p));
+  const p = S.p;
+  const reps = questReps(questFit(p));
+  const km = questKm(questFit(p));
   const mi = S.settings.dist === 'mi';
   const dist = kmIn(km, mi ? 'mi' : 'km');
   return {date, claimed:false, tasks:[
@@ -1417,8 +1421,8 @@ const bossLabel = b => `${b.splus?'S+ ':''}${bossAt(b.lv).name}`;
 const REL_FRAC = 0.10, REL_REP = 4, REL_GEAR = 15;
 function relRules(lv){ const b = isSecretLv(lv) ? 100 : bossAt(lv).lv; return b <= 25 ? {buf:40, slow:3} : b <= 50 ? {buf:35, slow:2} : b <= 75 ? {buf:30, slow:2} : {buf:25, slow:1}; }
 function relGold(lv){ const pr = rankIdx(S.p.level); return Math.round((pr >= 5 ? 500 : 150 + 50*pr) * (lv === 100 ? 2 : 1) * REL_FRAC); }   // from the boss's base gold: gear and charms don't raise it
-// Rematches: a boss you've beaten without the gold border can be fought again any time. They need no key, pay only the
-// Relentless bonus missed the first time (never more for waiting), and stay off Boss Records and the no-retreat run.
+// Rematches: a boss you've beaten without the gold border can be fought again any time. They need no key and pay the XP of a
+// standard Gate of that rank, plus the Relentless bonus missed the first time (never more for waiting) if it's earned. They stay off Boss Records and the no-retreat run.
 const canRedo = id => !!((S.p.bossWins || {})[id] && !(S.p.relWins || {})[id]);
 function redoGold(D){ const m = (S.p.relMiss || {})[D.id]; if (m) return m; if (D.secret) return relGold(D.lv); const pr = rankIdx(D.lv); return Math.round((pr >= 5 ? 500 : 150 + 50*pr) * (D.lv === 100 ? 2 : 1) * REL_FRAC); }
 const relPay = b => b.redo ? redoGold(bossAt(b.lv)) : relGold(b.lv);
@@ -1430,6 +1434,9 @@ function startRedo(id){
   if (S.workout || S.cool || onVacation()){ modal({title:'Not right now', body:`<p>${onVacation() ? 'Boss battles are paused while vacation mode is on.' : 'Finish what you\'re doing in the Gates tab first.'}</p>`}); return; }
   tab = 'gates'; gatesView = 'quick'; generateBoss(null, b.lv, true);
 }
+// Boss fights are a little more work than a standard Gate, so a win pays a standard Gate's XP. Without Relentless a rematch can be repeated,
+// so there the XP also follows the work: gear that cuts boss reps can't turn it into a quicker way to earn than Gates.
+const redoXP = (rank, items, rel) => Math.round(gateXP({rank, boss:true}, 1) * (rel ? 1 : Math.min(1, workRatio({rank, items:items.filter(i => !i.fin)}))));
 function finishRedo(w, done, total, D, name, mins){
   const news = recordTrain(w, mins), art = `${bossSVG(D.id,96)}`;
   if (done < total){
@@ -1437,13 +1444,14 @@ function finishRedo(w, done, total, D, name, mins){
     bossSays(w.boss, 'left');
     modal({title:'Rematch Ended', body:`<div class="center">${art}<p>No harm done. You can try the <b style="color:${D.color}">${name}</b> again any time from the Boss Codex.</p></div>`});
   } else {
-    const pay = redoGold(D), win = !!(w.rel && !w.rel.lost) && earnBorder(D.id), g = win ? addGold(pay) : 0;
-    log('boss', `Rematch: ${win ? 'earned the gold border on' : 'beat'} the ${name} · ${mins} min`, 0, g);
+    const pay = redoGold(D), win = !!(w.rel && !w.rel.lost) && earnBorder(D.id), g = win ? addGold(pay) : 0, xp = redoXP(w.rank, w.items, win);
+    log('boss', `Rematch: ${win ? 'earned the gold border on' : 'beat'} the ${name} · ${mins} min`, xp, g);
     bossSays(w.boss, 'out');
-    modal({title:win ? 'Relentless!' : 'So Close', cls:win ? 'gold' : '', body:`<div class="center">${art}${win
-      ? `<p style="font-size:18px;margin:6px 0">You kept up with the <b style="color:${D.color}">${name}</b>.</p>${avBig(130)}<p style="color:var(--gold);font-weight:700;font-size:18px;margin:6px 0">⚡ +${g} gold</p><p class="muted">Gold border added to the Boss Codex</p>`
-      : `<p style="margin:6px 0">You beat the <b style="color:${D.color}">${name}</b>, but not at a Relentless pace.</p><p class="muted">Try again any time from the Boss Codex.</p>`}${pbNews(news)}</div>`});
+    modal({title:win ? 'Relentless!' : 'Rematch Won', cls:win ? 'gold' : '', body:`<div class="center">${art}${win
+      ? `<p style="font-size:18px;margin:6px 0">You kept up with the <b style="color:${D.color}">${name}</b>.</p>${avBig(130)}<div class="big" style="color:var(--gold)">+${xp} XP</div><p style="color:var(--gold);font-weight:700;font-size:18px;margin:6px 0">⚡ +${g} gold</p><p class="muted">Gold border added to the Boss Codex</p>`
+      : `<p style="margin:6px 0">You beat the <b style="color:${D.color}">${name}</b>, but not at a Relentless pace.</p><div class="big" style="color:var(--gold)">+${xp} XP</div><p class="muted">Try for the gold border again any time from the Boss Codex.</p>`}${pbNews(news)}</div>`});
     if (win) poseInModal(S.p.avatar.weapon ? 'spin' : 'victory');
+    addXP(xp);
   }
   save(); tab = 'status'; render(); offerCool(w);
 }
@@ -1993,6 +2001,7 @@ function titleList(){
   [[7,'Disciplined'],[30,'Iron Will'],[100,'Unyielding']].forEach(([n,t]) => L.push({id:'streak'+n, name:t, how:`${n}-day quest streak`, got:(p.best||0) >= n, color:'#ffd166'}));
   [[10,'Gate Runner'],[50,'Gate Breaker'],[200,'Gate Conqueror']].forEach(([n,t]) => L.push({id:'gates'+n, name:t, how:`Clear ${n} Gates`, got:(c.workouts||0) >= n, color:'#4fd1ff'}));
   [[30,'Daily Devotee'],[100,'Quest Master']].forEach(([n,t]) => L.push({id:'quests'+n, name:t, how:`Complete ${n} Daily Quests`, got:(c.quests||0) >= n, color:'#3ee08f'}));
+  REC_GOALS.filter(g => g[1] === 'title').forEach(([n,,t]) => L.push({id:'rec'+n, name:t, how:`Reach ${n} recovery days`, got:recDays() >= n, color:'#86efac'}));
   L.push({id:'rich', name:'Treasure Hunter', how:'Earn 10,000 gold in total', got:(p.goldEarned||0) >= 10000, color:'#e8b830'});
   BOSS_LIST.forEach(b => L.push({id:'boss_'+b.id, name:b.title, how:`Defeat the ${b.name}`, got:!!w[b.id], color:b.color, boss:true}));
   L.push({id:'allbosses', name:'Boss Hunter', how:'Defeat all 20 bosses', got:BOSS_LIST.every(b => w[b.id]), color:'#ff9f43'});
@@ -2033,12 +2042,13 @@ const SCENES = [
   {id:'peak', name:'Frozen Peak', rank:'B', price:1000}, {id:'isles', name:'Floating Isles', rank:'B', price:1000}, {id:'sakura', name:'Sakura Temple', rank:'B', price:1000},
   {id:'volcano', name:'Volcano', rank:'A', price:1500}, {id:'forge', name:'Dragon Forge', rank:'A', price:1500}, {id:'reef', name:'Sunken City', rank:'A', price:1500},
   {id:'throne', name:'Throne Hall', rank:'S', price:2500}, {id:'cosmos', name:'Edge of the Cosmos', rank:'S', price:2500}, {id:'palace', name:'Celestial Palace', rank:'S', price:2500},
+  {id:'garden', name:'Quiet Garden', rank:'REC', price:0, how:'21 recovery days', rec:true},
   {id:'abyss', name:'The Abyss', rank:'BOSS', price:0, how:'Defeat the final boss', boss:'sovereign'},
   {id:'crimson', name:'Crimson Moon', rank:'BOSS', price:0, how:'???', boss:'warden', secret:true},
   {id:'threshold', name:'Beyond the Gate', rank:'BOSS', price:0, how:'???', boss:'gatekeeper', secret:true}
 ];
 const SCENEM = {}; SCENES.forEach(x => SCENEM[x.id] = x);
-function sceneOwned(id){ const x = SCENEM[id], p = S.p; if (!x) return false; if (x.boss) return !!(p.bossWins || {})[x.boss]; return !!(p.scenes || {})[id]; }
+function sceneOwned(id){ const x = SCENEM[id], p = S.p; if (!x) return false; if (x.rec) return recHas('scene'); if (x.boss) return !!(p.bossWins || {})[x.boss]; return !!(p.scenes || {})[id]; }
 function sceneSVG(id){
   if (!SCENEM[id]) return '';
   const k = 'sc' + (++AVU), W = 200, H = 240;
@@ -2066,6 +2076,11 @@ function sceneSVG(id){
     dojo: () => `<defs>${lg('#3a2412','#20130a')}</defs><rect width="${W}" height="${H}" fill="url(#${k})"/>${[6,54,102,150].map(x => `<rect x="${x}" y="24" width="44" height="126" fill="#f5ead2" opacity=".9"/><path d="M${x},55 H${x+44} M${x},87 H${x+44} M${x},118 H${x+44} M${x+15},24 V150 M${x+30},24 V150" stroke="#6b3f1d" stroke-width="2"/>`).join('')}<rect y="14" width="${W}" height="11" fill="#5a3216"/><rect y="149" width="${W}" height="8" fill="#5a3216"/>
       <circle cx="100" cy="70" r="24" fill="#dc2626" opacity=".85"/><rect y="157" width="${W}" height="83" fill="#8a9a4b"/><path d="M0,182 H200 M0,212 H200 M50,157 L30,240 M100,157 V240 M150,157 L170,240" stroke="#4d5a24" stroke-width="2.500"/>
       <path d="M12,205 V130 M22,205 V122 M8,205 H28" stroke="#3f2410" stroke-width="4" stroke-linecap="round"/><ellipse cx="183" cy="165" rx="11" ry="27" fill="#7f1d1d" stroke="#3b0a0a" stroke-width="1.500"/><path d="M183,138 V20 M173,156 H193 M173,174 H193" stroke="#2a1408" stroke-width="2"/>`,
+    garden: () => `<defs>${lg('#1f3b4d','#e8b48a')}</defs><rect width="${W}" height="${H}" fill="url(#${k})"/><circle cx="142" cy="96" r="22" fill="#ffe8c7" opacity=".9"/><path d="M0,132 Q46,92 92,128 T200,112 V170 H0 Z" fill="#46656a" opacity=".8"/>
+      <path d="M0,146 H200 V240 H0 Z" fill="#d9cdb4"/>${[0,1,2,3,4,5,6].map(i => `<path d="M-4,${160+i*12} Q60,${152+i*12} 110,${161+i*12} T204,${157+i*12}" stroke="#b8a988" stroke-width="1.8" fill="none"/>`).join('')}
+      ${[0,1,2].map(i => `<ellipse cx="38" cy="188" rx="${24+i*7}" ry="${8+i*3}" fill="none" stroke="#b8a988" stroke-width="1.6"/>`).join('')}<path d="M18,188 Q20,168 36,166 Q56,168 58,188 Z" fill="#5b6470"/><path d="M50,190 Q52,180 62,180 Q72,182 73,191 Z" fill="#75808c"/>
+      <path d="M160,150 V112 M176,150 V112 M154,114 H182" stroke="#4a3a2c" stroke-width="3"/><path d="M148,112 Q168,96 188,112 Z" fill="#374151"/><rect x="161" y="120" width="14" height="14" rx="2" fill="#ffdf9e"><animate attributeName="opacity" values=".75;1;.75" dur="4s" repeatCount="indefinite"/></rect>
+      <path d="M0,0 V96 M12,0 V84" stroke="#3f6b43" stroke-width="5"/>${[[2,30],[14,48],[4,70],[16,20]].map(([x,y]) => `<path d="M${x},${y} q16,-4 26,8 q-16,4 -26,-8z" fill="#5f9a5f"/>`).join('')}`,
     meadow: () => `<defs>${lg('#f59e6b','#fde7b0')}</defs><rect width="${W}" height="${H}" fill="url(#${k})"/><circle cx="58" cy="104" r="50" fill="#fff7d6" opacity=".35"/><circle cx="58" cy="104" r="26" fill="#fff7d6"/>
       ${[[120,42,1],[24,52,.7],[160,78,.8]].map(([x,y,z],i) => `<g transform="translate(${x} ${y}) scale(${z})" fill="#fff" opacity=".8"><g><animateTransform attributeName="transform" type="translate" values="0,0;9,0;0,0" dur="${12+i*3}s" repeatCount="indefinite"/><ellipse rx="20" ry="7"/><ellipse cx="-8" cy="-5" rx="9" ry="7"/><ellipse cx="7" cy="-7" rx="11" ry="9"/></g></g>`).join('')}
       <path d="M0,140 Q50,104 110,136 T200,120 V240 H0 Z" fill="#86b35a"/><path d="M0,166 Q60,140 120,166 T200,156 V240 H0 Z" fill="#5f9440"/><path d="M0,196 Q80,176 200,192 V240 H0 Z" fill="#437a2e"/>
@@ -2236,7 +2251,7 @@ function tick(){
       const kind = T.kind, ended = T; T = null; beep(kind === 'work' ? 3 : 2);
       if (kind === 'work'){ T = ended; completeSet(); }
       else if (kind === 'warm' && S.workout && S.workout.warm){ S.workout.warm.i++; startWarmStep(); save(); render(); }
-      else if (kind === 'cool' && S.cool) nextCool();
+      else if (kind === 'cool' && S.cool) nextCool(true);
       else render();
     }
   }
@@ -2367,6 +2382,7 @@ GEAR.push({slot:'head', id:'flawless', name:'Circlet of Discipline', rank:'SECRE
 [['r_racket','Match Point','Beat Arder in his S-Rank battle'],['r_maul','Cinder Maul','Beat Skippy in his S-Rank battle'],['r_stamp','Final Notice','Beat Taxar in his S-Rank battle'],['r_hollow','The Hollow Crown','Win the final battle against The Real Ones']]
   .forEach(([id, name, how]) => GEAR.push({slot:'weapon', id, name, rank:'SECRET', price:0, secret:true, how}));
 GEAR.push({slot:'weapon', id:'relent', name:'The Relentless Edge', rank:'SECRET', price:0, secret:true, how:'Earn the gold border on all 20 bosses'});
+GEAR.push({slot:'aura', id:'serene', name:'Serene Aura', rank:'SECRET', price:0, rec:100});
 GEAR.push({slot:'aura', id:'valor', name:'Aura of Valor', rank:'SECRET', price:0, secret:true, how:'Defeat all 20 bosses without ever retreating'});
 const GEARM = {}; GEAR.forEach(g => GEARM[g.id] = g);
 const SLOTS = [['armor','Armor'],['weapon','Weapons'],['shield','Shields'],['cape','Capes'],['aura','Auras'],['head','Headgear'],['ring','Rings'],['amulet','Amulets'],['pet','Pets']];
@@ -2496,13 +2512,14 @@ function avatarSVG(av, h, opt){
 
   // ---- aura ----
   if (av.aura){
-    const col = {azure:'#4fd1ff', violet:'#b26bff', golden:'#ffd166', serpent:'#3ee08f', hellfire:'#ff4500', limit:'#ff2d55', mist:'#cbd5e1', spark:'#fde047', verdant:'#4ade80', ember:'#fb923c', rose:'#f472b6', storm:'#60a5fa', jade:'#10b981', bloodmoon:'#dc2626', abyss:'#7c3aed', ascaura:'#7dd3fc', valor:'#f59e0b'}[av.aura] || '#ffffff';
+    const col = {azure:'#4fd1ff', violet:'#b26bff', golden:'#ffd166', serpent:'#3ee08f', hellfire:'#ff4500', limit:'#ff2d55', mist:'#cbd5e1', spark:'#fde047', verdant:'#4ade80', ember:'#fb923c', rose:'#f472b6', storm:'#60a5fa', jade:'#10b981', bloodmoon:'#dc2626', abyss:'#7c3aed', ascaura:'#7dd3fc', valor:'#f59e0b', serene:'#a7f3d0'}[av.aura] || '#ffffff';
     defs.push(`<radialGradient id="${u}au" cx="50%" cy="55%" r="50%"><stop offset="0" stop-color="${col}" stop-opacity=".75"/><stop offset=".55" stop-color="${col}" stop-opacity=".28"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></radialGradient>`);
     aura = `<ellipse cx="100" cy="165" rx="118" ry="150" fill="url(#${u}au)"><animate attributeName="opacity" values=".65;1;.65" dur="2.6s" repeatCount="indefinite"/></ellipse>`;
     if (av.aura === 'storm') aura += `<path d="M20,60 L34,96 L24,100 L40,140 M180,50 L164,92 L176,96 L158,140" stroke="#bfdbfe" stroke-width="3" fill="none" stroke-linejoin="round"><animate attributeName="opacity" values="0;1;0;0;0;1;0" dur="2.4s" repeatCount="indefinite"/></path>`;
     if (av.aura === 'bloodmoon') aura += `<circle cx="168" cy="44" r="20" fill="#7f1d1d" opacity=".6"/><circle cx="168" cy="44" r="20" fill="none" stroke="#dc2626" stroke-width="2" opacity=".8"/>`;
     if (av.aura === 'abyss') aura += `<ellipse cx="100" cy="280" rx="84" ry="14" fill="#1e1036" stroke="#a855f7" stroke-width="2" opacity=".85"><animate attributeName="rx" values="78;88;78" dur="2s" repeatCount="indefinite"/></ellipse>`;
     if (av.aura === 'ascaura') aura += `<g opacity=".9"><animateTransform attributeName="transform" type="rotate" from="0 100 165" to="360 100 165" dur="16s" repeatCount="indefinite"/><ellipse cx="100" cy="165" rx="96" ry="132" fill="none" stroke="#ffd166" stroke-width="1.4" stroke-dasharray="3 9"/></g><g opacity=".8"><animateTransform attributeName="transform" type="rotate" from="360 100 165" to="0 100 165" dur="11s" repeatCount="indefinite"/><ellipse cx="100" cy="165" rx="80" ry="112" fill="none" stroke="#e0f7ff" stroke-width="1.2" stroke-dasharray="12 7"/></g>`;
+    if (av.aura === 'serene') aura += [0, 2, 4].map(d => `<ellipse cx="100" cy="276" rx="30" ry="6" fill="none" stroke="#a7f3d0" stroke-width="1.8" opacity="0"><animate attributeName="rx" values="24;96" dur="6s" begin="${d}s" repeatCount="indefinite"/><animate attributeName="ry" values="5;18" dur="6s" begin="${d}s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;.8;0" dur="6s" begin="${d}s" repeatCount="indefinite"/></ellipse>`).join('') + [[28,96],[172,120],[36,190],[166,60]].map(([x,y], i) => `<path d="M${x},${y} q7,-9 14,0 q-7,7 -14,0z" fill="#d1fae5" opacity=".75"><animateTransform attributeName="transform" type="translate" values="0,0;${i%2 ? -6 : 6},14;0,0" dur="${7 + i}s" repeatCount="indefinite"/></path>`).join('');
     if (av.aura === 'valor') aura += `<path d="M100,40 L108,56 L126,58 L112,70 L116,88 L100,78 L84,88 L88,70 L74,58 L92,56 Z" fill="#fde68a" opacity=".35"/>`;
     if (av.aura === 'hellfire') aura += `<path d="M10,290 Q16,240 30,262 Q30,214 52,248 Q58,200 76,238 L124,238 Q142,200 148,248 Q170,214 170,262 Q184,240 190,290 Z" fill="#ff4500" opacity=".75"><animate attributeName="opacity" values=".55;.85;.55" dur="1.1s" repeatCount="indefinite"/></path><path d="M30,292 Q40,256 52,272 Q60,240 74,266 L126,266 Q140,240 148,272 Q160,256 170,292 Z" fill="#ffb020" opacity=".7"/>`;
     for (let i = 0; i < 6; i++){
@@ -3989,6 +4006,11 @@ function holdP(start, end, o){
   const br = Object.assign({}, end, {S:[end.S[0], end.S[1]-1.2]});
   return D([start, end, br, end, br, end], Object.assign({loop:'cyc', ms:1300, hold:150}, o || {}));
 }
+// The same, passing through a middle position on the way in and out (for a long swing of the arms or back).
+function holdVia(start, mid, end, o){
+  const br = Object.assign({}, end, {S:[end.S[0], end.S[1]-1.2]});
+  return D([start, mid, end, br, end, br, end, mid], Object.assign({loop:'cyc', ms:900, hold:60}, o || {}));
+}
 const ringP = (n, ms, fn, o) => D(Array.from({length:n}, (_, i) => fn(i/n*Math.PI*2)), Object.assign({loop:'cyc', ms, hold:0, lin:true}, o || {}));
 const FT = {F:[[112,DG],[88,DG]], k:[[1,0],[-1,0]], T:[[8,2],[-8,2]]};   // standing, seen from the front
 const GP = {
@@ -4066,6 +4088,17 @@ const GP = {
     const b = {F:[[118,DG],[66,192]], T:[[10,2],[6,7]], W:[[118,140],[114,140]]};
     return D([gf(Object.assign({H:[88,142], S:[93,92]}, b)), gf(Object.assign({}, b, {H:[104,152], S:[112,103], W:[[136,150],[132,150]]}))], {ms:800, hold:200});
   },
+  // ----- yoga -----
+  dog: () => holdP(gf({H:[97,163], S:[146,149], F:[[63,194],[59,194]], W:[[169,197],[165,197]], k:[[0,1],[0,1]], T:[[5,6],[5,6]], e:[[-1,0],[-1,0]]}), gf({H:[87,133], S:[127,163], F:[[63,195],[59,195]], W:[[169,197],[165,197]], T:[[8,3],[8,3]], e:[[-0.4,1],[-0.4,1]], hd:[5,14]})),
+  war1(){ const F = [[126,DG],[40,DG]], T = [[10,2],[9,3]]; return holdVia(gf({H:[84,146], S:[84,96], F, T, W:[[96,146],[92,146]], e:[[-1,0.2],[-1,0.2]]}), gf({H:[89,152], S:[89,102], F, T, W:[[141,96],[137,96]], e:[[0,1],[0,1]]}), gf({H:[93,159], S:[93,109], F, T, W:[[103,56],[99,56]], e:[[1,0.2],[1,0.2]], B:-2})); },
+  war2(){ const F = [[142,DG],[56,DG]], b = {F, k:FT.k, T:[[10,1],[-5,4]]}; return holdP(gf(Object.assign({}, b, {H:[99,145], S:[99,95], W:[[111,145],[87,145]], e:[[1,0],[-1,0]]})), gf(Object.assign({}, b, {H:[109,159], S:[109,109], W:[[161,108],[57,108]], e:[[0,1],[0,1]]})), {view:'front'}); },
+  tree(){ const b = {k:[[1,0],[-1,0]], e:[[1,0.3],[-1,0.3]]}; return holdP(gf(Object.assign({}, b, {F:[[108,DG],[98,DG]], T:[[8,2],[-6,3]], W:[[104,104],[96,104]]})), gf(Object.assign({}, b, {F:[[104,154],[98,DG]], T:[[-2,9],[-6,3]], W:[[103,31],[97,31]], e:[[1,0],[-1,0]]})), {view:'front', rawFeet:true}); },
+  triangle(){ const b = {H:[98,144.5], F:[[140,DG],[57,DG]], k:FT.k, T:[[10,1],[-5,4]]}; return holdVia(gf(Object.assign({}, b, {S:[98,94.5], W:[[151,95],[45,95]], e:[[0,1],[0,1]]})), gf(Object.assign({}, b, {S:[123,101], W:[[173,120],[73,82]], e:[[0,1],[0,1]]})), gf(Object.assign({}, b, {S:[143,122], W:[[143,175],[144,69]], e:[[1,0],[-1,0]], hd:[13,-6]})), {view:'front'}); },
+  bridgehold: () => holdP(gf({H:[104,193], S:[54,193], F:[[138,DG],[134,DG]], W:[[106,197],[104,197]], T:[[9,1],[9,1]], e:[[0,1],[0,1]]}), gf({H:[97,164], S:[54,190], F:[[138,DG],[134,DG]], W:[[104,197],[102,197]], T:[[9,1],[9,1]], e:[[0,1],[0,1]], hd:[-14,3]}), {rawFeet:true}),
+  pigeon(){ const b = {H:[92,184], F:[[93,197],[27,196]], k:[[1,0],[0,1]], T:[[-5,1],[-9,1]]}; return holdP(gf(Object.assign({}, b, {S:[97,134], W:[[124,180],[120,181]], e:[[-0.4,1],[-0.4,1]], B:-2})), gf(Object.assign({}, b, {S:[135,159], W:[[172,196],[168,196]], e:[[0,1],[0,1]], B:4, hd:[13,6]})), {rawFeet:true}); },
+  chair: () => holdP(gf({W:[[108,130],[104,130]]}), gf({H:[78,156], S:[97,110], F:[[103,DG],[97,DG]], W:[[121,62],[117,62]], e:[[1,0.5],[1,0.5]]})),
+  standfold: () => holdVia(gf({W:[[106,130],[102,130]]}), gf({H:[94,132], S:[139,110], F:[[103,DG],[97,DG]], W:[[142,162],[138,162]], e:[[-1,0],[-1,0]]}), gf({H:[92,133], S:[115,172], F:[[103,DG],[97,DG]], W:[[122,197],[118,197]], e:[[-1,0],[-1,0]], B:5, hd:[4,14]})),
+  legswall: () => holdP(gf({H:[132,192], S:[82,193], F:[[142,150],[138,152]], W:[[134,197],[132,197]], T:[[8,-3],[8,-3]], e:[[0,1],[0,1]]}), gf({H:[136,192], S:[86,193], F:[[147,125.500],[143,125.500]], W:[[138,197],[136,197]], T:[[-2,-9],[-2,-9]], e:[[0,1],[0,1]]}), {rawFeet:true, pr:[{t:'wall', x:153, side:'r'}]}),
   // ----- stretches -----
   doorchest(){
     const b = {F:[[124,DG],[78,DG]], e:[[-1,0.7],[-1,0]]};
@@ -4168,7 +4201,22 @@ const COOL_MOVES = [
   {id:'c_sit', n:'Seated breathing', slot:'end', floor:2, a:() => GP.sitbreathe(), c:'Sit comfortably. In for four counts, out for six.'},
   {id:'c_lie', n:'Lying belly breaths', slot:'end', floor:2, a:() => GP.liebreathe(), c:'Hands on your belly. Feel it rise as you breathe in and fall as you breathe out.'}
 ];
-const GM = {}; WARM_MOVES.concat(COOL_MOVES).forEach(x => GM[x.id] = x);
+// Yoga poses for the Recovery section only: automatic cool-downs keep to the easy stretches above.
+const YOGA_MOVES = [
+  {id:'y_ffold', n:'Standing forward fold', m:['hamstrings','back','calves'], a:() => GP.standfold(), c:'Soft knees. Hinge at your hips and let your head and arms hang heavy.'},
+  {id:'y_chair', n:'Chair pose', m:['quads','glutes','shoulders'], a:() => GP.chair(), c:'Sit back as if into a chair and reach your arms up. Keep your heels down and your chest lifted.'},
+  {id:'y_dog', n:'Downward dog', m:['hamstrings','calves','shoulders'], a:() => GP.dog(), c:'From hands and knees, lift your hips up and back. Bend your knees if your back rounds. Heels don\'t have to touch the floor.'},
+  {id:'y_war1', n:'Warrior 1', m:['quads','glutes','shoulders'], sides:true, a:() => GP.war1(), c:'Long step, front knee bent over the ankle, back heel down. Face forward and reach both arms up.'},
+  {id:'y_war2', n:'Warrior 2', m:['glutes','quads','shoulders'], sides:true, a:() => GP.war2(), c:'Wide stance, one knee bent in line with its toes. Stretch your arms out to the sides and look over the front hand.'},
+  {id:'y_tri', n:'Triangle pose', m:['hamstrings','core','glutes'], sides:true, a:() => GP.triangle(), c:'Wide stance, legs straight but not locked. Reach out over one leg, rest that hand on your shin and lift the other arm.'},
+  {id:'y_tree', n:'Tree pose', m:['glutes','core','calves'], sides:true, a:() => GP.tree(), c:'Rest one foot on your inner thigh or calf, never on the knee. Look at one spot. Stand near a wall if you feel wobbly.'},
+  {id:'y_pigeon', n:'Pigeon pose', m:['glutes','quads'], sides:true, floor:1, a:() => GP.pigeon(), c:'One shin folded in front of you, the other leg long behind. Fold forward slowly. If your knee complains, do a lying figure four instead.'},
+  {id:'y_bridge', n:'Bridge pose', m:['glutes','quads','chest'], floor:2, a:() => GP.bridgehold(), c:'Feet flat, press down and lift your hips. Keep your weight on your shoulders, not your neck, and don\'t turn your head.'},
+  {id:'y_wall', n:'Legs up the wall', m:['hamstrings','calves'], floor:2, a:() => GP.legswall(), c:'Scoot your hips close to a wall and rest your legs up it. Let your arms fall wide and breathe slowly.'}
+];
+const YOGA_ALSO = ['c_catcow','c_child','c_cobra','c_twist','c_fold','c_butter'];   // stretches that are yoga poses too
+const isYoga = x => x.id[0] === 'y' || YOGA_ALSO.includes(x.id);
+const GM = {}; WARM_MOVES.concat(COOL_MOVES, YOGA_MOVES).forEach(x => GM[x.id] = x);
 const COOL_MAX_AGE = 2*3600*1000;   // an unfinished cool-down is dropped after two hours
 const guideSecs = x => x.id[0] === 'w' ? (x.slot === 'pulse' ? 45 : 30) : x.slot === 'down' ? 45 : x.slot === 'end' ? 30 : x.sides ? 50 : 30;
 const guideMins = ids => Math.max(1, Math.round(ids.reduce((a, id) => a + guideSecs(GM[id]), 0)/60));
@@ -4215,11 +4263,48 @@ function buildCool(items){
 const guideOL = ids => `<ol class="steps">${ids.map(id => { const x = GM[id]; return `<li>${x.n} <span class="muted">· ${guideSecs(x)}s${x.sides ? ' (both sides)' : ''}</span></li>`; }).join('')}</ol>`;
 function guideTimer(kind, id){ const n = guideSecs(GM[id]); T = {kind, endAt:Date.now() + n*1000, total:n, sides:!!GM[id].sides}; }
 // The panel for the move being done now: animation, timer, sides and a cue.
+/* ---------- which muscles a stretch reaches ---------- */
+// s = main stretch, t = lighter stretch, w = muscles working to hold the pose. Finer than the app's exercise groups (hip flexors and inner thighs matter here),
+// and kept apart from each move's m list, which only decides what an automatic cool-down picks.
+const BODY = {
+  frontdelts:['Front shoulders', 'f', 'M62,37 Q70,38 72,46 Q72,52 69.500,55 Q65,50 62.500,44Z'], chest:['Chest', 'f', 'M51,41 Q57,37 61,39 Q63,46 66,52 Q62,59 51,57Z'],
+  biceps:['Biceps', 'f', 'M70,57 Q74,58 75.500,66 Q76.500,74 75,78 Q70.500,72 69,62Z'], abs:['Abs', 'f', 'M51,60 L58,60 Q59,76 57,91 L51,97Z'],
+  obliques:['Side waist', 'f', 'M60,60 Q65,58 66,64 Q65,78 65,88 Q62,91 59,89 Q61,76 60,60Z'], hipflexors:['Hip flexors', 'f', 'M58,94 Q63,92 66,91 Q67.500,98 67.500,103 Q61,105 56,110 Q53,106 52,100Z'],
+  quads:['Quads', 'f', 'M59.500,111 Q63,107 68,106 Q69.500,124 66.500,139 Q63,143 60,139 Q58,126 59.500,111Z'], innerthighs:['Inner thighs', 'f', 'M51,108 Q56,111 57.500,115 Q56.500,127 58,137 Q54.500,132 53,122Z'],
+  upperback:['Upper back', 'b', 'M50.700,29 Q54,34 61,37 Q60,48 56,57 L50.700,64Z'], reardelts:['Rear shoulders', 'b', 'M63,37 Q71,39 72.500,47 Q72,53 69.500,55 Q64.500,50 62.500,43Z'],
+  lats:['Lats', 'b', 'M61.500,48 Q66,52 67,58 Q67,70 64.500,81 Q58,76 53,66 Q59,58 61.500,48Z'], triceps:['Triceps', 'b', 'M70,57 Q74,58 75.500,66 Q76.500,74 75,78 Q70.500,72 69,62Z'],
+  lowerback:['Lower back', 'b', 'M50.700,68 Q55,74 63,83.500 Q65,88 63,91 L50.700,94Z'], glutes:['Glutes', 'b', 'M50.700,97 Q60,92 67,94 Q70,104 68,111 Q59,117 50.700,112Z'],
+  hamstrings:['Hamstrings', 'b', 'M53.500,117 Q61,118 68,114 Q69.500,128 66.500,141 Q61,146 57,141 Q54.500,130 53.500,117Z'], calves:['Calves', 'b', 'M57,148 Q62,146 67,148 Q69,158 65.500,169 Q61,171 58,168 Q55.500,158 57,148Z'], lowcalves:['Lower calves', 'b', 'M58,171 Q61,173 65,171.500 L63.500,187 L58.500,187Z']
+};
+const REACH = {
+  c_door:['chest,frontdelts','biceps'], c_clasp:['chest,frontdelts','biceps'], c_cross:['reardelts','upperback'], c_tri:['triceps','lats'], c_bic:['biceps','chest,frontdelts'], c_lat:['lats','upperback'], c_bend:['obliques,lats',''],
+  c_quad:['quads','hipflexors'], c_hamst:['hamstrings','calves'], c_calf:['calves',''], c_calfb:['lowcalves','calves'], c_wide:['innerthighs','hamstrings'], c_hipf:['hipflexors','quads'], c_pray:['lats,triceps','upperback'],
+  c_catcow:['upperback,lowerback','abs'], c_child:['lats,lowerback','glutes'], c_cobra:['abs','hipflexors,chest'], c_twist:['glutes,lowerback','obliques'], c_fold:['hamstrings,lowerback','calves'], c_butter:['innerthighs',''],
+  c_lyham:['hamstrings','calves'], c_fig4:['glutes',''], c_knees:['lowerback,glutes',''],
+  y_ffold:['hamstrings','calves,lowerback'], y_chair:['','lats,lowcalves','quads,glutes'], y_dog:['hamstrings,calves','lats','frontdelts,triceps'], y_war1:['hipflexors','calves','quads,glutes'], y_war2:['innerthighs','hipflexors','quads,glutes,frontdelts'],
+  y_tri:['hamstrings,innerthighs','obliques','quads'], y_tree:['innerthighs','','calves,glutes,abs'], y_pigeon:['glutes,hipflexors',''], y_bridge:['hipflexors','chest','glutes,hamstrings'], y_wall:['hamstrings','calves']
+};
+const reachOf = id => { const r = REACH[id]; if (!r) return null; const p = i => r[i] ? r[i].split(',') : []; return {s:p(0), t:p(1), w:p(2)}; };
+const REC_AREAS = {chest:['Chest','chest'], shoulders:['Shoulders','frontdelts','reardelts'], arms:['Arms','biceps','triceps'], back:['Back','upperback','lats','lowerback'], core:['Core','abs','obliques'], hips:['Hips','hipflexors'], glutes:['Glutes','glutes'], quads:['Quads','quads'], inner:['Inner thighs','innerthighs'], hams:['Hamstrings','hamstrings'], calves:['Calves','calves','lowcalves']};
+const inArea = (id, a) => { const r = reachOf(id), A = REC_AREAS[a]; return !!r && !!A && r.s.concat(r.t).some(x => A.includes(x)); };
+const BODY_HALF = 'M50,26 L54,27 Q55,33 60,35 Q70,36 73,45 Q75,52 77,64 L81,84 Q83,94 85,103 Q86.500,109 83.500,111 Q80.500,112 78.500,106 L73.500,87 Q70,77 68.500,66 Q67.500,78 66.500,88 Q69,98 69.500,108 Q70.500,126 68,142 Q70,156 67,172 L65,190 Q69.500,196 67,199 L57,199 Q55.500,194 57,186 Q54.500,170 56,156 Q54,142 52.500,126 L50,112Z';
+function bodySide(id, side, h){   // one figure, 'f' front or 'b' back
+  const r = reachOf(id), col = k => r.s.includes(k) ? '#ff9f43' : r.t.includes(k) ? '#8a5a2c' : r.w.includes(k) ? '#8b6cf0' : '#22365a';
+  const half = `<path d="${BODY_HALF}" fill="#14223d"/>` + Object.keys(BODY).filter(k => BODY[k][1] === side).map(k => `<path d="${BODY[k][2]}" fill="${col(k)}"/>`).join('');
+  return `<svg viewBox="8 2 84 200" height="${h}" width="${Math.round(h*0.42)}" aria-hidden="true"><ellipse cx="50" cy="15.500" rx="8.500" ry="10.500" fill="#1b2d4f"/><g>${half}</g><g transform="matrix(-1 0 0 1 100 0)">${half}</g></svg>`;
+}
+const reachNames = L => L.map(k => BODY[k][0]).join(', ');
+function reachText(id){
+  const r = reachOf(id); if (!r) return '';
+  const row = (c, l, L) => L.length ? `<span><i style="background:${c}"></i><b>${l}</b> ${reachNames(L)}</span>` : '';
+  return `<div class="reach">${row('#ff9f43', 'Stretches', r.s)}${row('#8a5a2c', r.s.length ? 'Lightly' : 'Light stretch', r.t)}${row('#8b6cf0', 'Working', r.w)}</div>`;
+}
+const bodyMap = (id, h) => `<div class="bodymap" role="img" aria-label="Body map. ${esc((r => [r.s.length ? 'Stretches ' + reachNames(r.s) : '', r.t.length ? 'lightly ' + reachNames(r.t) : '', r.w.length ? 'working ' + reachNames(r.w) : ''].filter(Boolean).join('; '))(reachOf(id)))}"><div>${bodySide(id, 'f', h)}<span>Front</span></div><div>${bodySide(id, 'b', h)}<span>Back</span></div></div>`;
 function guideCard(id, label, btns){
   const x = GM[id];
   return `<div class="center"><div class="h">${label}</div><div style="font-size:22px;font-weight:800;margin:6px 0 8px">${x.n}</div>
-    <div class="avstage" style="height:186px;align-items:center"><svg id="gdemo" data-g="${id}" viewBox="-20 0 240 214" width="100%" height="182" role="img" aria-label="Animated demo of ${esc(x.n)}"></svg></div>
-    ${x.m ? `<div class="row wrap" style="gap:6px;justify-content:center;margin-top:10px">${x.m.map(m => `<span class="tag">${MUSCLES[m]}</span>`).join('')}</div>` : ''}
+    <div class="avstage ${REACH[id] ? 'mapped' : ''}" style="height:186px;align-items:center">${REACH[id] ? `<div class="sidemap">${bodySide(id, 'f', 116)}<span>Front</span></div>` : ''}<svg id="gdemo" data-g="${id}" viewBox="-20 0 240 214" width="100%" height="182" role="img" aria-label="Animated demo of ${esc(x.n)}"></svg>${REACH[id] ? `<div class="sidemap">${bodySide(id, 'b', 116)}<span>Back</span></div>` : ''}</div>
+    ${REACH[id] ? reachText(id) : x.m ? `<div class="row wrap" style="gap:6px;justify-content:center;margin-top:10px">${x.m.map(m => `<span class="tag">${MUSCLES[m]}</span>`).join('')}</div>` : ''}
     <p class="muted" style="margin:10px 0 0">${x.c}</p>
     ${x.sides ? `<div id="gside" style="font-weight:700;color:var(--glow);margin-top:8px">${sideText()}</div>` : ''}
     <div class="timer" id="tval"></div><div class="bar"><i id="tbar"></i></div>
@@ -4244,30 +4329,32 @@ function startWarmStep(){
   guideTimer('warm', id);
 }
 // ---------- cool-down ----------
-// Offered after a Gate or boss, once every reward is already saved. It gives no XP or gold, so skipping it costs nothing.
+// Offered after a Gate or boss, once every reward is already saved. Finishing one can earn the day's recovery XP; skipping it costs nothing.
 function offerCool(w){
   offerLift(w);
   const ids = buildCool(w.items); if (!ids.length) return;
   const load = muscleLoad(w.items, 'done'), top = Object.keys(load).sort((a, b) => load[b] - load[a]).slice(0, 3).map(m => MUSCLES[m].toLowerCase());
   modal({title:'Cool Down', body:`<p style="margin-top:0">About ${guideMins(ids)} minutes of easy movement and stretches, picked for what you just trained: <b>${top.join(', ')}</b>.</p>
-    ${guideOL(ids)}<p class="muted" style="font-size:13px">Your rewards are already saved. Stretch until you feel a mild pull, never pain, and don't bounce.</p>`,
+    ${guideOL(ids)}<p class="muted" style="font-size:13px">${recDone() ? 'Your rewards are already saved.' : `Your Gate rewards are already saved. Finish this for today's recovery XP: <b style="color:var(--gold)">+${recXP()} XP</b>.`} Stretch until you feel a mild pull, never pain, and don't bounce.</p>`,
     btns:[{label:'Skip'}, {label:'Guided cool-down', primary:true, fn:() => startCool(ids)}]});
 }
-function startCool(ids){
+function startCool(ids, rec){
   if (S.workout) return;
-  S.cool = {list:ids, i:0, at:Date.now()}; markGuide(ids); T = null; startCoolStep();
+  S.cool = {list:ids.slice(), i:0, at:Date.now(), ran:0}; if (rec) S.cool.rec = rec; markGuide(ids); T = null; startCoolStep();
   tab = 'gates'; save(); keepAwake(true); render(); window.scrollTo(0,0);
 }
 function startCoolStep(){ const c = S.cool; if (c && c.list[c.i]) guideTimer('cool', c.list[c.i]); }
-function nextCool(){
+function nextCool(auto){
   const c = S.cool; if (!c) return;
+  recTick(c, auto === true);
   c.i++; T = null;
   if (c.i >= c.list.length){ endCool(true); return; }
   startCoolStep(); save(); render();
 }
 function endCool(finished){
-  S.cool = null; T = null; keepAwake(false); tab = 'status'; save(); render(); window.scrollTo(0,0);
-  if (finished) modal({title:'Cool-Down Complete', body:'<div class="center"><p style="font-size:18px;margin:6px 0">Recovery is part of the training.</p><p class="muted">Drink some water and get some rest, Player.</p></div>'});
+  const c = S.cool, R = finished && c ? recFinish(c) : null;
+  S.cool = null; T = null; keepAwake(false); if (c && c.rec){ tab = 'gates'; gatesView = 'library'; LIBCTX = {mode:'browse'}; LIBV = 'rec'; } else tab = 'status'; save(); render(); window.scrollTo(0,0);
+  if (R){ recResult(c, R); if (R.xp){ addXP(R.xp); save(); render(); } }
 }
 function cleanCool(st){
   const c = st && st.cool; if (!c) return;
@@ -4276,7 +4363,7 @@ function cleanCool(st){
 function renderCool(){
   const c = S.cool, L = c.list; if (!(T && T.kind === 'cool')) startCoolStep();
   const last = c.i === L.length - 1;
-  return `<div class="panel sys">${guideCard(L[c.i], `Cool-down ${c.i+1} of ${L.length}`, `<button class="grow" data-a="coolend">End</button><button class="grow primary" data-a="coolnext">${last ? 'Finish' : 'Next stretch'}</button>`)}</div>
+  return `<div class="panel sys">${guideCard(L[c.i], `${c.rec && recById(c.rec) ? recById(c.rec).n + ' ·' : 'Cool-down'} ${c.i+1} of ${L.length}`, `<button class="grow" data-a="coolend">End</button><button class="grow primary" data-a="coolnext">${last ? 'Finish' : 'Next stretch'}</button>`)}</div>
     <div class="panel">${L.map((id, i) => `<div class="exi" style="${i === c.i ? 'color:var(--glow)' : ''}"><div class="grow"><b>${GM[id].n}</b><div class="muted">${guideSecs(GM[id])} s${GM[id].sides ? ' · both sides' : ''}</div></div><span class="num ${i < c.i ? 'done' : 'muted'}">${i < c.i ? '✓' : ''}</span></div>`).join('')}</div>
     <p class="muted center" style="font-size:13px">Mild pull, never pain. No bouncing. Keep breathing.</p>`;
 }
@@ -4292,7 +4379,7 @@ function syncGuide(){
   const draw = run => { const e = document.getElementById('gdemo'); if (e) e.innerHTML = DEMO_DEFS.replace('dglow', 'gglow') + demoSVG(run.spec, performance.now() - run.t0).replace('#dglow', '#gglow'); };
   if (GUIDE_RUN && GUIDE_RUN.id === id){ draw(GUIDE_RUN); return; }   // same move: keep its place in the loop
   const run = GUIDE_RUN = {id, spec:guideSpec(id), t0:performance.now()};
-  const loop = () => { if (GUIDE_RUN !== run) return; requestAnimationFrame(loop); try { draw(run); } catch(e){ console.log('guide frame skipped', e); } };
+  const loop = () => { if (GUIDE_RUN !== run) return; if (!document.getElementById('gdemo')){ GUIDE_RUN = null; return; } requestAnimationFrame(loop); try { draw(run); } catch(e){ console.log('guide frame skipped', e); } };
   loop();
 }
 
@@ -4606,12 +4693,13 @@ function libListHTML(){
   }).join('');
 }
 function renderLibrary(){
-  const ctx = LIBCTX;
+  const ctx = LIBCTX, seg = ctx.mode === 'browse' ? libSeg() : '';
+  if (seg && LIBV === 'rec') return seg + renderRecovery();
   let banner = '';
   if (ctx.mode === 'plan') banner = `<div class="row between"><span>Adding to <b>${esc(PE.name || 'New plan')}</b> · ${PE.items.length}/${PLAN_MAX}</span><button class="sm primary" data-a="libdone">Done</button></div>`;
   if (ctx.mode === 'gate'){ const r = libGateRange(); banner = `<div class="row between" style="gap:8px"><span>Choose exercise ${ctx.slot+1} for your ${S.draft.boss ? 'boss fight' : `<b>${S.draft.rank}-Rank Gate</b>`}. Difficulty ${r[0]}–${r[1]} fits this rank.</span><button class="sm" data-a="libdone">Cancel</button></div>`; }
   const chip = (k, v, l) => `<button class="chip ${LIB[k] === v ? 'on' : ''}" data-a="libf" data-k="${k}" data-v="${v}" aria-pressed="${LIB[k] === v}"${k === 'diff' ? ` aria-label="Difficulty ${v}"` : ''}>${l}</button>`;
-  return `${banner ? `<div class="panel sys" style="font-size:14px">${banner}</div>` : ''}
+  return `${seg}${banner ? `<div class="panel sys" style="font-size:14px">${banner}</div>` : ''}
   <div class="panel">
     <input id="libq" placeholder="Search ${Object.keys(EXM).length} exercises" value="${esc(LIB.q)}" autocomplete="off" aria-label="Search exercises">
     <div class="catgrid flcat mt">${chip('muscle','','All muscles')}${Object.entries(MUSCLES).map(([k,l]) => chip('muscle',k,l)).join('')}</div>
@@ -4622,6 +4710,80 @@ function renderLibrary(){
   <div class="row between" style="margin:0 2px 8px"><span class="muted" id="libcount">${libFiltered().length} shown</span>${ctx.mode === 'gate' ? '' : '<button class="sm primary" data-a="cenew">+ Create exercise</button>'}</div>
   <div class="panel" id="liblist">${libListHTML()}</div>`;
 }
+
+/* ================= RECOVERY ================= */
+// Stretches on their own, or as guided sessions. Rated by how they feel (Gentle, Steady, Deep), never E to S: there's no reason to push harder in a stretch.
+// XP: a flat 5% of the current level, once a day, for finishing a guided session or a cool-down with most of the timers run. No streak, gear or other bonuses.
+// It never counts as training: no Daily Quest, streak, Gate streak or leaderboard day.
+// S.rec = {n: recovery days so far, d: the last one}
+const REC_XP = 0.05, REC_SHARE = 0.75, REC_FEEL = {Gentle:'#3ee08f', Steady:'#4fd1ff', Deep:'#b28cff'};
+const REC_GOALS = [[7,'title','Limber'], [21,'scene','Quiet Garden'], [50,'title','Still Water'], [100,'aura','Serene Aura']];
+const RECS = [
+  {id:'morning', n:'Morning Stretch', f:'Gentle', d:'Standing moves to loosen up after waking.', L:['c_side','c_bend','c_clasp','c_cross','c_hamst','c_quad','c_breathe']},
+  {id:'desk', n:'Desk Reset', f:'Gentle', d:'For shoulders, back and calves after a lot of sitting.', L:['c_cross','c_tri','c_door','c_clasp','c_bend','c_calf','c_breathe']},
+  {id:'bed', n:'Bedtime Wind-Down', f:'Gentle', d:'Slow stretches on the floor, ending with quiet breathing.', L:['c_catcow','c_child','c_butter','c_fold','c_twist','c_fig4','c_knees','c_lie']},
+  {id:'upper', n:'Upper Body Release', f:'Steady', d:'Chest, shoulders, arms and back.', L:['c_side','c_cross','c_tri','c_door','c_bic','c_lat','c_clasp','c_bend','c_pray','c_catcow','c_twist','c_cobra','c_child','c_sit']},
+  {id:'hips', n:'Hips and Hamstrings', f:'Steady', d:'Good after leg day, running or long drives.', L:['c_march','c_wide','c_hamst','c_quad','c_calf','c_hipf','c_butter','c_fold','c_twist','c_lyham','c_fig4','c_knees','c_lie']},
+  {id:'yogabed', n:'Evening Yoga', f:'Gentle', y:1, d:'Quiet floor poses, ending with your legs up the wall.', L:['c_catcow','c_child','c_twist','c_fold','c_butter','y_bridge','c_knees','y_wall','c_lie']},
+  {id:'yoga', n:'Beginner Yoga Flow', f:'Steady', y:1, d:'A first taste of the classic poses. Move with your breath.', L:['c_breathe','y_ffold','c_catcow','y_dog','c_cobra','c_child','y_war1','y_tree','c_twist','y_bridge','c_knees','c_lie']},
+  {id:'yogahip', n:'Hip Opening Yoga', f:'Steady', y:1, d:'For tight hips after sitting, running or squats.', L:['c_catcow','y_dog','c_hipf','y_war2','c_wide','y_pigeon','c_butter','y_bridge','c_fig4','c_knees','c_lie']},
+  {id:'warrior', n:'Warrior Flow', f:'Deep', y:1, d:'Strength and balance. The most active session here.', L:['c_breathe','y_chair','y_ffold','y_dog','y_war1','y_war2','y_tri','y_tree','c_cobra','c_child','y_pigeon','c_twist','y_bridge','c_lie']},
+  {id:'yogafull', n:'Full Yoga Practice', f:'Deep', y:1, d:'Standing, balance and floor poses in one long flow.', L:['c_breathe','c_bend','y_ffold','c_catcow','y_dog','y_chair','y_war1','y_war2','y_tri','y_tree','c_cobra','c_child','y_pigeon','c_butter','c_fold','c_twist','y_bridge','c_fig4','c_knees','y_wall','c_lie']},
+  {id:'full', n:'Full Body Unwind', f:'Deep', d:'The long one: every major muscle, head to toe.', L:['c_walk','c_bend','c_door','c_cross','c_tri','c_wide','c_quad','c_hamst','c_calfb','c_hipf','c_pray','c_catcow','c_cobra','c_child','c_butter','c_fold','c_twist','c_lyham','c_fig4','c_knees','c_lie']}
+];
+const recById = id => RECS.find(x => x.id === id);
+function recData(){ if (!S.rec || typeof S.rec !== 'object') S.rec = {n:0, d:''}; S.rec.n = Math.max(0, Math.floor(+S.rec.n) || 0); return S.rec; }
+const recDays = () => S.rec ? Math.max(0, Math.floor(+S.rec.n) || 0) : 0;
+const recDone = () => recData().d === todayStr();
+const recXP = () => Math.round(xpNeeded(S.p.level)*REC_XP);
+const recHas = kind => { const g = REC_GOALS.find(x => x[1] === kind); return !!g && recDays() >= g[0]; };
+// Seconds of the current move that really ran. Skipping ahead is always allowed, it just doesn't add up to a finished session.
+function recTick(c, full){ const n = guideSecs(GM[c.list[c.i]]); c.ran = (+c.ran || 0) + (full || !T || T.kind !== 'cool' ? (full ? n : 0) : clamp(n - (T.endAt - Date.now())/1000, 0, n)); }
+function recFinish(c){   // returns what the finished session earned
+  const total = c.list.reduce((a, id) => a + guideSecs(GM[id]), 0), r = recData();
+  if ((+c.ran || 0) < total*REC_SHARE) return {short:true};
+  if (r.d === todayStr()) return {again:true};
+  const xp = recXP(); r.d = todayStr(); r.n++;
+  const goal = REC_GOALS.find(g => g[0] === r.n);
+  if (goal && goal[1] === 'aura') S.p.owned.serene = true;
+  log('recovery', `Recovery: ${c.rec && recById(c.rec) ? recById(c.rec).n : 'cool-down'} · day ${r.n}`, xp);
+  return {xp, n:r.n, goal};
+}
+function recResult(c, R){
+  const next = REC_GOALS.find(g => g[0] > recDays()), name = c.rec && recById(c.rec) ? recById(c.rec).n : 'Cool-Down';
+  modal({title:`${name} Complete`, body:`<div class="center"><p style="font-size:18px;margin:6px 0">Recovery is part of the training.</p>${R.xp ? `<div class="big" style="color:var(--gold)">+${R.xp} XP</div><p class="muted" style="margin:4px 0">Recovery day ${R.n}${next ? ` · ${next[0] - R.n} to go for the ${next[2]} ${next[1]}` : ''}</p>` : R.again ? '<p class="muted">You\'ve already earned today\'s recovery XP. This one was just for you.</p>' : '<p class="muted">You skipped ahead, so there\'s no XP this time. Let most of the timers run to earn it.</p>'}<p class="muted">Drink some water and get some rest, Player.</p></div>`});
+  if (R.goal){ const [n, kind, what] = R.goal; modal({title:'Recovery Reward', cls:'gold', body:`<div class="center">${kind === 'title' ? '' : `<div class="avstage" style="height:170px;overflow:hidden;margin-bottom:8px">${(av => stageBG(av) + avatarSVG(av, 166))(Object.assign({}, S.p.avatar, kind === 'scene' ? {scene:'garden'} : {aura:'serene'}))}</div>`}<p style="margin:4px 0">${n} recovery days</p><div style="font-size:20px;font-weight:800;color:var(--good)">${what}</div><p class="muted">New ${kind}. ${kind === 'title' ? 'Choose it in Customize.' : 'It\'s only for looks, with no bonuses.'}</p></div>`,
+    btns:kind === 'title' ? undefined : [{label:'Later'}, {label:'Use it now', primary:true, fn:() => { S.p.avatar[kind] = kind === 'scene' ? 'garden' : 'serene'; save(); render(); }}]}); }
+}
+function startRec(id){
+  const R = recById(id); if (!R) return;
+  if (S.workout || S.cool){ modal({title:'Not right now', body:'<p>Finish what you\'re doing in the Gates tab first.</p>'}); return; }
+  startCool(R.L, R.id);
+}
+const REC_POS = ['Standing', 'Kneeling or seated', 'Lying down'];
+let LIBV = 'ex', recM = '', recK = '';
+const libSeg = () => `<div class="seg"><button class="${LIBV === 'ex' ? 'on' : ''}" data-a="libv" data-v="ex">Exercises</button><button class="${LIBV === 'rec' ? 'on' : ''}" data-a="libv" data-v="rec">Recovery</button></div>`;
+function renderRecovery(){
+  const r = recData(), next = REC_GOALS.find(g => g[0] > r.n), prev = REC_GOALS.filter(g => g[0] <= r.n).reduce((a, g) => g[0], 0);
+  const all = COOL_MOVES.concat(YOGA_MOVES).filter(x => x.m && (!recK || isYoga(x) === (recK === 'yoga'))), ms = Object.keys(REC_AREAS).filter(m => all.some(x => inArea(x.id, m))), L = all.filter(x => !recM || !ms.includes(recM) || inArea(x.id, recM)).sort((a, b) => a.n < b.n ? -1 : 1);
+  return `<div class="panel sys"><div class="row between"><div class="h" style="margin:0">Recovery days</div><b class="num" style="font-size:20px">${r.n}</b></div>
+    ${next ? `<div class="bar mt good"><i style="width:${Math.round(100*(r.n - prev)/(next[0] - prev))}%"></i></div><p class="muted" style="margin:8px 0 0">${next[0] - r.n} more for the <b style="color:var(--text)">${next[2]}</b> ${next[1]}</p>` : '<p class="muted" style="margin:8px 0 0">Every recovery reward earned.</p>'}
+    <p style="margin:8px 0 0;font-size:14px">${recDone() ? '<span class="done">✓ Today\'s recovery XP earned</span>' : `Finish a session or a cool-down today for <b style="color:var(--gold)">+${recXP()} XP</b>`}</p></div>
+  <div class="panel">${[['Stretching sessions', 0], ['Yoga flows', 1]].map(([t, y]) => `<div class="h" ${y ? 'style="margin-top:20px"' : ''}>${t}</div>` + RECS.filter(x => !!x.y === !!y).map(x => `<div class="exi"><div class="grow" style="min-width:0"><b>${x.n}</b><div class="muted">${x.d}</div><div class="tagrow"><span class="tag" style="color:${REC_FEEL[x.f]}">${x.f}</span><span class="tag">${guideMins(x.L)} min</span></div></div><button class="sm primary" data-a="recopen" data-id="${x.id}">Start</button></div>`).join('')).join('')}
+    <p class="muted" style="font-size:12px;margin:10px 0 0">Recovery XP is the same for every session and comes once a day. It doesn't count as a training day or finish your Daily Quest.</p></div>
+  <div class="panel"><div class="row between" style="margin-bottom:10px"><div class="h" style="margin:0">Stretches and poses</div><span class="muted" style="font-size:12px">${L.length} shown</span></div><div class="seg">${[['','All'],['str','Stretches'],['yoga','Yoga']].map(([k, l]) => `<button class="${recK === k ? 'on' : ''}" data-a="reck" data-k="${k}">${l}</button>`).join('')}</div><div class="catgrid flcat"><button class="chip ${ms.includes(recM) ? '' : 'on'}" data-a="recm" data-m="">All areas</button>${ms.map(m => `<button class="chip ${recM === m ? 'on' : ''}" data-a="recm" data-m="${m}">${REC_AREAS[m][0]}</button>`).join('')}</div>
+    <div class="mt">${L.map(x => `<div class="exi"><div class="grow" style="min-width:0"><b>${x.n}</b><div class="muted" style="font-size:12px">${reachNames((r => r.s.length ? r.s : r.t)(reachOf(x.id)))} · ${REC_POS[x.floor || 0]}</div></div><button class="sm howbtn" data-a="recshow" data-id="${x.id}" aria-label="How to do ${esc(x.n)}">?</button></div>`).join('')}</div></div>`;
+}
+const REC_A = {
+  libv: d => { LIBV = d.v === 'rec' ? 'rec' : 'ex'; render(); },
+  reck: d => { recK = ['str','yoga'].includes(d.k) ? d.k : ''; render(); },
+  recm: d => { recM = REC_AREAS[d.m] ? d.m : ''; render(); },
+  recopen: d => { const R = recById(d.id); if (!R) return;
+    modal({title:R.n, nofocus:true, body:`<p style="margin-top:0"><b style="color:${REC_FEEL[R.f]}">${R.f}</b> · about ${guideMins(R.L)} minutes. ${R.d}</p>${guideOL(R.L)}<p class="muted" style="font-size:13px">Stretch until you feel a mild pull, never pain, and don't bounce. Skip any stretch that bothers an injury.</p>`, btns:[{label:'Close'}, {label:'Begin', primary:true, fn:() => startRec(R.id)}]}); },
+  recshow: d => { const x = GM[d.id]; if (!x || !x.m) return;
+    modal({title:x.n, nofocus:true, body:`<div class="avstage" style="height:186px;align-items:center"><svg id="gdemo" data-g="${x.id}" viewBox="-20 0 240 214" width="100%" height="182" role="img" aria-label="Animated demo of ${esc(x.n)}"></svg></div>${bodyMap(x.id, 150)}${reachText(x.id)}
+      <p>${x.c}</p><p class="muted" style="margin-bottom:0">${REC_POS[x.floor || 0]}. Hold for ${x.sides ? '20–30 seconds on each side' : 'about 30 seconds'}. Mild pull, never pain. Keep breathing.</p>`}); syncGuide(); }
+};
 
 /* ---------- My Plans ---------- */
 function renderPlans(){
@@ -4805,14 +4967,14 @@ function render(){
   const v = $('#view'), nav = $('#tabs'), top = $('#top');
   if (!S.p){
     document.body.classList.add('noNav'); nav.innerHTML = ''; top.innerHTML = `<div class="logo">ASCEND</div>`;
-    v.innerHTML = renderIntro(); return;
+    v.innerHTML = renderIntro(); syncInstall(); return;
   }
   document.body.classList.remove('noNav');
   const p = S.p, r = rankIdx(p.level);
   top.innerHTML = `<div class="logo">ASCEND</div><div class="row" style="gap:6px"><div class="pill" style="color:var(--gold);border-color:#5a4a1f">${COIN} ${p.gold.toLocaleString()}</div>${vacActive() ? '<div class="pill" style="color:#67e8f9;border-color:#1f6f8b" title="Vacation mode">🏖</div>' : ''}<div class="pill">Lv ${p.level} · <b style="color:${RANK_COLORS[r]}">${RANKS[r]}</b></div></div>`;
   if (gatesOnly() && tab === 'quest') tab = 'status';
   const questDot = S.quest && !S.quest.claimed && !S.quest.skipped && !onVacation();
-  nav.innerHTML = [['status','Status'],['quest','Quest'],['gates',S.workout?'In Gate':S.cool?'Cool-down':'Gates'],['shop','Shop'],['log','Log'],['settings','Settings']].filter(([k]) => tabOrder().includes(k))
+  nav.innerHTML = [['status','Status'],['quest','Quest'],['gates',S.workout?'In Gate':S.cool?(S.cool.rec?'Recovery':'Cool-down'):'Gates'],['shop','Shop'],['log','Log'],['settings','Settings']].filter(([k]) => tabOrder().includes(k))
     .map(([k,l]) => `<button data-a="tab" data-t="${k}" class="${tab===k||(tab==='avatar'&&k==='status')?'on':''}">${ICON[k]}${k==='quest'&&questDot?'<span class="dot"></span>':''}${l}</button>`).join('');
   const fn = pageFn();
   // Keep horizontal chip rows (Shop tabs, Library filters...) where the player left them across re-renders.
@@ -4826,6 +4988,7 @@ function render(){
       if (l < el.scrollLeft) el.scrollLeft = l - 8; else if (r > el.scrollLeft + el.clientWidth) el.scrollLeft = r - el.clientWidth + 8; }
   });
   syncGuide();
+  syncInstall();
   tick();
   storyCheck();
   rivalCheck();
@@ -4833,7 +4996,7 @@ function render(){
 
 const MODE_NOTE = {daily:'A short workout every day, with streaks and a penalty for missed days, plus Gates and bosses. The fastest way to level up.', gates:'No daily requirement or penalties. Work out when you want and level up with Gates, bosses and rivals. An optional weekly goal gives bonus Gate XP. You can change this in Settings.'};
 let introMode = 'daily';
-const qfitNote = (l, f) => { const u = S.settings && S.settings.dist === 'mi' ? 'mi' : 'km'; return `${questReps(l, f)} each of push-ups, sit-ups and squats, plus a ${kmIn(questKm(l, f), u)} ${u} run or walk.${questReps(999, f) > questReps(l, f) ? ' Grows slowly as you level up.' : ''}`; };
+const qfitNote = f => { const u = S.settings && S.settings.dist === 'mi' ? 'mi' : 'km'; return `${questReps(f)} each of push-ups, sit-ups and squats, plus a ${kmIn(questKm(f), u)} ${u} run or walk.`; };
 function renderIntro(){
   if (introStep === 0) return `
     <div class="panel sys mt" style="margin-top:18vh">
@@ -4842,6 +5005,7 @@ function renderIntro(){
       <p class="muted">Complete Daily Quests and clear Gates to level up. Failing a Daily Quest carries a penalty. Prefer no daily requirement? You can choose Gates Only next.</p>
       <p style="font-size:17px">Will you accept?</p>
       <div class="row mt"><button class="full primary" data-a="intro1">Accept</button></div>
+      <button class="full mt" data-a="pastesave">I already have a save</button>
     </div>`;
   return `
     <div class="panel sys mt" style="margin-top:8vh">
@@ -4855,7 +5019,7 @@ function renderIntro(){
       <p class="muted" id="modenote" style="margin:8px 0 0;font-size:13px">${MODE_NOTE[introMode]}</p>
       <div id="qfitbox" ${introMode === 'gates' ? 'hidden' : ''}><label>Daily Quest level</label>
       <div class="chips" id="qfitchips">${FIT_LABELS.map((l,i) => `<button class="chip ${i===introQfit?'on':''}" data-a="pickqfit" data-i="${i}">${l}</button>`).join('')}</div>
-      <p class="muted" id="qfitnote" style="margin:8px 0 0;font-size:13px">${qfitNote(1, introQfit)}</p></div>
+      <p class="muted" id="qfitnote" style="margin:8px 0 0;font-size:13px">${qfitNote(introQfit)}</p></div>
       <label>Gate level</label>
       <div class="chips" id="fitchips">${FIT_LABELS.map((l,i) => `<button class="chip ${i===introFit?'on':''}" data-a="pickfit" data-i="${i}">${l}</button>`).join('')}</div>
       <p class="muted" style="margin:8px 0 0;font-size:13px">Sets the reps in Gates, boss fights and rival battles.</p>
@@ -4903,7 +5067,7 @@ function renderStatus(){
     <div class="row between mt"><span>Boss Keys</span><b style="color:${p.bossQueue.length?'#ff9f43':'var(--dim)'}">🗝 ${p.bossQueue.length}</b></div>
     <div class="row mt" style="gap:8px">
       ${onVacation()?`<button class="grow" data-a="tab" data-t="settings">🏖 On vacation · Settings</button>`:q&&!q.claimed&&!q.skipped?`<button class="grow primary" data-a="tab" data-t="quest">Open Daily Quest</button>`:''}
-      <button class="grow ${q&&!q.claimed&&!q.skipped?'':'primary'}" data-a="tab" data-t="gates" ${onVacation()?'hidden':''}>${S.workout?'Return to Gate':S.cool?'Return to Cool-down':'Enter a Gate'}</button>
+      <button class="grow ${q&&!q.claimed&&!q.skipped?'':'primary'}" data-a="tab" data-t="gates" ${onVacation()?'hidden':''}>${S.workout?'Return to Gate':S.cool?(S.cool.rec?'Return to Recovery':'Return to Cool-down'):'Enter a Gate'}</button>
     </div>
   </div>`;
 }
@@ -4991,13 +5155,13 @@ function renderGates(){
         <div class="muted" style="font-size:12px"><b style="color:var(--text)">${F.label} form</b> · targets your weakest stat, ${d.boss.stat} · ${d.boss.splus?'S+':d.rank+'-Rank'}</div></div></div>
       <p class="muted" style="font-size:13px;margin:10px 0">${B.blurb}</p>
       <div class="kpi" style="margin-bottom:10px"><div><span class="muted">Rules</span><b style="font-size:14px;font-weight:600">${g0.sets} sets each · ${bossRest() + gearFX().rest + (d.salts ? 30 : 0)}s rest · ${d.items.find(x=>x.fin)?.target||60}s final phase</b></div>
-        <div><span class="muted">Rewards</span><b style="font-size:14px;font-weight:600;color:var(--gold)">${d.boss.redo ? `Gold border · +${relPay(d.boss)}g, only with Relentless` : `+${r.xp} XP · +${r.gold * (d.charm ? 2 : 1)}g · +3 ${d.boss.stat}`}</b></div></div>
+        <div><span class="muted">Rewards</span><b style="font-size:14px;font-weight:600;color:var(--gold)">${d.boss.redo ? `+${redoXP(d.rank, d.items, true)} XP<br>+${relPay(d.boss)}g and gold border with Relentless` : `+${r.xp} XP · +${r.gold * (d.charm ? 2 : 1)}g · +3 ${d.boss.stat}`}</b></div></div>
       ${boostRow(d)}
       ${dropG && !S.p.owned[dropG.id] ? `<p style="font-size:13px;margin:0 0 8px">First win drops: <b style="color:${B.color}">${dropG.name}</b></p>` : ''}
       ${(() => { const dm = bossDmg(d.boss.stat), fx = gearFX(); return `<div style="background:#071020;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:6px;font-size:13px">${dm || fx.rest ? `<b>Your gear:</b> ${dm ? `⚔ −${dm}% reps` : ''}${dm && fx.rest ? ' · ' : ''}${fx.rest ? `🛡 +${fx.rest}s rest` : ''}` : '<span class="muted">No weapon or armor equipped. Weapons cut boss reps and armor adds rest.</span>'}</div>`; })()}
       ${d.items.map((it,i) => { const e = EXM[it.id], eff = applyDmg(it, bossDmg(d.boss.stat)); return `<div class="exi"><div class="grow" style="min-width:0"><b>${esc(e.name)}</b><div class="muted">${it.fin ? `<span class="finale">Final phase</span> · ${it.target} s all-out` : `${it.sets} × ${eff !== it.target ? `<s>${it.target}</s> ` : ''}${amountText(e.unit,eff)}`}</div><div class="tagrow">${EQ_TAG[e.eq]?`<span class="tag" style="color:var(--gold);border-color:#5a4a1f">${EQ_TAG[e.eq]}</span>`:''}</div></div><button class="sm howbtn" data-a="howto" data-id="${e.id}" aria-label="How to do ${e.name}">?</button><button class="sm" data-a="pickslot" data-i="${i}" aria-label="Choose exercise">✎</button><button class="sm" data-a="swap" data-i="${i}" aria-label="Swap exercise">⇄</button></div>`; }).join('')}
       <button class="relbtn" data-a="relinfo" aria-label="How the Relentless bonus works"><b style="color:var(--gold)">⚡ Relentless bonus: +${relPay(d.boss)}g</b><span class="relq">?</span></button>
-      <p class="muted" style="font-size:12px;margin:10px 0 0">${d.boss.redo ? 'Rematches don\'t use a key. There\'s no XP, stats or drops, and leaving early doesn\'t count as an early exit.' : 'Your key is only used if you win. Retreat any time and keep it.'}</p>
+      <p class="muted" style="font-size:12px;margin:10px 0 0">${d.boss.redo ? `A win pays the XP of a standard ${d.rank}-Rank Gate.${redoXP(d.rank, d.items.map(i => Object.assign({}, i, {target:applyDmg(i, bossDmg(d.boss.stat))})), false) < redoXP(d.rank, d.items, true) ? ' Without Relentless, it\'s a bit less, because your gear cuts the reps.' : ''} Rematches don\'t use a key or give stats or drops, and leaving early doesn\'t count as an early exit.` : 'Your key is only used if you win. Retreat any time and keep it.'}</p>
       <div class="row mt" style="gap:8px"><button class="grow" data-a="bosscancel">Back</button><button class="grow primary" data-a="start" style="border-color:${B.color}">Fight!</button></div>
     </div>`;
     return html;
@@ -5213,11 +5377,11 @@ function renderShop(){
     </div>`; }).join('');
   } else if (shopCat === 'scene'){
     list = `<p class="muted" style="font-size:12px;margin:0 0 10px">Scenes are cosmetic backgrounds for your avatar. No bonuses.</p>` + SCENES.filter(x => !x.secret || sceneOwned(x.id)).map(x => {
-      const own = sceneOwned(x.id), gi = x.boss ? 5 : RANKS.indexOf(x.rank), unlocked = !x.boss && pr >= gi, can = p.gold >= x.price, on = p.avatar.scene === x.id;
+      const own = sceneOwned(x.id), gi = x.boss || x.rec ? 5 : RANKS.indexOf(x.rank), unlocked = !x.boss && !x.rec && pr >= gi, can = p.gold >= x.price, on = p.avatar.scene === x.id;
       const btn = own ? (on ? `<button class="sm" data-a="avset" data-k="scene" data-v="">Remove</button>` : `<button class="sm primary" data-a="avset" data-k="scene" data-v="${x.id}">Use</button>`)
-        : x.boss ? `<button class="sm" disabled>${x.how}</button>` : !unlocked ? `<button class="sm" disabled>🔒 ${x.rank}-Rank</button>` : `<button class="sm ${can?'primary':''}" data-a="buyscene" data-id="${x.id}" ${can?'':'disabled'}>${COIN} ${x.price}</button>`;
+        : x.boss || x.rec ? `<button class="sm" disabled>${x.how}</button>` : !unlocked ? `<button class="sm" disabled>🔒 ${x.rank}-Rank</button>` : `<button class="sm ${can?'primary':''}" data-a="buyscene" data-id="${x.id}" ${can?'':'disabled'}>${COIN} ${x.price}</button>`;
       return `<div class="panel gearcard ${!own && !unlocked ? 'locked' : ''}"><div class="avstage gearthumb" style="overflow:hidden">${sceneSVG(x.id)}${avatarSVG(Object.assign({}, p.avatar, {scene:x.id}), 124)}</div>
-        <div class="grow" style="min-width:0"><b>${x.name}</b><div class="muted" style="font-size:12px;margin:3px 0 8px">${x.boss ? `<span style="color:#ff9f43;font-weight:700">Boss reward</span>` : `<span style="color:${RANK_COLORS[gi]};font-weight:700">${x.rank}-Rank</span>`} · ${own ? (on ? '<span class="done">In use</span>' : 'Owned') : x.boss ? 'Not for sale' : `${x.price} gold`}</div>${btn}</div></div>`;
+        <div class="grow" style="min-width:0"><b>${x.name}</b><div class="muted" style="font-size:12px;margin:3px 0 8px">${x.rec ? '<span style="color:#86efac;font-weight:700">Recovery reward</span>' : x.boss ? `<span style="color:#ff9f43;font-weight:700">Boss reward</span>` : `<span style="color:${RANK_COLORS[gi]};font-weight:700">${x.rank}-Rank</span>`} · ${own ? (on ? '<span class="done">In use</span>' : 'Owned') : x.boss || x.rec ? 'Not for sale' : `${x.price} gold`}</div>${btn}</div></div>`;
     }).join('');
   } else {
     list = GEAR.filter(g => g.slot === shopCat && (!g.secret || p.owned[g.id]) && (g.rank !== 'M' || p.level >= MYTHIC_LV || p.owned[g.id])).map(g => {
@@ -5226,13 +5390,13 @@ function renderShop(){
       const preview = Object.assign({}, p.avatar, {[g.slot]: g.id});
       let btn;
       if (owned) btn = worn ? `<button class="sm" data-a="wear" data-id="${g.id}">Unequip</button>` : `<button class="sm primary" data-a="wear" data-id="${g.id}">Equip</button>`;
-      else if (isBoss) btn = `<button class="sm" disabled>${isSecretR ? 'Secret reward' : `Defeat the ${bossFor.name}`}</button>`;
+      else if (isBoss) btn = `<button class="sm" disabled>${g.rec ? `${g.rec} recovery days` : isSecretR ? 'Secret reward' : `Defeat the ${bossFor.name}`}</button>`;
       else if (!unlocked) btn = `<button class="sm" disabled>🔒 ${isMyth ? `Level ${MYTHIC_LV}` : `${g.rank}-Rank`}</button>`;
       else btn = `<button class="sm ${can?'primary':''}" data-a="buygear" data-id="${g.id}" ${can?'':'disabled'}>${COIN} ${g.price}</button>`;
       return `<div class="panel gearcard ${!owned&&!unlocked?'locked':''}">
         <div class="gearthumb" ${TRINKET[g.id] || g.slot === 'pet' ? 'style="align-items:center"' : ''}>${TRINKET[g.id] ? trinketSVG(g.id, 70) : g.slot === 'pet' ? petSVG(g.id, isMyth ? 92 : 70 + 4*RANKS.indexOf(g.rank)) : avatarSVG(preview, 124)}</div>
         <div class="grow" style="min-width:0"><b>${g.name}</b>
-          <div class="muted" style="font-size:12px;margin:3px 0 8px">${isSecretR ? `<span class="mythtag" style="background:linear-gradient(90deg,#f472b6,#60a5fa)">Secret reward</span>` : isBoss ? `<span style="color:${bossFor.color};font-weight:700">Boss drop</span>` : isMyth ? `<span class="mythtag">Mythic</span>` : `<span style="color:${RANK_COLORS[gi]};font-weight:700">${g.rank}-Rank</span>`} · ${owned?(worn?'<span class="done">Equipped</span>':'Owned'):isBoss?'Not for sale':`${g.price} gold`}</div>
+          <div class="muted" style="font-size:12px;margin:3px 0 8px">${g.rec ? '<span style="color:#86efac;font-weight:700">Recovery reward · looks only</span>' : isSecretR ? `<span class="mythtag" style="background:linear-gradient(90deg,#f472b6,#60a5fa)">Secret reward</span>` : isBoss ? `<span style="color:${bossFor.color};font-weight:700">Boss drop</span>` : isMyth ? `<span class="mythtag">Mythic</span>` : `<span style="color:${RANK_COLORS[gi]};font-weight:700">${g.rank}-Rank</span>`} · ${owned?(worn?'<span class="done">Equipped</span>':'Owned'):isBoss?'Not for sale':`${g.price} gold`}</div>
           ${fxText(g.id) ? `<div style="font-size:12px;color:var(--glow);margin:-4px 0 8px">${fxText(g.id)}${goldNote(g.id)}</div>` : ''}
           ${SET_OF[g.id] ? `<div style="font-size:12px;margin:-4px 0 8px"><span style="color:${SET_OF[g.id].color};font-weight:700">◆ ${SET_OF[g.id].name} set</span> <span class="muted">(${SET_OF[g.id].pieces.length} pieces)</span></div>` : ''}
           ${btn}
@@ -6239,6 +6403,75 @@ const FOOD_ACTIONS = {
     confirmBox(m.food ? 'Delete food?' : 'Delete usual meal?', `<p>${esc(foodName(m))}</p><p class="muted">Days you already logged don't change.</p>`, 'Delete', () => { F.meals = F.meals.filter(x => x.i !== d.i); F.rec = F.rec.filter(x => x !== d.i); FL.msg = ''; save(); render(); }, true); }
 };
 
+/* ================= ADD TO HOME SCREEN ================= */
+// A banner for people using the website instead of the installed app, with steps for their device and browser. Its choices are kept apart from the
+// save, so they stay with this browser and never travel in a backup.
+const INST_KEY = 'ascend.install', INST_WAIT = 3*864e5;   // × hides it for 3 days, "Don't show again" for good
+let INST_ASK = null;   // the browser's own install prompt, where there is one (Android and desktop Chrome, Edge, Samsung Internet)
+const inApp = () => !!navigator.standalone || ['standalone','fullscreen','minimal-ui'].some(m => matchMedia(`(display-mode: ${m})`).matches);
+function instState(v){ try { if (v !== undefined) localStorage.setItem(INST_KEY, String(v)); return localStorage.getItem(INST_KEY); } catch(e){ return v === undefined ? INST_MEM : (INST_MEM = String(v)); } }
+let INST_MEM = null;
+function instDevice(ua, touch){
+  ua = ua || navigator.userAgent; if (touch === undefined) touch = navigator.maxTouchPoints || 0;
+  const embedded = /FBAN|FBAV|FB_IAB|Instagram|Snapchat|TikTok|musical_ly|Bytedance|LinkedInApp|Pinterest|Line\/|Twitter|MicroMessenger/i.test(ua);
+  const ipad = /iPad/.test(ua) || /Macintosh/.test(ua) && touch > 1;   // iPads call themselves Macs
+  if (ipad || /iPhone|iPod/.test(ua)){
+    const dev = ipad ? 'iPad' : 'iPhone', other = /CriOS|EdgiOS|FxiOS|DuckDuckGo|Ddg\/|OPT\/|OPiOS|Brave|GSA\//.test(ua);
+    return {dev, ios:true, b: embedded || !other && !/Safari\//.test(ua) ? 'embedded' : other ? 'iosother' : 'safari'};
+  }
+  if (/Android/.test(ua)) return {dev:'Android', b: embedded || /; wv\)/.test(ua) ? 'embedded' : /SamsungBrowser/.test(ua) ? 'samsung' : /Firefox/.test(ua) ? 'afirefox' : 'achrome'};
+  const mac = /Macintosh/.test(ua);
+  return {dev:'computer', b: /Firefox/.test(ua) ? 'dfirefox' : /Edg\//.test(ua) ? 'edge' : /Chrome\//.test(ua) ? 'chrome' : mac ? 'macsafari' : 'other'};
+}
+const SHARE_ICON = '<svg viewBox="0 0 20 24" width="15" height="18" style="vertical-align:-3px" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H3v13h14V9h-3M10 15V2M6 5.5L10 2l4 3.5"/></svg>';
+const INST_STEPS = {
+  safari: [`Tap the <b>Share</b> button ${SHARE_ICON}. If you don't see it, tap <b>•••</b> next to the address bar first, then <b>Share</b>.`, 'Scroll down and tap <b>Add to Home Screen</b>. You may need to tap <b>View More</b> to find it.', 'If you see <b>Open as Web App</b>, leave it on.', 'Tap <b>Add</b>, then open Ascend from its new icon.'],
+  iosother: [`Tap the <b>Share</b> button ${SHARE_ICON}, in the address bar or your browser's menu.`, 'Scroll down and tap <b>Add to Home Screen</b>.', 'If you see <b>Open as Web App</b>, leave it on. Then tap <b>Add</b>.', 'Open Ascend from its new icon. If the option is missing, open this page in Safari and try there.'],
+  embedded: ['This page is open inside another app, which can\'t add it to your Home Screen.', 'Open that app\'s menu, usually <b>•••</b> or <b>⋮</b>, and choose <b>Open in browser</b>.', 'Once the page opens in your browser, tap <b>Show me how</b> again.'],
+  achrome: ['Tap <b>⋮</b> next to the address bar.', 'Tap <b>Add to Home screen</b> or <b>Install app</b>.', 'If you\'re given a choice, pick <b>Install</b>, not a shortcut.', 'Open Ascend from its new icon.'],
+  samsung: ['Tap the menu <b>☰</b> at the bottom of the screen.', 'Tap <b>Add page to</b> or <b>Add to</b>, then <b>Home screen</b>.', 'Confirm with <b>Add</b>, then open Ascend from its new icon.'],
+  afirefox: ['Tap <b>⋮</b> next to the address bar.', 'Tap <b>Install</b> or <b>Add to Home screen</b>. It may be under <b>More</b>.', 'Confirm, then open Ascend from its new icon.'],
+  chrome: ['Click the <b>install icon</b> at the right end of the address bar.', 'If it isn\'t there, open <b>⋮</b>, then <b>Cast, save, and share</b>, then <b>Install</b>.', 'Click <b>Install</b>.'],
+  edge: ['Click the <b>app icon</b> at the right end of the address bar.', 'If it isn\'t there, open <b>•••</b> and look for <b>Apps</b>, then install this site.', 'Click <b>Install</b>.'],
+  macsafari: ['In the menu bar, click <b>File</b>.', 'Click <b>Add to Dock</b>, then <b>Add</b>.', 'Open Ascend from your Dock. This needs macOS Sonoma or later.'],
+  dfirefox: ['Firefox on a computer may not be able to install this app.', 'Open this page in <b>Chrome</b> or <b>Edge</b> and install it there, or open it on your phone.'],
+  other: ['Open your browser\'s menu and look for <b>Install</b> or <b>Add to Home Screen</b>.', 'If you can\'t find it, open this page on your phone or in Chrome.']
+};
+const instPlace = D => D.dev === 'computer' ? (D.b === 'macsafari' ? 'Dock' : 'computer') : 'Home Screen';
+function instHidden(){ const v = instState(); return v === 'never' || +v > Date.now(); }
+function syncInstall(){
+  const old = $('#instbar'), show = !inApp() && !instHidden() && !S.workout && !S.cool && !document.querySelector('.updbar');
+  document.body.classList.toggle('hasInst', show);
+  if (!show){ if (old) old.remove(); return; }
+  const mode = INST_ASK ? 'ask' : 'how'; if (old && old.dataset.m === mode) return;
+  const D = instDevice(), el = old || document.createElement('div'); el.id = 'instbar'; el.dataset.m = mode; el.setAttribute('role', 'region'); el.setAttribute('aria-label', 'Get the Ascend app');
+  el.innerHTML = `<div class="row" style="gap:12px;align-items:flex-start"><img src="icon-192.png" alt="" width="48" height="48"><div class="grow" style="min-width:0"><b>Get the Ascend app</b><p>Add Ascend to your ${instPlace(D)} to play full screen, even offline.</p></div><button class="instx" data-a="instlater" aria-label="Close">×</button></div>
+    <div class="row between" style="gap:10px;margin-top:10px"><button class="instno" data-a="instnever">Don't show again</button><button class="primary" data-a="${INST_ASK ? 'instgo' : 'insthow'}">${INST_ASK ? 'Install' : 'Show me how'}</button></div>`;
+  if (!old) document.body.appendChild(el);
+}
+function instGuide(){
+  const D = instDevice(), own = D.ios || D.b === 'macsafari';   // here the installed app starts with its own empty save
+  const move = own && S.p && D.b !== 'embedded';
+  modal({title:D.dev === 'computer' ? 'Install Ascend' : `Add to Home Screen · ${D.dev}`, nofocus:true, body:`<ol class="insts">${INST_STEPS[D.b].map(x => `<li>${x}</li>`).join('')}</ol>${move
+    ? `<div class="splitinfo"><b>Keep your progress.</b> The app starts with a separate, empty save. Tap <b>Copy my save</b> here first. Then open the app, tap <b>I already have a save</b> and paste it.</div>`
+    : own && D.b !== 'embedded' ? '<div class="splitinfo">Do this before you start playing. The app and this website keep separate saves.</div>' : ''}`,
+    btns:move ? [{label:'Close'}, {label:'Copy my save', primary:true, fn:() => A.copysave({})}] : [{label:'Got it', primary:true}]});
+}
+const INST_A = {
+  insthow: () => instGuide(),
+  instlater: () => { instState(Date.now() + INST_WAIT); syncInstall(); },
+  instnever: () => { instState('never'); syncInstall(); },
+  instgo: async () => {
+    const ask = INST_ASK; if (!ask) return instGuide();
+    INST_ASK = null;   // each prompt can be used once
+    try { await ask.prompt(); const c = await ask.userChoice; if (c && c.outcome === 'accepted') instState(Date.now() + INST_WAIT); } catch(e){ instGuide(); }
+    render();
+  }
+};
+const instPanel = () => inApp() ? '' : `<div class="panel"><div class="h">Get the app</div><p class="muted" style="margin:0;font-size:13px">You're using Ascend in a browser. Add it to your ${instPlace(instDevice())} to play full screen, even offline.</p><button class="full mt" data-a="${INST_ASK ? 'instgo' : 'insthow'}">${INST_ASK ? 'Install' : 'Show me how'}</button></div>`;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); INST_ASK = e; syncInstall(); });
+window.addEventListener('appinstalled', () => { INST_ASK = null; instState(Date.now() + INST_WAIT); syncInstall(); });
+
 /* ================= FRIENDS LEADERBOARD ================= */
 // No server: players send each other short codes. A code holds only a nickname, level, face, and training days and boss wins for this week and last week.
 // It can be faked by anyone determined to, so it never gives XP, gold or anything else. Everything read from a code is checked and limited before it's kept.
@@ -6653,7 +6886,7 @@ function renderSettings(){
     <input id="setname" data-c="name" maxlength="24" value="${esc(p.name)}">
     ${gatesOnly() ? '' : `<label>Daily Quest level <span class="muted">(from the next quest)</span></label>
     <div class="chips">${FIT_LABELS.map((l,i) => `<button class="chip ${questFit(p)===i?'on':''}" data-a="setqfit" data-i="${i}">${l}</button>`).join('')}</div>
-    <p class="muted" style="margin:8px 0 0;font-size:13px">At Level ${p.level}: ${qfitNote(p.level, questFit(p))}</p>`}
+    <p class="muted" style="margin:8px 0 0;font-size:13px">Every day: ${qfitNote(questFit(p))}</p>`}
     <label>Gate level <span class="muted">(from the next Gate)</span></label>
     <div class="chips">${FIT_LABELS.map((l,i) => `<button class="chip ${p.fit===i?'on':''}" data-a="setfit" data-i="${i}">${l}</button>`).join('')}</div>
     <p class="muted" style="margin:8px 0 0;font-size:13px">Sets the reps in Gates, boss fights and rival battles. Beginner is 20% fewer than Intermediate, Advanced 20% more.</p>
@@ -6679,9 +6912,10 @@ function renderSettings(){
       <button class="full" data-a="vacstart">Start vacation</button>`}
     ${vacList().filter(v => v.to).length ? `<p class="muted" style="font-size:12px;margin:10px 0 0">Past breaks: ${vacList().filter(v => v.to).slice(-3).map(v => `${fmtDay(v.from)}–${fmtDay(v.to)}`).join(', ')}</p>` : ''}
   </div>`}
+  ${instPanel()}
   <div class="panel">
     <div class="h">Save data</div>
-    <p class="muted" style="margin-top:0">Everything is stored only on this iPhone. Back up your save now and then, especially before deleting the app icon.</p>
+    <p class="muted" style="margin-top:0">Everything is stored only on this device. Back up your save now and then, especially before deleting the app icon.</p>
     <div class="row wrap" style="gap:8px">
       <button class="grow" data-a="export">Export save file</button>
       <button class="grow" data-a="copysave">Copy save code</button>
@@ -6726,7 +6960,7 @@ const A = {
   },
   settitle: d => { S.p.title = d.id; save(); render(); },
   buyscene: d => {
-    const x = SCENEM[d.id], p = S.p; if (!x || x.boss || sceneOwned(x.id) || p.gold < x.price || rankIdx(p.level) < RANKS.indexOf(x.rank)) return;
+    const x = SCENEM[d.id], p = S.p; if (!x || x.boss || x.rec || sceneOwned(x.id) || p.gold < x.price || rankIdx(p.level) < RANKS.indexOf(x.rank)) return;
     confirmBox('Buy ' + x.name + '?', `<div class="center"><div class="avstage" style="height:170px;overflow:hidden;margin-bottom:10px">${sceneSVG(x.id)}${avatarSVG(p.avatar,170)}</div><p>Cost: <b style="color:var(--gold)">${x.price} gold</b> · You have ${p.gold}</p></div>`, 'Buy & use', () => {
       if (p.gold < x.price) return;
       p.gold -= x.price; (p.scenes = p.scenes || {})[x.id] = true; p.avatar.scene = x.id;
@@ -6775,7 +7009,7 @@ const A = {
   },
   intro1: () => { introStep = 1; render(); setTimeout(() => $('#nm') && $('#nm').focus(), 50); },
   pickmode: d => { introMode = d.m === 'gates' ? 'gates' : 'daily'; document.querySelectorAll('#modechips .chip').forEach(c => c.classList.toggle('on', c.dataset.m === introMode)); $('#modenote').textContent = MODE_NOTE[introMode]; $('#qfitbox').hidden = introMode === 'gates'; },
-  pickqfit: d => { introQfit = +d.i; document.querySelectorAll('#qfitchips .chip').forEach((c,i) => c.classList.toggle('on', i === introQfit)); $('#qfitnote').textContent = qfitNote(1, introQfit); },
+  pickqfit: d => { introQfit = +d.i; document.querySelectorAll('#qfitchips .chip').forEach((c,i) => c.classList.toggle('on', i === introQfit)); $('#qfitnote').textContent = qfitNote(introQfit); },
   setmode: d => modeAsk(d.m),
   pickfit: d => { introFit = +d.i; document.querySelectorAll('#fitchips .chip').forEach((c,i) => c.classList.toggle('on', i === introFit)); },
   register: () => {
@@ -6826,6 +7060,8 @@ const A = {
   focus: d => { S.settings.focus = d.f; S.settings.muscles = []; if (S.draft && !S.draft.boss) generate(S.draft.rank); else { save(); render(); } },
   ...LIFT_A,
   ...BOARD_A,
+  ...REC_A,
+  ...INST_A,
   setsmode: d => { S.settings.setsMode = d.v; reapplyDraft(); },
   repsmode: d => { S.settings.repsMode = d.v; reapplyDraft(true); },
   greps: d => {
@@ -6891,7 +7127,7 @@ const A = {
     const g = b.drop ? GEARM[b.drop] : null;
     modal({title: seen ? `${b.secret ? 'Secret' : 'Lv ' + b.lv} · ${b.name}` : `Lv ${b.lv} · ???`, body: seen ? `<div class="center"><div class="avstage" style="height:170px;align-items:center;border-color:${b.color}55">${bossSVG(b.id,150)}</div>
       <p class="muted">${b.blurb}</p><p>${won ? `<b style="color:var(--gold)">Defeated ×${won}</b> · Title: <b>${b.title}</b>` : '<span class="muted">Not yet defeated</span>'}</p>${won ? `<p style="margin:6px 0">${(p.relWins||{})[b.id] ? '<b style="color:var(--gold)">⚡ Beaten with Relentless</b>' : '<span class="muted">⚡ Relentless not earned yet</span>'}</p>` : ''}
-      ${g ? `<p class="muted" style="font-size:13px">First-win drop: <b style="color:${b.color}">${g.name}</b>${p.owned[g.id]?' ✓':''}</p>` : ''}${canRedo(b.id) ? `<div class="splitinfo" style="text-align:left;margin-top:10px"><b style="color:var(--gold)">Rematch for the gold border.</b> Win with Relentless to earn it, plus ${redoGold(b)} gold. No key needed, and nothing else to gain or lose.</div>` : ''}</div>`
+      ${g ? `<p class="muted" style="font-size:13px">First-win drop: <b style="color:${b.color}">${g.name}</b>${p.owned[g.id]?' ✓':''}</p>` : ''}${canRedo(b.id) ? `<div class="splitinfo" style="text-align:left;margin-top:10px"><b style="color:var(--gold)">Rematch for the gold border.</b> Any win pays the XP of a standard Gate of the boss's rank. Win with Relentless to earn the border and ${redoGold(b)} gold too. No key needed.</div>` : ''}</div>`
       : `<div class="center"><div class="avstage" style="height:170px;align-items:center"><div style="filter:brightness(0)">${bossSVG(b.id,150)}</div></div><p class="muted">Reach level ${b.lv} to reveal this boss.</p></div>`,
       btns:won && canRedo(b.id) ? [{label:'Close'}, {label:'Rematch', primary:true, fn:() => startRedo(b.id)}] : undefined});
   },
@@ -7057,10 +7293,10 @@ function swPeek(dir){   // put the neighbor on the side the finger is pulling fr
 document.addEventListener('touchstart', e => {
   if (SWEND) SWEND();
   if (SW && SW.on){ swClear(); } SW = null; if (e.touches.length !== 1) return;
-  const el = e.target, p = e.touches[0]; if (!el.closest || el.closest('#modal,#tabs,.updbar')) return;
+  const el = e.target, p = e.touches[0]; if (!el.closest || el.closest('#modal,#tabs,#instbar,.updbar')) return;
   const f = document.activeElement; if (f && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName)) return;
   const row = el.closest('.scrollchips'); if (row && row.scrollWidth > row.clientWidth + 2) return;   // rows that scroll sideways keep their own swipe
-  const app = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+  const app = inApp();
   if (!app && (p.clientX < 24 || p.clientX > innerWidth - 24)) return;   // in a browser tab, the screen edges belong to the browser
   SWW = document.documentElement.clientWidth || innerWidth;   // measured before anything moves
   SW = {x:p.clientX, y:p.clientY, on:false, pts:[[e.timeStamp, p.clientX]], dx:0, raf:0};
@@ -7179,7 +7415,7 @@ function showUpdateBar(v){
   if (UPDATE_SHOWN) return; UPDATE_SHOWN = true;
   const bar = document.createElement('div'); bar.className = 'updbar';
   bar.innerHTML = `<span>Update available: v${esc(v)}</span><button class="sm primary" id="updGo">Update</button>`;
-  document.body.appendChild(bar);
+  document.body.appendChild(bar); syncInstall();
   bar.querySelector('#updGo').onclick = () => applyUpdate();
 }
 async function applyUpdate(){
