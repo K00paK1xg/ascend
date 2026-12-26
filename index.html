@@ -234,6 +234,7 @@ input.rcin{width:72px;flex:none;text-align:center;padding:8px 4px}
 .sidemap{flex:none;width:50px;display:flex;flex-direction:column;align-items:center;gap:3px}.avstage.mapped{justify-content:space-between;padding:0 4px}.avstage.mapped #gdemo{flex:1;min-width:0;width:auto}
 .reach{display:flex;flex-direction:column;gap:4px;font-size:14px;line-height:1.35;margin:10px auto 0;text-align:left;width:fit-content;max-width:100%}.reach span{display:block;padding-left:18px;position:relative}.reach i{position:absolute;left:0;top:4px;width:11px;height:11px;border-radius:3px}
 .center .reach{flex-direction:row;flex-wrap:wrap;justify-content:center;gap:2px 14px;font-size:13px;margin-top:8px}.center .reach span{padding-left:16px}.center .reach i{top:3px}
+.workmap{display:flex;align-items:center;gap:14px;margin:12px 0 4px}.workmap .bodymap{gap:8px;margin:0;flex:none}.workmap .reach{margin:0;gap:10px;flex:1;min-width:0}
 .insts{margin:0 0 12px;padding-left:22px}.insts li{margin:0 0 9px;line-height:1.45}
 #instbar{position:fixed;left:12px;right:12px;bottom:calc(70px + env(safe-area-inset-bottom));z-index:6;max-width:496px;margin:0 auto;padding:14px;border-radius:16px;background:linear-gradient(180deg,#0f1e3a,#0a1222);border:1px solid var(--glow);box-shadow:0 0 26px rgba(79,209,255,.3),0 10px 30px rgba(0,0,0,.6)}
 .noNav #instbar{bottom:calc(12px + env(safe-area-inset-bottom))}#instbar img{border-radius:11px;flex:none}#instbar p{margin:3px 0 0;font-size:14px;line-height:1.35;color:var(--dim)}
@@ -325,7 +326,7 @@ const SHOP = [
    desc:'+30 seconds of rest between sets for one boss fight. Used up when the fight starts.', where:'Use it from a boss preview.'}
 ];
 // Bonus caps: all gear, sets, pets and rings together. Consumables are one-time and sit outside the cap.
-const APP_VERSION = '3.52.0';
+const APP_VERSION = '3.54.1';
 const XP_CAP = 30, GOLD_CAP = 40, REST_CAP = 40;
 const MYTHIC_LV = 100;
 const SHOPM = {}; SHOP.forEach(i => SHOPM[i.id] = i);
@@ -1885,6 +1886,20 @@ function generateRival(i){
   } else for (let k = 0, n = m.last ? 5 : 4; k < n; k++) add(k < n-1 ? G(stat)[k % G(stat).length] : shuffle(other(stat).slice())[0], m.who);
   S.draft = {rival:{i, stat}, rank, focus:'full', items}; save(); render(); window.scrollTo(0,0);
 }
+// Equipment choice on a boss's or rival's own screen. The same setting as on the Gates screen. Each choice keeps its own exercise list for this fight,
+// so switching back brings back the same moves (and any swaps) instead of rolling new ones.
+function fightEquip(v){
+  const d = S.draft; if (!d || !(d.boss || d.rival) || !EQUIP[v] || v === equip()) return;
+  const alt = Object.assign({}, d.alt, {[equip()]:d.items}), keep = {charm:d.charm, salts:d.salts}, old = alt[v];
+  S.settings.equip = v;
+  if (Array.isArray(old) && old.length && old.every(it => it && EXM[it.id])) d.items = old;
+  else { const y = window.scrollY; if (d.rival) generateRival(d.rival.i); else generateBoss(d.boss.stat, d.boss.lv, !!d.boss.redo); Object.assign(S.draft, keep); window.scrollTo(0, y); }
+  S.draft.alt = alt; save(); render();
+}
+function fightEquipRow(d){
+  const v = equip(), n = d.items.filter(it => EXM[it.id].eq !== 'bw').length;
+  return `<div style="margin:10px 0"><div class="muted" style="font-size:12px;margin-bottom:5px">Equipment</div><div class="seg" style="margin:0">${[['bw','Bodyweight'],['db','Dumbbells'],['gym','Gym']].map(([k, l]) => `<button class="${v === k ? 'on' : ''}" data-a="fightequip" data-v="${k}">${l}</button>`).join('')}</div>${v !== 'bw' && n < 2 ? `<p class="muted" style="font-size:12px;margin:6px 0 0">${v === 'db' ? 'This form is mostly bodyweight moves, even with dumbbells.' : 'This time it picked mostly bodyweight moves.'}</p>` : ''}</div>`;
+}
 const rvStrip = (cast, on, down, h) => `<div class="rvstrip">${cast.map(id => `<div class="${id === on ? 'on' : ''} ${down.includes(id) ? 'down' : ''}" style="--rc:${RIV[id].c}">${rvFace(id)}</div>`).join('')}</div>`;
 function rivalPreview(d){
   const m = RM[d.rival.i], R = RIV[m.who], rw = rvRewards(d.rival.i), F = FOCUS_FORM[d.rival.stat]; let prev = '';
@@ -1892,6 +1907,7 @@ function rivalPreview(d){
     ${m.finale ? `<div class="center"><div class="h" style="margin:0;color:#ff5d73">The final battle</div>${rvStage(RIV_IDS, null, ['arder','skippy','taxar'])}<b style="font-size:19px">The Real Ones</b></div>`
       : `<div class="row" style="gap:12px"><div style="flex:none">${avatarSVG(rvAv(m.who), 150)}</div><div class="grow"><div class="h" style="margin:0;color:${R.c}">Rival · Lv ${m.lv}</div><b style="font-size:20px">${R.n}</b><div style="font-weight:600">${R.t}</div><div class="muted" style="font-size:12px;margin-top:4px">${F.label} form · targets ${d.rival.stat}<br>Wields ${rvTier(m.who) ? R.wn : RV_OLD[m.who]}</div></div></div>`}
     <div class="kpi" style="margin:10px 0"><div><span class="muted">Rules</span><b style="font-size:14px;font-weight:600">${d.items.reduce((a, i) => a + i.sets, 0)} sets · ${S.settings.rest}s rest</b></div><div><span class="muted">Rewards</span><b style="font-size:14px;font-weight:600;color:var(--gold)">+${rw.xp} XP · +${rw.gold}g · +1 ${d.rival.stat}</b></div></div>
+    ${fightEquipRow(d)}
     ${m.last ? `<p style="font-size:13px;margin:0 0 8px">Win to claim <b style="color:${R.c}">${R.wn}</b></p>` : ''}
     ${d.items.map((it, i) => { const e = EXM[it.id], h = m.finale && it.r !== prev ? `<div class="gshead" style="color:${RIV[it.r].c}"><span>${RIV[it.r].n}</span></div>` : ''; prev = it.r; return h + `<div class="exi"><div class="grow" style="min-width:0"><b>${esc(e.name)}</b><div class="muted">${it.fin ? `<span class="finale">Final phase</span> · ${it.target} s all-out` : `${it.sets} × ${amountText(e.unit, it.target)}`}</div></div><button class="sm howbtn" data-a="howto" data-id="${e.id}" aria-label="How to do ${esc(e.name)}">?</button><button class="sm" data-a="pickslot" data-i="${i}" aria-label="Choose exercise">✎</button><button class="sm" data-a="swap" data-i="${i}" aria-label="Swap exercise">⇄</button></div>`; }).join('')}
     <p class="muted" style="font-size:12px;margin:10px 0 0">No key needed. Walk away any time: it costs nothing and doesn't count as a boss retreat.</p>
@@ -4274,6 +4290,7 @@ const BODY = {
   upperback:['Upper back', 'b', 'M50.700,29 Q54,34 61,37 Q60,48 56,57 L50.700,64Z'], reardelts:['Rear shoulders', 'b', 'M63,37 Q71,39 72.500,47 Q72,53 69.500,55 Q64.500,50 62.500,43Z'],
   lats:['Lats', 'b', 'M61.500,48 Q66,52 67,58 Q67,70 64.500,81 Q58,76 53,66 Q59,58 61.500,48Z'], triceps:['Triceps', 'b', 'M70,57 Q74,58 75.500,66 Q76.500,74 75,78 Q70.500,72 69,62Z'],
   lowerback:['Lower back', 'b', 'M50.700,68 Q55,74 63,83.500 Q65,88 63,91 L50.700,94Z'], glutes:['Glutes', 'b', 'M50.700,97 Q60,92 67,94 Q70,104 68,111 Q59,117 50.700,112Z'],
+  forearms:['Forearms', 'f', 'M76,81 Q79,79 80,85 L83,100 Q82,104 79.500,102 L76,90Z'],
   hamstrings:['Hamstrings', 'b', 'M53.500,117 Q61,118 68,114 Q69.500,128 66.500,141 Q61,146 57,141 Q54.500,130 53.500,117Z'], calves:['Calves', 'b', 'M57,148 Q62,146 67,148 Q69,158 65.500,169 Q61,171 58,168 Q55.500,158 57,148Z'], lowcalves:['Lower calves', 'b', 'M58,171 Q61,173 65,171.500 L63.500,187 L58.500,187Z']
 };
 const REACH = {
@@ -4288,8 +4305,8 @@ const reachOf = id => { const r = REACH[id]; if (!r) return null; const p = i =>
 const REC_AREAS = {chest:['Chest','chest'], shoulders:['Shoulders','frontdelts','reardelts'], arms:['Arms','biceps','triceps'], back:['Back','upperback','lats','lowerback'], core:['Core','abs','obliques'], hips:['Hips','hipflexors'], glutes:['Glutes','glutes'], quads:['Quads','quads'], inner:['Inner thighs','innerthighs'], hams:['Hamstrings','hamstrings'], calves:['Calves','calves','lowcalves']};
 const inArea = (id, a) => { const r = reachOf(id), A = REC_AREAS[a]; return !!r && !!A && r.s.concat(r.t).some(x => A.includes(x)); };
 const BODY_HALF = 'M50,26 L54,27 Q55,33 60,35 Q70,36 73,45 Q75,52 77,64 L81,84 Q83,94 85,103 Q86.500,109 83.500,111 Q80.500,112 78.500,106 L73.500,87 Q70,77 68.500,66 Q67.500,78 66.500,88 Q69,98 69.500,108 Q70.500,126 68,142 Q70,156 67,172 L65,190 Q69.500,196 67,199 L57,199 Q55.500,194 57,186 Q54.500,170 56,156 Q54,142 52.500,126 L50,112Z';
-function bodySide(id, side, h){   // one figure, 'f' front or 'b' back
-  const r = reachOf(id), col = k => r.s.includes(k) ? '#ff9f43' : r.t.includes(k) ? '#8a5a2c' : r.w.includes(k) ? '#8b6cf0' : '#22365a';
+function bodySide(id, side, h){ const r = reachOf(id); return bodyFig(k => r.s.includes(k) ? '#ff4545' : r.t.includes(k) ? '#ffa62e' : r.w.includes(k) ? '#ffe9a0' : '#1f3254', side, h); }
+function bodyFig(col, side, h){   // one figure, 'f' front or 'b' back
   const half = `<path d="${BODY_HALF}" fill="#14223d"/>` + Object.keys(BODY).filter(k => BODY[k][1] === side).map(k => `<path d="${BODY[k][2]}" fill="${col(k)}"/>`).join('');
   return `<svg viewBox="8 2 84 200" height="${h}" width="${Math.round(h*0.42)}" aria-hidden="true"><ellipse cx="50" cy="15.500" rx="8.500" ry="10.500" fill="#1b2d4f"/><g>${half}</g><g transform="matrix(-1 0 0 1 100 0)">${half}</g></svg>`;
 }
@@ -4297,9 +4314,44 @@ const reachNames = L => L.map(k => BODY[k][0]).join(', ');
 function reachText(id){
   const r = reachOf(id); if (!r) return '';
   const row = (c, l, L) => L.length ? `<span><i style="background:${c}"></i><b>${l}</b> ${reachNames(L)}</span>` : '';
-  return `<div class="reach">${row('#ff9f43', 'Stretches', r.s)}${row('#8a5a2c', r.s.length ? 'Lightly' : 'Light stretch', r.t)}${row('#8b6cf0', 'Working', r.w)}</div>`;
+  return `<div class="reach">${row('#ff4545', 'Stretches', r.s)}${row('#ffa62e', r.s.length ? 'Lightly' : 'Light stretch', r.t)}${row('#ffe9a0', 'Working', r.w)}</div>`;
 }
 const bodyMap = (id, h) => `<div class="bodymap" role="img" aria-label="Body map. ${esc((r => [r.s.length ? 'Stretches ' + reachNames(r.s) : '', r.t.length ? 'lightly ' + reachNames(r.t) : '', r.w.length ? 'working ' + reachNames(r.w) : ''].filter(Boolean).join('; '))(reachOf(id)))}"><div>${bodySide(id, 'f', h)}<span>Front</span></div><div>${bodySide(id, 'b', h)}<span>Back</span></div></div>`;
+// The same body for the exercises' How-to pages: 'main muscles|helping muscles'. Red is main and orange is helping, the same as main and light on the stretch pages; pale yellow there is 'working'.
+const WORK = {};
+[['chest|frontdelts,triceps','ipush kpush stagpush wallpush wpush archer mchest dbbench bench dbdeficit dbfloor dbsqueeze'], ['chest|frontdelts,triceps,abs','push clap typew dbonefloor'], ['chest,frontdelts|triceps','decl inclinedb hindu'],
+ ['chest|frontdelts,triceps,abs,obliques','spider'], ['chest,obliques|frontdelts,triceps,abs','tpush'], ['triceps|chest,frontdelts','dips'], ['chest,triceps|frontdelts','pdips wdips'], ['triceps,chest|frontdelts','dpush cgbench'],
+ ['triceps|chest,abs','sphinx'], ['triceps|','pushdown dbskull dbkick dbohext'], ['triceps|abs','bwtriext'], ['frontdelts|triceps','pike epike dbpress mshoulder ohp dbarnold'], ['frontdelts|triceps,abs','hshold wallwalk'], ['frontdelts,chest|triceps,abs','ppush'],
+ ['upperback|frontdelts,chest','scappush'], ['chest|frontdelts','dbfly cfly'], ['frontdelts|chest','dbfront'], ['frontdelts,reardelts|upperback','dblat'], ['frontdelts|triceps,quads,glutes','dbpushpress pushpress'],
+ ['lats,upperback|biceps,reardelts','doorrow tablerow elevrow archrow onerow onedoor rowhold row15 dbrow crow'], ['lats,upperback|biceps,reardelts,lowerback','dbbent bbrow'], ['lats,biceps|upperback,reardelts','uhrow'], ['lats|upperback,biceps','latpd'],
+ ['lats|upperback,biceps,forearms','pullup wpullup assistpu'], ['lats,biceps|upperback,forearms','chinup'], ['upperback,reardelts|','ytw elbowlift facepull'], ['lats|upperback,reardelts','pronepd'], ['upperback,reardelts|lats,lowerback','snow swimmer'], ['upperback,reardelts|lowerback','whold'],
+ ['reardelts|upperback','dbrfly'], ['biceps|forearms','dbcurl bbcurl dbconc'], ['biceps,forearms|','dbhammer dbzottman'], ['lats,upperback,abs|biceps,obliques,frontdelts','renegade'], ['lats,upperback,abs|biceps,quads','dbbearrow'], ['lats,upperback|biceps,abs,hamstrings,lowerback','dbgorilla'],
+ ['lats,upperback,hamstrings|glutes,biceps,lowerback','dbrdlrow'], ['upperback|forearms','dbshrug'], ['lats,chest|triceps','dbpullover'],
+ ['quads,glutes|innerthighs,abs','sq goblet'], ['quads,glutes|innerthighs,lowerback,abs','squat pausesq'], ['quads,glutes|innerthighs','smithsq'], ['glutes|hamstrings','bridge slbridge hipthrust'], ['calves,lowcalves|','calf slcalf dbcalf smithcalf lpcalf mcalf'], ['lowcalves|calves','seatcalf'], ['calves,lowcalves|quads','pogo'],
+ ['hamstrings|glutes','hamwalk slidecurl'], ['hamstrings|calves','legcurl nordic'], ['quads,glutes|hamstrings','rlunge dbwlunge bblunge bss stepup dbstep legpress'], ['glutes,innerthighs,quads|hamstrings','sumo cossack'], ['glutes,innerthighs|quads,hamstrings','latlunge'], ['glutes|quads,innerthighs','curtsy'],
+ ['hamstrings,glutes|lowerback','slrdl'], ['hamstrings,glutes|lowerback,forearms','dbrdl dbslrdl bbrdl'], ['quads,glutes|calves,hamstrings','jsq jlunge boxjump stair'], ['quads,glutes|hamstrings,abs','pistol pistolf skater shrimp'], ['quads|','sissy legext'], ['quads|glutes','wallsit hack'],
+ ['quads,glutes|hamstrings,lowerback,upperback,forearms','trapdl'], ['hamstrings,glutes,lowerback|quads,upperback,lats,forearms','deadlift'], ['quads|glutes,abs,upperback','fsquat'],
+ ['abs|','crunch ccrunch'], ['abs|obliques,frontdelts','plank llplank taps'], ['abs|hipflexors,obliques','deadbug hollow hrock'], ['abs,lowerback|glutes,reardelts','birddog'], ['lowerback,glutes|upperback,hamstrings','superman'], ['abs,obliques|hipflexors','bike wiper'], ['abs|hipflexors','legr revcr vup declsit'], ['abs,hipflexors|quads','flutter'],
+ ['obliques|abs,glutes','splank hipdip'], ['obliques|abs,hipflexors','twist'], ['abs|hipflexors,forearms','hknee hleg t2b'], ['abs|frontdelts,triceps,chest','updown'], ['abs,hipflexors|triceps,quads','tuckl lsit'], ['abs|obliques,hipflexors,lats','dflag'], ['abs,obliques|frontdelts','pallof'], ['obliques|abs,frontdelts','chop landmine'], ['abs|lats,frontdelts,obliques','abwheel'],
+ ['calves,frontdelts|quads,glutes','jj'], ['hamstrings|calves,quads','butt'], ['quads,glutes|innerthighs,calves','shuffle'], ['hipflexors|quads,calves,abs','hk'], ['abs,hipflexors|frontdelts,quads','mc'], ['glutes,quads|innerthighs,calves,hamstrings','skate'], ['abs|frontdelts,glutes','pjack'], ['quads,abs|glutes,frontdelts,hipflexors','sthrust'],
+ ['quads,glutes,chest|triceps,frontdelts,abs,calves','burpee bbj btj'], ['quads,glutes|chest,frontdelts,abs','sprawl'], ['hipflexors,quads|calves,hamstrings,glutes','sprint'], ['quads,glutes,calves|frontdelts,innerthighs','star'], ['abs,frontdelts|quads,triceps','bear'], ['quads,glutes|calves,hipflexors,abs','tuck'], ['quads,glutes|calves,obliques','jsq180'],
+ ['quads,glutes,frontdelts|triceps,abs','thruster'], ['glutes,calves|hamstrings,quads','incwalk'], ['quads,lats,upperback|glutes,hamstrings,biceps','row rowsp'], ['glutes,hamstrings|lowerback,abs,forearms','kbswing'], ['frontdelts|biceps,triceps,abs,forearms','ropes'], ['lats,triceps|abs,reardelts','skierg'], ['quads|glutes,hamstrings,frontdelts,triceps','bikesp'],
+ ['glutes,hamstrings,quads|calves,hipflexors','tsprint'], ['quads,glutes|calves,hamstrings,frontdelts','sled']
+].forEach(([v, ids]) => ids.split(' ').forEach(i => WORK[i] = v));
+// A player's own exercise only has the app's broad groups, so everything they ticked counts as main.
+const WORK_TAG = {chest:['chest'], back:['upperback','lats'], shoulders:['frontdelts','reardelts'], biceps:['biceps'], triceps:['triceps'], quads:['quads'], hamstrings:['hamstrings'], glutes:['glutes'], calves:['calves','lowcalves'], core:['abs','obliques'], cardio:[]};
+function workOf(e){ const v = WORK[e.id]; if (v){ const [a, b] = v.split('|'); return {m:a.split(','), h:b ? b.split(',') : []}; } return {m:[...new Set(e.m.flatMap(t => WORK_TAG[t] || []))], h:[]}; }
+function workNames(L){   // both sides of the shoulder or calf read better as one word
+  const o = L.slice(), join = (a, b, t) => { if (o.includes(a) && o.includes(b)){ o[o.indexOf(a)] = t; o.splice(o.indexOf(b), 1); } };
+  join('frontdelts', 'reardelts', 'Shoulders'); join('calves', 'lowcalves', 'Calves'); join('upperback', 'lats', 'Upper back and lats');
+  return o.map(k => BODY[k] ? k === 'frontdelts' ? 'Shoulders' : BODY[k][0] : k).join(', ');
+}
+function workMap(e){
+  const r = workOf(e); if (!r.m.length) return '';
+  const col = k => r.m.includes(k) ? '#ff4545' : r.h.includes(k) ? '#ffa62e' : '#1f3254', fig = (s, t) => `<div>${bodyFig(col, s, 132)}<span>${t}</span></div>`;
+  const row = (c, l, L) => L.length ? `<span><i style="background:${c}"></i><b>${l}</b><br>${workNames(L)}</span>` : '';
+  return `<div class="workmap"><div class="bodymap" role="img" aria-label="Body map. Main muscles: ${workNames(r.m)}${r.h.length ? '. Helping: ' + workNames(r.h) : ''}">${fig('f', 'Front')}${fig('b', 'Back')}</div><div class="reach">${row('#ff4545', 'Main muscles', r.m)}${row('#ffa62e', 'Helping', r.h)}</div></div>`;
+}
 function guideCard(id, label, btns){
   const x = GM[id];
   return `<div class="center"><div class="h">${label}</div><div style="font-size:22px;font-weight:800;margin:6px 0 8px">${x.n}</div>
@@ -5156,6 +5208,7 @@ function renderGates(){
       <p class="muted" style="font-size:13px;margin:10px 0">${B.blurb}</p>
       <div class="kpi" style="margin-bottom:10px"><div><span class="muted">Rules</span><b style="font-size:14px;font-weight:600">${g0.sets} sets each · ${bossRest() + gearFX().rest + (d.salts ? 30 : 0)}s rest · ${d.items.find(x=>x.fin)?.target||60}s final phase</b></div>
         <div><span class="muted">Rewards</span><b style="font-size:14px;font-weight:600;color:var(--gold)">${d.boss.redo ? `+${redoXP(d.rank, d.items, true)} XP<br>+${relPay(d.boss)}g and gold border with Relentless` : `+${r.xp} XP · +${r.gold * (d.charm ? 2 : 1)}g · +3 ${d.boss.stat}`}</b></div></div>
+      ${fightEquipRow(d)}
       ${boostRow(d)}
       ${dropG && !S.p.owned[dropG.id] ? `<p style="font-size:13px;margin:0 0 8px">First win drops: <b style="color:${B.color}">${dropG.name}</b></p>` : ''}
       ${(() => { const dm = bossDmg(d.boss.stat), fx = gearFX(); return `<div style="background:#071020;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:6px;font-size:13px">${dm || fx.rest ? `<b>Your gear:</b> ${dm ? `⚔ −${dm}% reps` : ''}${dm && fx.rest ? ' · ' : ''}${fx.rest ? `🛡 +${fx.rest}s rest` : ''}` : '<span class="muted">No weapon or armor equipped. Weapons cut boss reps and armor adds rest.</span>'}</div>`; })()}
@@ -6944,8 +6997,8 @@ const A = {
     modal({title:esc(e.name), demo:e.custom ? null : e.id, body:`
       ${e.custom ? `<div class="avstage" style="height:110px;align-items:center;flex-direction:column;justify-content:center"><div style="font-size:30px">✍️</div><div class="muted" style="font-size:13px">Your own exercise · no animation</div></div>`
         : `<div class="avstage" style="height:210px;align-items:center"><svg id="demo" viewBox="-20 0 240 214" width="100%" height="206" role="img" aria-label="Animated demo of ${esc(e.name)}"></svg></div>`}
-      <div class="row wrap" style="gap:6px;margin:10px 0 4px">${e.m.map(m => `<span class="tag">${MUSCLES[m]}</span>`).join('')}${PP_TAG(e.pp)}<span class="tag">${eqLabel}</span><span class="tag">Difficulty ${'●'.repeat(e.diff)}${'○'.repeat(5-e.diff)}</span></div>
-      <p style="margin:8px 0 0"><b>Works:</b> <span class="muted" style="font-size:15px">${HOW_MUSCLE[e.id] || h.m}</span></p>
+      <div class="row wrap" style="gap:6px;margin:10px 0 4px">${PP_TAG(e.pp)}<span class="tag">${eqLabel}</span><span class="tag">Difficulty ${'●'.repeat(e.diff)}${'○'.repeat(5-e.diff)}</span></div>
+      ${workMap(e) || `<p style="margin:8px 0 0"><b>Works:</b> <span class="muted" style="font-size:15px">${HOW_MUSCLE[e.id] || h.m}</span></p>`}
       <ol class="steps">${h.s.map(x => `<li>${x}</li>`).join('')}</ol>
       <p style="margin:6px 0 0"><b style="color:var(--gold)">Key tip:</b> ${e.custom ? esc(e.cue) : e.cue}</p>`,
       btns:[{label:'Got it', primary:true}]});
@@ -7080,6 +7133,7 @@ const A = {
     if (ms.length){ st.focus = 'custom'; st.muscles = ms; } else { st.focus = 'full'; st.muscles = []; }
     if (S.draft && !S.draft.boss) generate(S.draft.rank); else { save(); render(); }
   },
+  fightequip: d => fightEquip(d.v),
   equip: d => { S.settings.equip = d.v; if (S.draft && S.draft.rival) generateRival(S.draft.rival.i); else if (S.draft && S.draft.boss) generateBoss(S.draft.boss.stat, S.draft.boss.lv); else if (S.draft) generate(S.draft.rank); else { save(); render(); } },
   gen: d => { if (!onVacation()) generate(d.r); },
   swap: d => {
