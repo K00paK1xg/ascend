@@ -327,7 +327,7 @@ const SHOP = [
    desc:'+30 seconds of rest between sets for one boss fight. Used up when the fight starts.', where:'Use it from a boss preview.'}
 ];
 // Bonus caps: all gear, sets, pets and rings together. Consumables are one-time and sit outside the cap.
-const APP_VERSION = '3.56.0';
+const APP_VERSION = '3.57.0';
 const XP_CAP = 30, GOLD_CAP = 40, REST_CAP = 40;
 const MYTHIC_LV = 100;
 const SHOPM = {}; SHOP.forEach(i => SHOPM[i.id] = i);
@@ -1135,7 +1135,7 @@ function startGate(warm, warmIds){
   const dmg = d.boss ? bossDmg(d.boss.stat) : 0;
   S.workout = {rank:d.rank, focus:d.focus, muscles:d.muscles || null, planName:d.planName || null, rival:d.rival || null, practice:!!d.practice || (!d.boss && !d.rival && workFactor(d) === 0), idx:0, started:Date.now(), boss:d.boss || null, dmg,
     items: d.boss ? d.items.map(it => Object.assign({}, it, {target: applyDmg(it, dmg)})) : d.items,
-    rest: d.boss ? bossRest() + gearFX().rest + (d.salts ? 30 : 0) : S.settings.rest, warm: warm ? {i:0, list:warmIds || buildWarm(d.items)} : null,
+    rest: d.boss ? bossRest() + gearFX().rest + (d.salts ? 30 : 0) : d.rival ? rivalRest() : S.settings.rest, restAuto: !d.boss && !d.rival && restAuto(), warm: warm ? {i:0, list:warmIds || buildWarm(d.items)} : null,
     elixir: !d.boss && !!d.elixir && (S.p.items.elixir || 0) > 0, charm: !!d.boss && !!d.charm && (S.p.items.charm || 0) > 0};
   if (d.boss && d.salts && (S.p.items.salts || 0) > 0){ S.p.items.salts--; log('potion', 'Used Smelling Salts (+30s boss rest)', 0); }
   if (d.boss) S.workout.rel = {left:relRules(d.boss.lv).slow, lost:false, from:null, first:true};
@@ -1152,6 +1152,7 @@ function completeSet(){
   const it = w.items[w.idx];
   if (T && T.kind === 'work') it.held = Math.max(it.held || 0, clamp(T.total - Math.max(0, T.endAt - Date.now())/1000, 0, T.total));
   relCheck(w, it);
+  const was = w.idx;
   it.done = Math.min(it.sets, it.done + 1);
   w.lastHit = Date.now(); w.saved = null;
   T = null;
@@ -1161,7 +1162,8 @@ function completeSet(){
     rivalFall(w, it); w.idx = n;
     w.ask = liftAsks(w, it) ? w.items.indexOf(it) : null;
   }
-  const rest = w.rest || S.settings.rest;
+  const nx = w.items[w.idx], setup = w.idx !== was ? setupOf(nx) : 0, rest = restOf(w, it) + setup;
+  w.setup = setup;
   T = {kind:'rest', endAt:Date.now() + rest*1000, total:rest};
   save(); render();
 }
@@ -1440,7 +1442,34 @@ function bossConfig(lv){
   const R = RANKS[pr+1], g = GATE[R];
   return {rank:R, splus:false, n:g.n + (final ? 1 : 0), sets:g.sets + 1, diff:g.diff, vol:g.vol, fin: final ? 90 : 60};
 }
-function bossRest(){ return Math.max(15, Math.round(S.settings.rest*0.75/5)*5); }
+/* ---------- rest times ---------- */
+const REST_CHIPS = [30,45,60,90,120,150,180,210,240], REST_BOSS = REST_CHIPS.filter(x => x <= 180);   // 3:00 has always been the most a boss allows before gear
+const restTxt = x => fmtRest(x);
+function bossRest(){ const v = +S.settings.brest; return REST_BOSS.includes(v) ? v : Math.max(15, Math.round(S.settings.rest*0.75/5)*5); }
+const rivalRest = () => REST_CHIPS.includes(+S.settings.rrest) ? +S.settings.rrest : S.settings.rest;
+// Suggested rest for a weighted lift: heavier sets and bigger lifts need longer. (Reviews and the NSCA suggest about 2 to 5 minutes for heavy and
+// multi-joint lifts, and about 1 to 1.5 for small ones. Kept at the short end so a Gate doesn't drag.)
+function liftRest(it){
+  const e = EXM[it.id]; if (!e || !liftKind(e) || it.fin) return 0;
+  const i = it.target <= 8 ? 0 : it.target <= 12 ? 1 : 2, big = LIFT[e.id] && LIFT[e.id][0] === 'bar' && e.group === 'lower' && e.m.length > 1;
+  return (big ? [180,150,120] : e.m.length > 1 ? [150,120,90] : [90,60,60])[i];
+}
+const restAuto = () => !!S.settings.restAuto && liftOn();
+const restOf = (w, it) => (w.restAuto && !w.boss && !w.rival && liftRest(it)) || w.rest || S.settings.rest;
+// Moving to a new exercise takes time: walking over, loading plates, setting a seat. Added to the rest before its first set.
+const SETUP_CHIPS = [0,30,60,90,120], setupGym = () => SETUP_CHIPS.includes(S.settings.setup) ? S.settings.setup : 60;
+const setupOf = it => { const e = EXM[it.id], g = setupGym(); return !e || e.eq === 'bw' || !g ? 0 : e.eq === 'db' ? 15 : g; };
+const relSetup = it => Math.min(60, setupOf(it));   // the Relentless window allows up to a minute of it
+const restChips = () => `<div class="chips">${liftOn() ? `<button class="chip ${restAuto() ? 'on' : ''}" data-a="restauto">Auto</button>` : ''}${REST_CHIPS.map(x => `<button class="chip ${!restAuto() && S.settings.rest === x ? 'on' : ''}" data-a="rest" data-s="${x}">${restTxt(x)}</button>`).join('')}</div>${restAuto() ? `<div class="splitinfo"><b>Auto:</b> each weighted lift gets its suggested rest, from 1:00 for small lifts to 3:00 for heavy barbell leg lifts. Other moves use ${restTxt(S.settings.rest)}.</div>` : ''}`;
+const setupChips = () => `<label>Time to set up gym equipment</label><div class="chips">${SETUP_CHIPS.map(x => `<button class="chip ${setupGym() === x ? 'on' : ''}" data-a="setup" data-v="${x}">${x ? restTxt(x) : 'None'}</button>`).join('')}</div><div class="splitinfo">Added to your rest when the next exercise is a different one, so you can walk over and load it. Dumbbells add 15s. Skip it any time.</div>`;
+function fightRestRow(d){
+  const k = d.boss ? 'brest' : 'rrest', L = d.boss ? REST_BOSS : REST_CHIPS, set = L.includes(+S.settings[k]), now = d.boss ? bossRest() : rivalRest(), gear = d.boss ? gearFX().rest + (d.salts ? 30 : 0) : 0;
+  const dft = d.boss ? Math.max(15, Math.round(S.settings.rest*0.75/5)*5) : S.settings.rest;
+  const need = liftOn() ? Math.max(0, ...d.items.map(liftRest)) : 0, use = need ? L.find(x => x + gear >= need) || L[L.length-1] : 0;
+  return `<div style="margin:10px 0"><div class="muted" style="font-size:12px;margin-bottom:5px">Rest between sets</div><div class="chips"><button class="chip ${set ? '' : 'on'}" data-a="fightrest" data-v="0">Default ${restTxt(dft)}</button>${L.map(x => `<button class="chip ${set && now === x ? 'on' : ''}" data-a="fightrest" data-v="${x}">${restTxt(x)}</button>`).join('')}</div>
+    ${gear ? `<p class="muted" style="font-size:12px;margin:6px 0 0">Your gear${d.salts ? ' and salts add' : ' adds'} ${gear}s, so you get ${restTxt(now + gear)}.</p>` : ''}
+    ${need ? now + gear >= need ? '<p style="font-size:12px;margin:6px 0 0;color:var(--good)">✓ Enough rest for the weights in this fight.</p>' : use > now ? `<div class="row between" style="gap:10px;margin-top:8px"><span style="font-size:13px">The biggest lift here does best with about <b>${restTxt(need)}</b>.</span><button class="sm" style="white-space:nowrap;flex:none" data-a="fightrest" data-v="${use}">Use ${restTxt(use)}</button></div>` : '' : ''}</div>`;
+}
 function bossRewards(lv){ const pr = rankIdx(S.p.level), m = lv === 100 ? 2 : 1, fx = gearFX(); return {xp:Math.round(xpNeeded(S.p.level)*0.9*m*(1 + (fx.xp + fx.bossxp)/100)), gold:Math.round((pr >= 5 ? 500 : 150 + 50*pr)*m*(1 + fx.gold/100))}; }
 const bossLabel = b => `${b.splus?'S+ ':''}${bossAt(b.lv).name}`;
 /* ---------- Relentless: a small gold bonus for keeping up with the boss ---------- */
@@ -1490,7 +1519,7 @@ function relSetSecs(it){   // time allowed for the set itself
 function relCheck(w, it){   // called as each boss set is finished
   const R = w.rel; if (!w.boss || !R) return;
   const now = Date.now();
-  if (R.from != null && !R.lost && (now - R.from)/1000 > (R.first ? 0 : w.rest) + relSetSecs(it) + relRules(w.boss.lv).buf){ if (R.left > 0) R.left--; else R.lost = true; }
+  if (R.from != null && !R.lost && (now - R.from)/1000 > (R.first ? relSetup(it) : w.rest + Math.min(60, w.setup || 0)) + relSetSecs(it) + relRules(w.boss.lv).buf){ if (R.left > 0) R.left--; else R.lost = true; }
   R.from = now; R.first = false;
 }
 const relStatus = R => R.lost ? '<span class="muted">Relentless bonus missed</span>' : `<b style="color:var(--gold)">⚡ Relentless</b> <span class="muted">· ${R.left ? `${R.left} slow set${R.left > 1 ? 's' : ''} left` : 'no slow sets left'}</span>`;
@@ -1502,9 +1531,10 @@ function relInfo(){
     <p>Each set has a time window that includes your rest:</p>
     <div class="exi"><div class="grow">Rest</div><b>${rest}s</b></div>
     <div class="exi"><div class="grow">${esc(e.name)}<div class="muted" style="font-size:12px">${it.fin || e.unit === 'sec' ? 'the full time' : `${REL_REP}s for each rep${/per side/i.test(e.cue || '') ? ', both sides' : ''}`}${e.eq !== 'bw' ? `, plus ${REL_GEAR}s to set up the weight` : ''}</div></div><b>${set}s</b></div>
-    <div class="exi"><div class="grow">Setup time</div><b>${Q.buf}s</b></div>
+    <div class="exi"><div class="grow">Extra time</div><b>${Q.buf}s</b></div>
+    ${items.some(x => relSetup(x)) ? `<div class="exi"><div class="grow">First set of a new exercise<div class="muted" style="font-size:12px">time to get to the equipment</div></div><b>+${Math.max(...items.map(relSetup))}s</b></div>` : ''}
     <div class="exi"><div class="grow"><b>Finish the set within</b></div><b style="color:var(--glow)">${fmtTime(tot)}</b></div>
-    <p>You can go over <b>${Q.slow === 1 ? 'once' : Q.slow + ' times'}</b> against this boss and still get the bonus. Higher-level bosses allow less setup time and fewer slow sets.</p>
+    <p>You can go over <b>${Q.slow === 1 ? 'once' : Q.slow + ' times'}</b> against this boss and still get the bonus. Higher-level bosses allow less extra time and fewer slow sets.</p>
     <p>Winning with it also gives that boss a <b style="color:var(--gold)">gold border</b> in the Boss Codex. If you beat a boss without it, tap that boss in the Codex to try again.</p>
     <p class="muted" style="font-size:13px">Missing it never costs you the fight, your key or your normal rewards. There's no need to rush: good form comes first. Armor, shields and Smelling Salts add rest, which makes every window longer. The full-body warm-up isn't timed.</p>`, btns:[{label:'Got it', primary:true}]});
 }
@@ -1804,13 +1834,13 @@ function journalPlay(k, id){
 /* ================= THE REAL ONES (rival gang) ================= */
 const RIV = {
   arder:{n:'Arder', t:'The True Fed', c:'#4ade80', stat:'AGI', wn:'Match Point', w:'r_racket', bio:'Fast feet, faster mouth. Has never once admitted a ball was in.',
-    av:{skin:4, hair:'short', hairC:1, mouth:'smirk', eyes:'calm', eyeC:0, brows:'thick', nose:'wide', fh:'stache', mark:'stubble', jaw:1, top:'track', topC:4, bottom:'shorts', pantsC:0, shoeC:1, head:'headband', weapon:'r_racket', aura:'verdant'}, ph:{up:5, lo:5, core:3, agi:3}},
+    av:{skin:4, hair:'messy', hairC:1, mouth:'smirk', eyes:'intense', eyeC:0, brows:'strong', nose:'pointed', fh:'goatee', mark:'stubble', jaw:2, top:'tank', topC:4, bottom:'trackp', pantsC:0, shoe:'runner', shoeC:1, head:'headband', weapon:'r_racket', aura:'verdant'}, ph:{up:5, lo:1, core:4, agi:4}},
   skippy:{n:'Skippy', t:'The Walking Inferno', c:'#fb923c', stat:'STR', wn:'Cinder Maul', w:'r_maul', bio:'Hits like a furnace door. Laughs the whole time.',
-    av:{skin:5, hair:'spiky', hairC:13, mouth:'grin', eyes:'cat', eyeC:7, brows:'angled', mark:'bandage', top:'tank', topC:0, pantsC:7, shoeC:0, weapon:'r_maul', aura:'ember'}, ph:{up:5, lo:4, core:3, agi:1}},
+    av:{skin:9, hair:'flare', hairC:13, mouth:'grin', eyes:'intense', burn:1, eyeC:7, brows:'strong', nose:'pointed', mark:'bandage', jaw:2, top:'tank', topC:0, bottom:'cargo', pantsC:7, shoe:'boots', shoeC:0, weapon:'r_maul', aura:'ember'}, ph:{up:6, lo:2, core:4, agi:3}},
   taxar:{n:'Taxar', t:'The Debt Collector', c:'#facc15', stat:'VIT', wn:'Final Notice', w:'r_stamp', bio:'Patient, polite, and always counting. He outlasts everyone.',
-    av:{skin:2, hair:'buzz', hairC:6, mouth:'frown', eyes:'calm', brows:'thick', nose:'wide', fh:'beard', jaw:1, top:'jacket', topC:0, pantsC:0, weapon:'r_stamp', aura:'golden', acc:'shades'}, ph:{up:6, lo:5, core:4, agi:0}},
+    av:{skin:2, hair:'slick', hairC:6, mouth:'determined', eyes:'intense', eyeC:7, burn:'#ffc21a', brows:'strong', nose:'pointed', fh:'beard', jaw:2, top:'suit', topC:0, tie:'#d4a017', pantsC:0, cape:'boss', weapon:'r_stamp', aura:'golden'}, ph:{up:7, lo:2, core:4, agi:2}},
   kalcifer:{n:'Kalcifer', t:'The Hollow King', c:'#c4b5fd', stat:null, wn:'The Hollow Crown', w:'r_hollow', bio:'Leads The Real Ones. Studies your weakest stat before he says a word.',
-    av:{skin:0, hair:'long', hairC:7, mouth:'smirk', eyes:'glow', eyeC:5, brows:'angled', top:'tee', topC:0, pantsC:0, armor:'void', head:'horns', cape:'vcloak', weapon:'r_hollow', aura:'abyss'}, ph:{up:4, lo:4, core:4, agi:4}}
+    av:{skin:0, hair:'swept', hairC:7, mouth:'neutral', eyes:'intense', eyeC:5, burn:'#a855f7', brows:'angled', nose:'pointed', jaw:3, top:'compress', topC:0, pantsC:0, shoe:'boots', armor:'hollow', head:'hollow', cape:'hollow', collar:'#241447', weapon:'r_hollow', aura:'abyss'}, ph:{up:6, lo:2, core:4, agi:4}}
 };
 const RIV_IDS = ['arder','skippy','taxar','kalcifer'];
 // Two meetings per rank, then one last battle with each of them in S-Rank. None fall on a boss level.
@@ -1851,14 +1881,14 @@ const rvNow = () => { const r = rv(), m = RM[r.n]; return m && Math.max(S.p.peak
 const rvTalk = i => { const m = RM[i]; if (m.last) return RV_LAST[m.who]; const L = RV_TALK[m.who]; return L[Math.min(L.length-1, rv().w[m.who] || 0)]; };
 // They train too: each rival looks stronger as the ranks go by. 0 = E-D, 1 = C-B (their real weapon appears), 2 = A, 3 = S (full power).
 const RV_LOOK = {
-  arder:[{ph:{up:0, lo:1, core:0, agi:1}, av:{hair:'messy', fh:'mustache', mark:'none', brows:'normal', mouth:'smirk', top:'tee', topC:4, head:null, weapon:'r_racket0', aura:null}},
-    {ph:{up:2, lo:3, core:1, agi:2}, av:{mark:'none', top:'tee', topC:4, aura:null}}, {ph:{up:4, lo:4, core:2, agi:3}, av:{aura:null}}, {}],
-  skippy:[{ph:{up:0, lo:0, core:0, agi:0}, av:{hair:'messy', eyes:'round', brows:'normal', mark:'none', top:'hoodie', topC:9, bottom:'joggers', pantsC:1, weapon:'r_maul0', aura:null}},
-    {ph:{up:2, lo:2, core:1, agi:1}, av:{eyes:'round', mark:'none', top:'tee', topC:0, aura:null}}, {ph:{up:4, lo:3, core:2, agi:1}, av:{aura:null}}, {}],
-  taxar:[{ph:{up:0, lo:0, core:0, agi:0}, av:{hair:'sidepart', fh:'mustache', brows:'normal', mouth:'neutral', top:'vneck', topC:1, acc:'glasses', weapon:'r_stamp0', aura:null}},
-    {ph:{up:3, lo:2, core:1, agi:0}, av:{fh:'goatee', acc:'shades', aura:null}}, {ph:{up:5, lo:4, core:3, agi:0}, av:{aura:null}}, {}],
-  kalcifer:[{ph:{up:0, lo:0, core:0, agi:1}, av:{eyes:'sharp', mouth:'neutral', top:'hoodie', armor:null, head:null, cape:null, weapon:'r_hollow0', aura:null}},
-    {ph:{up:2, lo:2, core:2, agi:2}, av:{eyes:'sharp', armor:'leather', head:'horns', cape:'tattered', aura:null}}, {ph:{up:3, lo:3, core:3, agi:3}, av:{cape:'tattered', aura:null}}, {}]
+  arder:[{ph:{up:0, lo:1, core:0, agi:1}, av:{fh:'mustache', mark:'none', eyes:'calm', brows:'normal', nose:'wide', jaw:1, mouth:'smirk', top:'tee', topC:4, bottom:'shorts', shoe:'sneaker', head:null, weapon:'r_racket0', aura:null}},
+    {ph:{up:2, lo:1, core:2, agi:3}, av:{fh:'mustache', mark:'none', eyes:'calm', brows:'thick', top:'tee', topC:4, bottom:'shorts', aura:null}}, {ph:{up:4, lo:1, core:3, agi:4}, av:{top:'compress', aura:null}}, {}],
+  skippy:[{ph:{up:1, lo:0, core:0, agi:1}, av:{hair:'fade', burn:0, brows:'thick', mouth:'smirk', mark:'none', top:'hoodie', topC:9, bottom:'joggers', pantsC:1, shoe:'hightop', weapon:'r_maul0', aura:null}},
+    {ph:{up:3, lo:1, core:2, agi:2}, av:{hair:'spiky', burn:0, top:'shoodie', topC:0, aura:null}}, {ph:{up:5, lo:2, core:3, agi:2}, av:{hair:'spiky', burn:0, aura:null}}, {}],
+  taxar:[{ph:{up:1, lo:0, core:0, agi:1}, av:{hair:'sidepart', fh:'stache', burn:0, brows:'thick', mouth:'neutral', top:'buttonup', topC:1, acc:'glasses', cape:null, weapon:'r_stamp0', aura:null}},
+    {ph:{up:4, lo:1, core:2, agi:2}, av:{fh:'goatee', burn:0, tie:'#b91c1c', acc:'shades', cape:null, aura:null}}, {ph:{up:6, lo:1, core:3, agi:2}, av:{burn:0, tie:'#b91c1c', acc:'shades', aura:null}}, {}],
+  kalcifer:[{ph:{up:1, lo:0, core:1, agi:3}, av:{burn:0, top:'buttonup', armor:null, head:null, cape:null, collar:null, weapon:'r_hollow0', aura:null}},
+    {ph:{up:3, lo:1, core:3, agi:3}, av:{burn:0, mouth:'smirk', armor:'court', head:'silver', cape:'court', collar:null, aura:null}}, {ph:{up:5, lo:1, core:4, agi:4}, av:{burn:0, mouth:'smirk', armor:'void', head:'spire', cape:'hollow', collar:null, aura:null}}, {}]
 };
 const RV_OLD = {arder:'a taped-up wooden racket', skippy:'a wooden mallet', taxar:'a rubber stamp', kalcifer:'a broken sword'};
 const RV_DEBUT = {4:['arder','And I brought something this time. {n}, meet Match Point.'], 5:['skippy','It\'s called Cinder Maul! It\'s on FIRE! On PURPOSE!'], 6:['taxar','You\'ll have noticed the new stamp. I call it Final Notice.'], 7:['kalcifer','The broken blade is gone. I forged this from what was left. The Hollow Crown.']};
@@ -1933,8 +1963,8 @@ function rivalPreview(d){
   return `<div class="panel sys" style="border-color:${R.c}88">
     ${m.finale ? `<div class="center"><div class="h" style="margin:0;color:#ff5d73">The final battle</div>${rvStage(RIV_IDS, null, ['arder','skippy','taxar'])}<b style="font-size:19px">The Real Ones</b></div>`
       : `<div class="row" style="gap:12px"><div style="flex:none">${avatarSVG(rvAv(m.who), 150)}</div><div class="grow"><div class="h" style="margin:0;color:${R.c}">Rival · Lv ${m.lv}</div><b style="font-size:20px">${R.n}</b><div style="font-weight:600">${R.t}</div><div class="muted" style="font-size:12px;margin-top:4px">${F.label} form · targets ${d.rival.stat}<br>Wields ${rvTier(m.who) ? R.wn : RV_OLD[m.who]}</div></div></div>`}
-    <div class="kpi" style="margin:10px 0"><div><span class="muted">Rules</span><b style="font-size:14px;font-weight:600">${d.items.reduce((a, i) => a + i.sets, 0)} sets · ${S.settings.rest}s rest</b></div><div><span class="muted">Rewards</span><b style="font-size:14px;font-weight:600;color:var(--gold)">+${rw.xp} XP · +${rw.gold}g · +1 ${d.rival.stat}</b></div></div>
-    ${fightEquipRow(d)}
+    <div class="kpi" style="margin:10px 0"><div><span class="muted">Rules</span><b style="font-size:14px;font-weight:600">${d.items.reduce((a, i) => a + i.sets, 0)} sets · ${restTxt(rivalRest())} rest</b></div><div><span class="muted">Rewards</span><b style="font-size:14px;font-weight:600;color:var(--gold)">+${rw.xp} XP · +${rw.gold}g · +1 ${d.rival.stat}</b></div></div>
+    ${fightEquipRow(d)}${fightRestRow(d)}
     ${m.last ? `<p style="font-size:13px;margin:0 0 8px">Win to claim <b style="color:${R.c}">${R.wn}</b></p>` : ''}
     ${d.items.map((it, i) => { const e = EXM[it.id], h = m.finale && it.r !== prev ? `<div class="gshead" style="color:${RIV[it.r].c}"><span>${RIV[it.r].n}</span></div>` : ''; prev = it.r; return h + `<div class="exi"><div class="grow" style="min-width:0"><b>${esc(e.name)}</b><div class="muted">${it.fin ? `<span class="finale">Final phase</span> · ${it.target} s all-out` : `${it.sets} × ${amountText(e.unit, it.target)}`}</div></div><button class="sm howbtn" data-a="howto" data-id="${e.id}" aria-label="How to do ${esc(e.name)}">?</button><button class="sm" data-a="pickslot" data-i="${i}" aria-label="Choose exercise">✎</button><button class="sm" data-a="swap" data-i="${i}" aria-label="Swap exercise">⇄</button></div>`; }).join('')}
     <p class="muted" style="font-size:12px;margin:10px 0 0">No key needed. Walk away any time: it costs nothing and doesn't count as a boss retreat.</p>
@@ -1945,7 +1975,7 @@ function rivalHead(w, done, total){
   const t = mine.reduce((a, x) => a + x.sets, 0), d = mine.reduce((a, x) => a + x.done, 0), hp = Math.round(100*(1 - d/t)), down = RIV_IDS.filter(id => { const L = w.items.filter(x => x.r === id); return L.length && L.every(x => x.done >= x.sets); });
   return `${m.finale ? rvStrip(RIV_IDS, who, down) : ''}<div class="row" style="gap:12px;margin-bottom:12px">${m.finale ? '' : `<div class="bossport ${hit ? 'hit' : ''}" style="--rc:${R.c}"><div class="rvport">${rvFace(who)}</div>${hit ? `<div class="dmg">−${Math.round(100/t)}</div>` : ''}</div>`}
     <div class="grow"><div class="row between"><b style="color:${R.c}">${R.n} <span class="muted" style="font-weight:400;font-size:12px">${R.t}</span></b><span class="muted num">HP ${hp}%</span></div>
-    <div class="bar hp" style="margin-top:6px;height:12px"><i style="width:${hp}%"></i></div><div class="muted" style="font-size:12px;margin-top:5px">${m.finale ? 'The final battle' : 'Rival fight'} · ${w.rest}s rest · ${done}/${total} hits</div></div></div>`;
+    <div class="bar hp" style="margin-top:6px;height:12px"><i style="width:${hp}%"></i></div><div class="muted" style="font-size:12px;margin-top:5px">${m.finale ? 'The final battle' : 'Rival fight'} · ${restTxt(w.rest)} rest · ${done}/${total} hits</div></div></div>`;
 }
 function rivalSwap(dr, i, by){ const it = dr.items[i]; it.r = by; if (dr.rival && RM[dr.rival.i].finale && by !== 'kalcifer') it.sets = Math.min(it.sets, 3); }
 function rivalFall(w, it){   // finale: each rival says something as they go down
@@ -2357,10 +2387,10 @@ const AV_OPTS = {
   g:    [['m','Male'],['f','Female']],
   hair: [['short','Short'],['sidepart','Side part'],['spiky','Spiky'],['messy','Messy'],['pixie','Pixie'],['curly','Curly'],['afro','Afro'],['mohawk','Mohawk'],['buzz','Buzz cut'],
          ['long','Long'],['wavy','Wavy'],['ponytail','Ponytail'],['twintails','Twin tails'],['bun','Bun'],['braid','Braid'],['locs','Locs'],['bob','Bob'],['bald','Bald'],
-         ['fade','Fade'],['undercut','Undercut'],['slick','Slicked back'],['pomp','Pompadour'],['curtains','Curtains'],['bowl','Bowl cut'],['flattop','Flat top'],['fringe','Side fringe'],['flare','Flare'],['cornrows','Cornrows'],['twists','Twists'],['topknot','Top knot'],['wolf','Wolf cut'],['hime','Straight bangs'],['longcurl','Long curls'],['highpony','High ponytail'],['spacebuns','Space buns'],['twobraids','Two braids']],
+         ['fade','Fade'],['undercut','Undercut'],['slick','Slicked back'],['pomp','Pompadour'],['curtains','Curtains'],['bowl','Bowl cut'],['flattop','Flat top'],['fringe','Side fringe'],['flare','Flare'],['cornrows','Cornrows'],['twists','Twists'],['topknot','Top knot'],['wolf','Wolf cut'],['hime','Straight bangs'],['longcurl','Long curls'],['highpony','High ponytail'],['spacebuns','Space buns'],['twobraids','Two braids'],['swept','Long, swept back']],
   hairS:[['none','None'],['tips','Tips'],['streak','Streak'],['split','Half and half']],
-  eyes: [['round','Round'],['sharp','Sharp'],['calm','Calm'],['wide','Wide'],['cat','Cat'],['lashes','Lashes'],['happy','Happy'],['glow','Glowing'],['sleepy','Sleepy'],['gentle','Gentle'],['narrow','Narrow'],['sparkle','Sparkle'],['wink','Wink'],['odd','Two colors']],
-  brows:[['normal','Normal'],['thick','Thick'],['angled','Fierce'],['thin','Thin'],['arched','Arched'],['worried','Worried'],['none','None'],['flat','Straight'],['slit','Slit'],['short','Short']],
+  eyes: [['round','Round'],['sharp','Sharp'],['calm','Calm'],['wide','Wide'],['cat','Cat'],['lashes','Lashes'],['happy','Happy'],['glow','Glowing'],['sleepy','Sleepy'],['gentle','Gentle'],['narrow','Narrow'],['sparkle','Sparkle'],['wink','Wink'],['odd','Two colors'],['intense','Intense']],
+  brows:[['normal','Normal'],['thick','Thick'],['angled','Fierce'],['thin','Thin'],['arched','Arched'],['worried','Worried'],['none','None'],['flat','Straight'],['slit','Slit'],['short','Short'],['strong','Strong']],
   nose: [['small','Small'],['button','Button'],['pointed','Pointed'],['wide','Wide'],['long','Long'],['upturned','Upturned'],['none','None'],['round','Round'],['flat','Flat'],['hook','Curved']],
   mouth:[['smile','Smile'],['neutral','Neutral'],['grin','Grin'],['smirk','Smirk'],['determined','Determined'],['open','Laugh'],['frown','Frown'],['tongue','Tongue out'],['fangs','Fangs'],['surprised','Surprised'],['teeth','Gritted teeth'],['lips','Full lips'],['pout','Pout'],['catm','Cat smile'],['whistle','Whistle'],['gum','Bubble gum']],
   fh:   [['none','None'],['mustache','Mustache'],['goatee','Goatee'],['chinstrap','Chinstrap'],['beard','Full beard'],['stache','Thick mustache'],['handlebar','Handlebar'],['soul','Soul patch'],['chops','Mutton chops'],['longbeard','Long beard']],
@@ -2495,6 +2525,7 @@ function defaultAvatar(g){
   return {g, skin:2, hair:g==='f'?'long':'short', hairC:1, eyes:'round', eyeC:1, brows:'normal', nose:'small', mouth:'smile', mark:'none',
     fh:'none', acc:'none', top:'tee', topC:3, pantsC:0, bottom:'pants', shoeC:0, shoe:'sneaker', hat:'none', hatC:2, hairS:'none', hairC2:4, armor:null, weapon:null, cape:null, aura:null, head:null, shield:null, ring:null, amulet:null, pet:null};
 }
+function blend(a, b, t){ const p = h => [1,3,5].map(i => parseInt(h.slice(i, i+2), 16)), x = p(a), y = p(b); return '#' + x.map((v, i) => Math.round(v + (y[i]-v)*t).toString(16).padStart(2, '0')).join(''); }
 function shade(hex, amt){
   const n = parseInt(hex.slice(1), 16), ch = [n>>16, n>>8&255, n&255];
   const f = v => Math.round(clamp(amt < 0 ? v*(1+amt) : v + (255-v)*amt, 0, 255));
@@ -2506,6 +2537,8 @@ const ARMOR_STYLE = {
   steel:  {base:'#d9e0e8', dark:'#7d8996', trim:'#a8b3bf', metal:true, paul:'round', bracer:true, greave:true, faulds:true, ridge:true},
   knight: {base:'#d9e0e8', dark:'#7d8996', trim:'#e0b040', metal:true, paul:'round', bracer:true, greave:true, faulds:true, tabard:'#1d4ed8'},
   dragon: {base:'#a11d1d', dark:'#560d0d', trim:'#e0a526', paul:'spike', bracer:true, greave:true, faulds:true, pattern:'scale'},
+  court:  {base:'#2b2446', dark:'#110d1f', trim:'#cbd3e6', paul:'round', bracer:true, sash:'#6d28d9'},   // Kalcifer only
+  hollow: {base:'#1d1536', dark:'#07050f', trim:'#e4d8ff', metal:true, paul:'spike', bracer:true, greave:true, faulds:true, glow:true, core:'#ffffff', gc:'#a855f7', tabard:'#4c1d95'},   // Kalcifer only
   void:   {base:'#2a1a4a', dark:'#0d0820', trim:'#b26bff', metal:true, paul:'spike', bracer:true, greave:true, faulds:true, glow:true},
   padded: {base:'#cdb88e', dark:'#7d6a45', trim:'#5a4a2f', paul:'small', stitch:true, pattern:'quilt'},
   scale:  {base:'#b07a3a', dark:'#6b4520', trim:'#e0b040', paul:'round', pattern:'scale', bracer:true},
@@ -2583,7 +2616,7 @@ function avatarSVG(av, h, opt){
   } else if (av.cape){
     const C = {crimson:['#b91c1c','#7f1010','#7f1010'], royal:['#1e3a8a','#122458','#e0b040'], vcloak:['#170d2b','#07040f','#b26bff'], wolfpelt:['#64748b','#334155','#7dd3fc'],
       threshold:['#12403d','#071f1e','#2dd4bf'], ascmantle:['#f8fafc','#bae6fd','#ffd166'], unbroken:['#1e3a5f','#0f172a','#e2e8f0'],
-      traveler:['#7c5a3a','#4e3822','#3a2a18'], tattered:['#57534e','#3f3b37','#292524'], forest:['#166534','#0f3d21','#a3b86c'], sky:['#38bdf8','#0c6a96','#e0f2fe'],
+      traveler:['#7c5a3a','#4e3822','#3a2a18'], boss:['#10141f','#04060b','#facc15'], court:['#2b2446','#0f0b1c','#cbd3e6'], hollow:['#241447','#07040f','#c9a6ff'], tattered:['#57534e','#3f3b37','#292524'], forest:['#166534','#0f3d21','#a3b86c'], sky:['#38bdf8','#0c6a96','#e0f2fe'],
       shadow:['#111827','#030712','#4b5563'], emerald:['#047857','#064e3b','#e0b040'], phoenix:['#ea580c','#9a3412','#fbbf24'], frostcape:['#a5f3fc','#0e7490','#ecfeff'], solarcape:['#fde68a','#b45309','#fff7d6']}[av.cape] || ['#444','#222','#666'];
     const cp = `M${100-sw+2},138 Q100,130 ${100+sw-2},138 L${100+sw+24},270 Q100,284 ${100-sw-24},270 Z`;
     capeB = `<path d="${cp}" fill="${C[0]}" stroke="${C[2]}" stroke-width="3"/><path d="M100,150 L100,276 M${100-18},150 L${100-34},272 M${100+18},150 L${100+34},272" stroke="${C[1]}" stroke-width="3" opacity=".6"/>`;
@@ -2637,6 +2670,7 @@ function avatarSVG(av, h, opt){
     highpony:{b:'M92,36 Q102,6 132,18 Q164,40 156,112 Q152,136 141,148 Q144,100 129,64 Q116,46 100,46Z', f:'M62,88 Q58,40 100,33 Q142,40 138,88 Q134,62 118,54 Q100,48 82,54 Q66,62 62,88Z', hp:true},
     spacebuns:{f:'M62,90 Q58,40 100,34 Q142,40 138,90 Q134,76 130,70 L112,72 L104,58 L96,72 L70,70 Q66,76 62,90Z', buns2:true},
     twobraids:{f:'M62,96 Q58,40 100,34 Q142,40 138,96 Q134,72 118,62 Q106,58 100,50 Q94,58 82,62 Q66,72 62,96Z', braids2:true, ln:'M100,50 L100,36'},
+    swept:   {b:'M58,84 Q52,34 100,29 Q148,34 142,84 Q145,130 155,178 Q142,192 128,186 L72,186 Q58,192 45,178 Q55,130 58,84Z', f:'M62,90 Q56,36 100,29 Q144,36 138,90 Q140,112 133,130 Q132,106 130,84 Q128,68 118,61 Q109,56 101,63 Q92,55 82,60 Q75,64 73,72 Q70,84 68,106 Q68,120 66,130 Q59,110 62,90Z', ln:'M101,61 Q95,46 97,33 M87,57 Q80,47 83,38 M113,57 Q113,44 108,33 M123,63 Q126,50 120,38'},
     bald:   {}
   }[(!av.head && ['cap','backcap','beanie','bucket'].includes(av.hat) && {highpony:'ponytail', flare:'messy', spiky:'messy', flattop:'short', pomp:'short', twists:'short'}[av.hair]) || av.hair] || {};   // big styles lie flat under a hat
   // two-tone hair: a gradient in place of the plain color. Mirrored parts use the flipped one, so half and half stays on its own side.
@@ -2712,7 +2746,7 @@ function avatarSVG(av, h, opt){
     if (av.top === 'varsity') torso += `<path d="M85,132 Q100,148 115,132 L112,128 Q100,140 88,128Z" fill="${cream}" stroke="${tcD}"/><path d="M100,144 L100,203" stroke="${tcD}" stroke-width="1.6"/>${dots([156,169,182,194], cream)}<path d="M${100-hw},203 H${100+hw} V210 H${100-hw}Z" fill="${cream}"/><path d="M${100-hw},206.500 H${100+hw}" stroke="${tcD}" stroke-width="1.8"/><path d="M${100+sw*.32},172 l5,-14 l5,14 m-8,-5 h6" stroke="${cream}" stroke-width="2.8" fill="none" stroke-linejoin="round"/>`;
     if (av.top === 'puffer') torso += `<path d="M82,141 Q100,152 118,141 L116,124 Q100,133 84,124Z" fill="${tcD}" stroke="${OL}"/><path d="M${100-ww-6},158 Q100,166 ${100+ww+6},158 M${100-ww-3},174 Q100,182 ${100+ww+3},174 M${100-ww-3},191 Q100,199 ${100+ww+3},191" stroke="${tcD}" stroke-width="2.4" fill="none"/><path d="M100,130 L100,210" stroke="#e5e7eb" stroke-width="1.8"/>`;
     if (av.top === 'biker') torso += `<path d="M88,132 L103,186 L113,132 Q100,140 88,132Z" fill="${lite}"/><path d="M88,131 L78,146 L88,152 L84,158 L103,188 L97,160Z M113,131 L122,146 L113,152 L117,158 L103,188 L107,160Z" fill="${tcD}" stroke="${OL}" stroke-width="1.2" stroke-linejoin="round"/><path d="M103,186 L98,210 M${100+ww-14},176 l10,-5" stroke="#cbd5e1" stroke-width="2"/><rect x="${100-hw}" y="200" width="${2*hw}" height="7" fill="${tcD}"/><rect x="96" y="199" width="10" height="9" rx="1.5" fill="none" stroke="#cbd5e1" stroke-width="2"/>`;
-    if (av.top === 'suit') torso += `<path d="M87,132 L100,182 L113,132 Q100,140 87,132Z" fill="#fff"/><path d="M96.5,140 h7 l-1.500,6 l3.500,24 l-5.500,8 l-5.500,-8 l3.500,-24Z" fill="${['#b91c1c','#7a1f2b'].includes(tc) ? '#111827' : '#b91c1c'}"/><path d="M88,130 L76,147 L86,151 L83,156 L100,186Z M112,130 L124,147 L114,151 L117,156 L100,186Z" fill="${shade(tc, tc === '#1f2937' ? .14 : -.14)}" stroke="${OL}" stroke-width="1.2" stroke-linejoin="round"/><path d="M100,186 L98,210" stroke="${tcD}" stroke-width="2"/><circle cx="101" cy="193" r="1.8" fill="${tcD}"/><path d="M${100+sw*.45},163 l9,-2" stroke="#fff" stroke-width="3"/>`;
+    if (av.top === 'suit') torso += `<path d="M87,132 L100,182 L113,132 Q100,140 87,132Z" fill="#fff"/><path d="M96.5,140 h7 l-1.500,6 l3.500,24 l-5.500,8 l-5.500,-8 l3.500,-24Z" fill="${av.tie || (['#b91c1c','#7a1f2b'].includes(tc) ? '#111827' : '#b91c1c')}"/><path d="M88,130 L76,147 L86,151 L83,156 L100,186Z M112,130 L124,147 L114,151 L117,156 L100,186Z" fill="${shade(tc, tc === '#1f2937' ? .14 : -.14)}" stroke="${OL}" stroke-width="1.2" stroke-linejoin="round"/><path d="M100,186 L98,210" stroke="${tcD}" stroke-width="2"/><circle cx="101" cy="193" r="1.8" fill="${tcD}"/><path d="M${100+sw*.45},163 l9,-2" stroke="#fff" stroke-width="3"/>`;
     if (av.top === 'tee') torso += `<path d="M86,133 Q100,148 114,133 Q100,138 86,133Z" fill="${skD}"/>`;
     if (av.top === 'compress') torso += `<path d="M88,132 Q100,142 112,132 L112,129 Q100,138 88,129Z" fill="${tcD}"/><path d="M${100-sw+4},146 L${100-ww},190 M${100+sw-4},146 L${100+ww},190" stroke="${shade(tc,.15)}" stroke-width="2" opacity=".6"/>`;
     if (av.top === 'vneck') torso += `<path d="M87,133 L100,156 L113,133 Q100,138 87,133Z" fill="${skD}"/><path d="M87,133 L100,156 L113,133" stroke="${tcD}" stroke-width="2" fill="none"/>`;
@@ -2854,60 +2888,66 @@ function avatarSVG(av, h, opt){
   }
 
   // ---- head ----
-  const headPath = av.jaw ? 'M62,80 Q62,37 100,37 Q138,37 138,80 L137,101 Q136,111 124,122 Q116,129 100,129 Q84,129 76,122 Q64,111 63,101 Z' : 'M63,80 Q63,37 100,37 Q137,37 137,80 Q137,108 119,119 Q100,128 81,119 Q63,108 63,80 Z';
+  const headPath = av.jaw === 3 ? 'M64,78 Q64,37 100,37 Q136,37 136,78 L134.500,98 Q133,106 127,112.500 L114.500,125.500 Q109,129.500 100,129.500 Q91,129.500 85.500,125.500 L73,112.500 Q67,106 65.500,98 Z' : av.jaw === 2 ? 'M63,78 Q63,37 100,37 Q137,37 137,78 L136,99 Q135.500,107 130.500,112.500 L121,122.500 Q116,128 108,128.500 L92,128.500 Q84,128 79,122.500 L69.500,112.500 Q64.500,107 64,99 Z' : av.jaw ? 'M62,80 Q62,37 100,37 Q138,37 138,80 L137,101 Q136,111 124,122 Q116,129 100,129 Q84,129 76,122 Q64,111 63,101 Z' : 'M63,80 Q63,37 100,37 Q137,37 137,80 Q137,108 119,119 Q100,128 81,119 Q63,108 63,80 Z';
   head = `<ellipse cx="63" cy="86" rx="6.5" ry="9.5" fill="${skin}" stroke="${OL}" stroke-width="1.5"/><ellipse cx="137" cy="86" rx="6.5" ry="9.5" fill="${skin}" stroke="${OL}" stroke-width="1.5"/>
     <path d="${headPath}" fill="${skin}" stroke="${OL}" stroke-width="1.8"/>`;
 
   // ---- face ----
+  const bC = typeof av.burn === 'string' ? av.burn : '';
   const eye = (cx, side) => {
     const y = 89, id = `${u}e${side}`;
     let shape, iris = 5.2, out = ''; const ec = av.eyes === 'odd' && side === 'r' ? (EYEC[av.eyeC] === '#2c6fbf' ? '#d6a21e' : '#2c6fbf') : ecL, hs = side === 'l' ? 1 : -1;
     if (av.eyes === 'wink' && side === 'r') return `<path d="M${cx-8},${y-1} Q${cx},${y+6} ${cx+8},${y-1}" stroke="#1a1214" stroke-width="2.8" fill="none" stroke-linecap="round"/>`;
     if (av.eyes === 'happy') return `<path d="M${cx-7.5},${y+2} Q${cx},${y-7} ${cx+7.5},${y+2}" stroke="#1a1214" stroke-width="2.8" fill="none" stroke-linecap="round"/>`;
     if (av.eyes === 'sharp' || av.eyes === 'cat'){
-      const s = side === 'l' ? 1 : -1;
-      shape = av.eyes === 'cat' ? `M${cx-8*s},${y+2} Q${cx-1*s},${y-8} ${cx+9*s},${y-5} Q${cx+2*s},${y+6} ${cx-8*s},${y+2} Z` : `M${cx-8*s},${y+1} Q${cx-1*s},${y-7} ${cx+8.5*s},${y-4} Q${cx+1*s},${y+5.5} ${cx-8*s},${y+1} Z`; iris = av.eyes === 'cat' ? 5.6 : 4.6;
-    } else if (av.eyes === 'narrow'){ shape = `M${cx-9},${y+.5} Q${cx},${y-5.5} ${cx+9},${y+.5} Q${cx},${y+5} ${cx-9},${y+.5}Z`; iris = 4.2; }
-    else if (av.eyes === 'gentle'){ shape = `M${cx-8*hs},${y+3} Q${cx-4*hs},${y-7.5} ${cx+5*hs},${y-6} Q${cx+9*hs},${y-1} ${cx+6*hs},${y+4} Q${cx-1*hs},${y+8.5} ${cx-8*hs},${y+3}Z`; iris = 5.6; }
+      const s = side === 'l' ? -1 : 1, c = av.eyes === 'cat';
+      shape = `M${cx-8*s},${y+2.5} Q${cx-1.5*s},${y-(c?9:7.5)} ${cx+9*s},${y-(c?5:4)} Q${cx+6*s},${y+(c?7:6)} ${cx-1*s},${y+(c?7:6)} Q${cx-6*s},${y+(c?6.500:5.500)} ${cx-8*s},${y+2.5}Z`; iris = c ? 5.6 : 4.8;
+    } else if (av.eyes === 'narrow'){ shape = `M${cx-9},${y+.5} Q${cx},${y-5.5} ${cx+9},${y+.5} Q${cx},${y+7.5} ${cx-9},${y+.5}Z`; iris = 4.4; }
+    else if (av.eyes === 'gentle'){ shape = `M${cx-8*hs},${y+1.5} Q${cx-1.5*hs},${y-11} ${cx+7.5*hs},${y-1} Q${cx+7*hs},${y+7.5} ${cx},${y+7.5} Q${cx-6*hs},${y+7.5} ${cx-8*hs},${y+1.5}Z`; iris = 5.4; }
+    else if (av.eyes === 'intense'){ shape = `M${cx+7.500*hs},${y+2} L${cx-8*hs},${y-2.500} Q${cx-7.500*hs},${y+5} ${cx-1*hs},${y+6.200} Q${cx+5*hs},${y+6} ${cx+7.500*hs},${y+2}Z`; iris = 4.9; }
+    else if (av.eyes === 'sleepy'){ shape = `M${cx-7},${y+.5} H${cx+7} A7,7.5 0 0 1 ${cx-7},${y+.5}Z`; }
+    else if (av.eyes === 'calm'){ shape = `M${cx-6.900},${y-1.5} H${cx+6.900} A7,8 0 1 1 ${cx-6.900},${y-1.5}Z`; }
     else if (av.eyes === 'sparkle'){ shape = `M${cx-8},${y} a8,9 0 1,0 16,0 a8,9 0 1,0 -16,0`; iris = 6.6; }
     else if (av.eyes === 'wide'){ shape = `M${cx-8},${y} a8,9.5 0 1,0 16,0 a8,9.5 0 1,0 -16,0`; iris = 6; }
     else { shape = `M${cx-7},${y} a7,8 0 1,0 14,0 a7,8 0 1,0 -14,0`; }
     defs.push(`<clipPath id="${id}"><path d="${shape}"/></clipPath>`);
     out += `<path d="${shape}" fill="#fff"/>`;
-    if (av.eyes === 'glow') out += `<g clip-path="url(#${id})"><circle cx="${cx}" cy="${y+0.8}" r="${iris+1}" fill="${ec}" filter="url(#${u}gl)"/><circle cx="${cx+1.6}" cy="${y-1.6}" r="1.8" fill="#fff"/>`;
+    if (av.eyes === 'intense' && av.burn) out += `<g clip-path="url(#${id})"><circle cx="${cx}" cy="${y+1}" r="9" fill="${bC || '#ff9a1f'}"/><circle cx="${cx}" cy="${y+1}" r="3.600" fill="${bC ? shade(bC,.6) : '#ffe27a'}"/><circle cx="${cx}" cy="${y+1.300}" r="1.700" fill="${bC ? shade(bC,-.75) : '#7a1206'}"/>`;
+    else if (av.eyes === 'intense') out += `<g clip-path="url(#${id})"><circle cx="${cx}" cy="${y+1}" r="${iris}" fill="${ec}"/><circle cx="${cx}" cy="${y+1}" r="2.100" fill="#0b0b10"/><circle cx="${cx+1.600}" cy="${y}" r="1.100" fill="#fff"/>`;
+    else if (av.eyes === 'glow') out += `<g clip-path="url(#${id})"><circle cx="${cx}" cy="${y+0.8}" r="${iris+1}" fill="${ec}" filter="url(#${u}gl)"/><circle cx="${cx}" cy="${y+.8}" r="3.4" fill="${shade(ec,.45)}"/><circle cx="${cx}" cy="${y+.8}" r="1.7" fill="${shade(ec,.8)}"/><circle cx="${cx+1.6}" cy="${y-1.6}" r="1.8" fill="#fff"/>`;
     else if (av.eyes === 'cat') out += `<g clip-path="url(#${id})"><circle cx="${cx}" cy="${y+0.5}" r="${iris}" fill="${ec}"/><ellipse cx="${cx}" cy="${y+0.5}" rx="1.3" ry="${iris*0.9}" fill="#0b0b10"/><circle cx="${cx+1.8}" cy="${y-1.8}" r="1.4" fill="#fff"/>`;
     else out += `<g clip-path="url(#${id})"><circle cx="${cx}" cy="${y+0.8}" r="${iris}" fill="${ec}"/><circle cx="${cx}" cy="${y+0.8}" r="${iris*0.45}" fill="#0b0b10"/><circle cx="${cx+1.8}" cy="${y-1.6}" r="1.7" fill="#fff"/>`;
     if (av.eyes === 'sparkle') out += `<circle cx="${cx-2.4}" cy="${y+3.4}" r="1.5" fill="#fff"/><path d="M${cx+1.8},${y-6} l1.100,2.700 l2.700,1.100 l-2.700,1.100 l-1.100,2.700 l-1.100,-2.700 l-2.700,-1.100 l2.700,-1.100Z" fill="#fff"/>`;
-    if (av.eyes === 'sleepy') out += `<rect x="${cx-10}" y="${y-12}" width="20" height="12.500" fill="${skin}"/>`;
-    if (av.eyes === 'calm') out += `<rect x="${cx-10}" y="${y-12}" width="20" height="10.5" fill="${skin}"/>`;
     out += `</g>`;
     if (av.eyes === 'calm') out += `<path d="M${cx-7.5},${y-1.5} Q${cx},${y-3.5} ${cx+7.5},${y-1.5}" stroke="#1a1214" stroke-width="2.3" fill="none" stroke-linecap="round"/>`;
+    else if (av.eyes === 'intense') out += `<path d="M${cx+7.500*hs},${y+2} L${cx-8.500*hs},${y-2.700}" stroke="#1a1214" stroke-width="3" stroke-linecap="round"/><path d="M${cx-6*hs},${y+8.200} Q${cx-1*hs},${y+9.700} ${cx+4*hs},${y+8.200}" stroke="${shade(skin,-.28)}" stroke-width="1.300" fill="none" stroke-linecap="round"/>`;
     else if (av.eyes === 'sleepy') out += `<path d="M${cx-7.5},${y+.5} L${cx+7.5},${y+.5}" stroke="#1a1214" stroke-width="2.6" stroke-linecap="round"/><path d="M${cx-5},${y+10} Q${cx},${y+12} ${cx+5},${y+10}" stroke="${shade(skin,-.3)}" stroke-width="1.300" fill="none"/>`;
     else if (av.eyes === 'narrow') out += `<path d="M${cx-9},${y+.5} Q${cx},${y-5.5} ${cx+9},${y+.5}" stroke="#1a1214" stroke-width="2.6" fill="none" stroke-linecap="round"/>`;
-    else if (av.eyes === 'gentle') out += `<path d="M${cx-8*hs},${y+3} Q${cx-4*hs},${y-7.5} ${cx+5*hs},${y-6}" stroke="#1a1214" stroke-width="2.4" fill="none" stroke-linecap="round"/>`;
-    else if (av.eyes === 'sharp'){ const s = side === 'l' ? 1 : -1; out += `<path d="M${cx-8*s},${y+1} Q${cx-1*s},${y-7} ${cx+8.5*s},${y-4}" stroke="#1a1214" stroke-width="2.4" fill="none" stroke-linecap="round"/>`; }
-    else if (av.eyes === 'cat'){ const s = side === 'l' ? 1 : -1; out += `<path d="M${cx-8*s},${y+2} Q${cx-1*s},${y-8} ${cx+9*s},${y-5} L${cx+11*s},${y-7}" stroke="#1a1214" stroke-width="2.6" fill="none" stroke-linecap="round"/>`; }
+    else if (av.eyes === 'gentle') out += `<path d="M${cx-9.5*hs},${y+3.5} L${cx-8*hs},${y+1.5} Q${cx-1.5*hs},${y-11} ${cx+7.5*hs},${y-1}" stroke="#1a1214" stroke-width="2.4" fill="none" stroke-linecap="round"/>`;
+    else if (av.eyes === 'sharp' || av.eyes === 'cat'){ const s = side === 'l' ? -1 : 1, c = av.eyes === 'cat'; out += `<path d="M${cx-8*s},${y+2.5} Q${cx-1.5*s},${y-(c?9:7.5)} ${cx+9*s},${y-(c?5:4)}${c ? ` L${cx+11.5*s},${y-7.5}` : ''}" stroke="#1a1214" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`; }
     else if (av.eyes === 'lashes'){ const s = side === 'l' ? -1 : 1; out += `<path d="M${cx-7.5},${y-2} Q${cx},${y-9.5} ${cx+7.5},${y-2}" stroke="#1a1214" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M${cx+6*s},${y-5} L${cx+10*s},${y-8} M${cx+7.5*s},${y-2} L${cx+11.5*s},${y-4} M${cx+3*s},${y-7} L${cx+5*s},${y-11}" stroke="#1a1214" stroke-width="1.8" stroke-linecap="round"/>`; }
     else { const r = av.eyes === 'wide' ? 9.5 : 8; out += `<path d="M${cx-7.5},${y-2} Q${cx},${y-r-1.5} ${cx+7.5},${y-2}" stroke="#1a1214" stroke-width="2.4" fill="none" stroke-linecap="round"/>`; }
     return out;
   };
   if (av.mark === 'vitiligo') face += `<g fill="${shade(skin,.6)}" opacity=".85"><path d="M108,76 Q124,72 128,86 Q130,98 120,99 Q106,100 105,90 Q103,80 108,76Z"/><path d="M80,108 Q90,104 98,110 Q104,120 94,122 Q80,120 80,108Z"/><circle cx="73" cy="98" r="3"/><circle cx="104" cy="64" r="3.500"/></g>`;
+  if (av.burn && av.eyes === 'intense') face += [85,115].map(x => `<ellipse cx="${x}" cy="91" rx="${bC ? 8.5 : 11}" ry="${bC ? 3.6 : 6}" fill="${bC || '#ff8a1f'}" opacity="${bC ? .4 : .55}" filter="url(#${u}gl)"/>`).join('');
   face += eye(85,'l') + eye(115,'r');
   const brow = (cx, side) => {
-    const y = 74, s = side === 'l' ? 1 : -1, w = {thick:4.8, thin:1.8}[av.brows] || 3.2;
+    const y = 74, s = side === 'l' ? 1 : -1, w = {thick:4.8, thin:1.8, strong:5}[av.brows] || 3.2;
     if (av.brows === 'none') return '';
-    const d = av.brows === 'angled' ? `M${cx-8*s},${y-3} L${cx+8*s},${y+3}` : av.brows === 'worried' ? `M${cx-8*s},${y+2} L${cx+8*s},${y-3}` : av.brows === 'arched' ? `M${cx-8},${y+2} Q${cx-1},${y-7} ${cx+8},${y}` : av.brows === 'flat' ? `M${cx-8},${y} L${cx+8},${y}` : av.brows === 'short' ? `M${cx-3*s-4},${y} L${cx-3*s+4},${y-1}` : `M${cx-8},${y+1} Q${cx},${y-3.5} ${cx+8},${y+0.5}`;
+    const d = av.brows === 'strong' ? `M${cx-8.500*s},${y-1.500} L${cx+7.500*s},${y+4}` : av.brows === 'angled' ? `M${cx-8*s},${y-3} L${cx+8*s},${y+3}` : av.brows === 'worried' ? `M${cx-8*s},${y+2} L${cx+8*s},${y-3}` : av.brows === 'arched' ? `M${cx-8},${y+2} Q${cx-1},${y-7} ${cx+8},${y}` : av.brows === 'flat' ? `M${cx-8},${y} L${cx+8},${y}` : av.brows === 'short' ? `M${cx-3*s-4},${y} L${cx-3*s+4},${y-1}` : `M${cx-8},${y+1} Q${cx},${y-3.5} ${cx+8},${y+0.5}`;
     return `<path d="${d}" stroke="${av.hair==='bald'?shade(skin,-.45):hcD}" stroke-width="${av.brows === 'short' ? 5 : w}" fill="none" stroke-linecap="round"/>` + (av.brows === 'slit' && side === 'r' ? `<path d="M${cx+2},${y-5} L${cx+4.500},${y+3}" stroke="${skin}" stroke-width="2.200"/>` : '');
   };
   face += brow(85,'l') + brow(115,'r');
   if (av.mark === 'blush' || fem) face += `<ellipse cx="78" cy="103" rx="6" ry="3.2" fill="#ff6b8a" opacity="${av.mark==='blush'?.4:.18}"/><ellipse cx="122" cy="103" rx="6" ry="3.2" fill="#ff6b8a" opacity="${av.mark==='blush'?.4:.18}"/>`;
-  const nC = shade(skin,-.35);
+  const skL = [1,3,5].reduce((n, i) => n + parseInt(skin.slice(i, i+2), 16), 0);   // the darkest skin tones need lighter lines to show
+  const nC = skL < 170 ? blend(skin, '#c08a72', .4) : blend(shade(skin,-.35), '#8a3b2e', .25);
   face += {
-    round:  `<path d="M94,101 Q94,97 97,98 M106,101 Q106,97 103,98 M96,103 Q100,107 104,103" stroke="${nC}" stroke-width="1.900" fill="none" stroke-linecap="round"/>`,
-    flat:   `<path d="M95,102.500 L105,102.500" stroke="${nC}" stroke-width="2.200" stroke-linecap="round"/>`,
-    hook:   `<path d="M99,86 Q106,93 103,101 Q100,106 96.500,102.500" stroke="${nC}" stroke-width="2" fill="none" stroke-linecap="round"/>`,
+    round:  `<path d="M96,99 Q93.800,102.800 97,103.200 Q100,105.800 103,103.200 Q106.200,102.800 104,99" stroke="${nC}" stroke-width="1.800" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
+    flat:   `<path d="M94,101.200 Q95,103.800 97.800,102.900 Q100,103.900 102.200,102.900 Q105,103.800 106,101.200" stroke="${nC}" stroke-width="1.800" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
+    hook:   `<path d="M100.500,87 Q105.500,93.500 103.800,99.800 Q101.800,104.500 97.500,102.600" stroke="${nC}" stroke-width="1.800" fill="none" stroke-linecap="round"/>`,
     small:  `<path d="M99,96 Q103,101 98.5,103" stroke="${nC}" stroke-width="2" fill="none" stroke-linecap="round"/>`,
-    button: `<ellipse cx="100" cy="101" rx="3.4" ry="2.4" fill="${nC}" opacity=".55"/>`,
+    button: `<path d="M96.800,100.800 Q100,104.800 103.200,100.800" stroke="${nC}" stroke-width="2.200" fill="none" stroke-linecap="round"/>`,
     pointed:`<path d="M100,91 L104.5,103 L98,104" stroke="${nC}" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
     wide:   `<path d="M93.5,102 Q100,106.5 106.5,102" stroke="${nC}" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="96.5" cy="101.5" r="1.2" fill="${nC}"/><circle cx="103.5" cy="101.5" r="1.2" fill="${nC}"/>`,
     long:   `<path d="M100,86 L103.5,103 Q100,106 96.5,103.5" stroke="${nC}" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
@@ -2917,38 +2957,46 @@ function avatarSVG(av, h, opt){
   if (av.fh === 'longbeard') face += `<path d="M65,88 Q62,120 78,136 Q88,164 100,170 Q112,164 122,136 Q138,120 135,88 Q130,104 120,107 Q110,103 100,104 Q90,103 80,107 Q70,104 65,88Z" fill="${fhC}" stroke="${shade(fhC,-.3)}" stroke-width="1.3"/><path d="M90,128 Q92,146 98,158 M110,128 Q108,146 102,158 M100,126 V160" stroke="${shade(fhC,-.3)}" stroke-width="1.3" fill="none"/>`;
   if (av.fh === 'chops') face += `<path d="M64,84 Q64,112 78,121 Q88,121 88,110 Q76,106 71,86Z M136,84 Q136,112 122,121 Q112,121 112,110 Q124,106 129,86Z" fill="${fhC}" stroke="${shade(fhC,-.3)}" stroke-width="1"/>`;
   if (av.fh === 'soul') face += `<path d="M97.500,117 Q100,125 102.500,117 Q100,119 97.500,117Z" fill="${fhC}" stroke="${fhC}" stroke-width="2" stroke-linejoin="round"/>`;
-  if (av.fh === 'beard') face += `<path d="M65,90 Q64,118 80,128 Q100,140 120,128 Q136,118 135,90 Q130,104 120,108 Q112,104 100,105 Q88,104 80,108 Q70,104 65,90Z" fill="${fhC}" stroke="${shade(fhC,-.3)}" stroke-width="1.2"/>`;
+  if (av.fh === 'beard' && av.jaw === 2) face += `<path d="M64,88 L65,101 Q65.500,108 70,113 L79,123 Q84,129.500 92,130 L108,130 Q116,129.500 121,123 L130,113 Q134.500,108 135,101 L136,88 Q133,100 123,106 Q112,102.500 100,103.500 Q88,102.500 77,106 Q67,100 64,88Z" fill="${fhC}" stroke="${shade(fhC,-.3)}" stroke-width="1.200" stroke-linejoin="round"/>`;
+  else if (av.fh === 'beard') face += `<path d="M65,90 Q64,118 80,128 Q100,140 120,128 Q136,118 135,90 Q130,104 120,108 Q112,104 100,105 Q88,104 80,108 Q70,104 65,90Z" fill="${fhC}" stroke="${shade(fhC,-.3)}" stroke-width="1.2"/>`;
   if (av.fh === 'chinstrap') face += `<path d="M64,88 Q66,116 82,124 Q100,132 118,124 Q134,116 136,88 L133,90 Q130,112 116,120 Q100,127 84,120 Q70,112 67,90Z" fill="${fhC}"/>`;
   if (av.fh === 'goatee') face += `<path d="M93,117 Q100,130 107,117 Q100,121 93,117Z" fill="${fhC}"/>`;
-  const mC = '#7a3340';
+  // Mouths: lines are thick in the middle and thin at the corners, and every color comes from the skin tone.
+  const darkBeard = ['beard','longbeard'].includes(av.fh) && [1,3,5].every(i => parseInt(fhC.slice(i, i+2), 16) < 130);
+  const mC = darkBeard ? blend(skin, '#a8404f', .5) : skL < 170 ? blend(skin, '#c9717a', .5) : skL < 270 ? '#24090c' : blend(shade(skin, -.55), '#6b1f2a', .45), mIn = '#4a171c', lipU = blend(skin, '#9c3345', .5), lipL = blend(skin, '#c4505f', .45), under = shade(skin, -.2);
+  const mLine = (x1, y1, cx, cy, x2, y2, w) => `<path d="M${x1},${y1} Q${cx},${cy-w} ${x2},${y2} Q${cx},${cy+w} ${x1},${y1}Z" fill="${mC}" stroke="${mC}" stroke-width="1" stroke-linejoin="round"/>`;
+  const mUnder = (y, w) => ['beard','longbeard','goatee','soul'].includes(av.fh) ? '' : `<path d="M${100-w},${y} Q100,${y+1.6} ${100+w},${y}" stroke="${under}" stroke-width="1.4" fill="none" stroke-linecap="round"/>`;
+  const mEnds = (x, y) => `<path d="M${100-x-1.2},${y-1.4} Q${100-x-1},${y+.6} ${100-x+.8},${y+1} M${100+x+1.2},${y-1.4} Q${100+x+1},${y+.6} ${100+x-.8},${y+1}" stroke="${mC}" stroke-width="1.1" fill="none" stroke-linecap="round"/>`;
   face += {
-    teeth:     `<rect x="90" y="107.5" width="20" height="8" rx="3" fill="#fff" stroke="${mC}" stroke-width="1.8"/><path d="M95,108 V115 M100,108 V115 M105,108 V115 M91,111.500 H109" stroke="${mC}" stroke-width=".9"/>`,
-    lips:      `<path d="M90,111 Q95,105.500 100,108 Q105,105.500 110,111 Q100,113 90,111Z" fill="#b4485c"/><path d="M90,111 Q100,113 110,111 Q105,118.500 100,118.500 Q95,118.500 90,111Z" fill="#cf6076"/>`,
-    pout:      `<path d="M94,113 Q97,108.500 100,111 Q103,108.500 106,113" stroke="${mC}" stroke-width="2.300" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M97,117 Q100,118.500 103,117" stroke="${mC}" stroke-width="1.400" fill="none" stroke-linecap="round"/>`,
-    catm:      `<path d="M91,109 Q95.500,116 100,110 Q104.500,116 109,109" stroke="${mC}" stroke-width="2.300" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
-    whistle:   `<circle cx="102" cy="112" r="2.800" fill="#5a1f24" stroke="${mC}" stroke-width="1.600"/><path d="M113,106 q4,1 3,5" stroke="${mC}" stroke-width="1.300" fill="none" opacity=".6"/>`,
-    gum:       `<path d="M96,112 L104,112" stroke="${mC}" stroke-width="2.400" stroke-linecap="round"/><circle cx="101" cy="116" r="8" fill="#ff8fc0" stroke="#d9528f" stroke-width="1.300" opacity=".95"/><circle cx="98" cy="113" r="2" fill="#fff" opacity=".8"/>`,
-    smile:     `<path d="M92,110 Q100,117.5 108,110" stroke="${mC}" stroke-width="2.4" fill="none" stroke-linecap="round"/>`,
-    neutral:   `<path d="M93,112 L107,112" stroke="${mC}" stroke-width="2.4" stroke-linecap="round"/>`,
-    grin:      `<path d="M90,109 Q100,122 110,109 Z" fill="#5a1f24" stroke="${mC}" stroke-width="1.5" stroke-linejoin="round"/><path d="M91.5,110 Q100,112.5 108.5,110 L107.6,112 Q100,114.5 92.4,112 Z" fill="#fff"/>`,
-    smirk:     `<path d="M93,112.5 Q102,114 108.5,108" stroke="${mC}" stroke-width="2.4" fill="none" stroke-linecap="round"/>`,
-    determined:`<path d="M93,113.5 Q100,110 107,113.5" stroke="${mC}" stroke-width="2.4" fill="none" stroke-linecap="round"/>`,
-    open:      `<path d="M90,108 Q100,125 110,108 Z" fill="#5a1f24" stroke="${mC}" stroke-width="1.5" stroke-linejoin="round"/><ellipse cx="100" cy="117" rx="5" ry="3" fill="#ef6f86"/>`,
-    frown:     `<path d="M92,114.5 Q100,107.5 108,114.5" stroke="${mC}" stroke-width="2.4" fill="none" stroke-linecap="round"/>`,
-    tongue:    `<path d="M92,110 Q100,116 108,110" stroke="${mC}" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M98,113 Q98,121 102,121 Q106,121 105,112.5" fill="#ef6f86" stroke="${mC}" stroke-width="1"/>`,
-    fangs:     `<path d="M91,110 Q100,116 109,110" stroke="${mC}" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M94,111.5 L95.5,117 L97,112.5 M103,112.5 L104.5,117 L106,111.5" fill="#fff" stroke="#fff" stroke-width=".6"/>`,
-    surprised: `<ellipse cx="100" cy="112" rx="4" ry="5" fill="#5a1f24" stroke="${mC}" stroke-width="1.5"/>`
+    smile:     mLine(90.5, 109.6, 100, 117.4, 109.5, 109.6, 1.6) + mUnder(118, 3.5),
+    neutral:   mLine(91.5, 112, 100, 112.6, 108.5, 112, 1.3) + mUnder(116.5, 3.5),
+    grin:      `<path d="M88.5,108.5 Q100,111.5 111.5,108.5 Q109.5,118.5 100,118.8 Q90.5,118.5 88.5,108.5Z" fill="${mIn}"/><path d="M89.3,109 Q100,111.8 110.7,109 Q109.5,113.6 107.3,115.2 Q100,117 92.7,115.2 Q90.5,113.6 89.3,109Z" fill="#fff"/><path d="M88.5,108.5 Q100,111.5 111.5,108.5 Q109.5,118.5 100,118.8 Q90.5,118.5 88.5,108.5Z" fill="none" stroke="${mC}" stroke-width="1.4" stroke-linejoin="round"/>${mEnds(11.5, 108.3)}`,
+    smirk:     `<path d="M91.5,112.8 C97,114 104.500,113 110,108 C105.500,114.600 97,116.400 91.500,112.800Z" fill="${mC}" stroke="${mC}" stroke-width="1" stroke-linejoin="round"/><path d="M110.8,106.3 Q112.3,107.6 111.7,109.6" stroke="${mC}" stroke-width="1.1" fill="none" stroke-linecap="round"/>${mUnder(117.6, 3)}`,
+    determined:`<path d="M91.300,112.300 Q95.500,111.300 100,112 Q104.500,111.300 108.700,112.300 Q100,114.800 91.300,112.300Z" fill="${mC}" stroke="${mC}" stroke-width="1.200" stroke-linejoin="round"/>${mUnder(116.6, 5)}`,
+    open:      `<path d="M88.5,107.5 Q100,110 111.5,107.5 Q111.5,121.5 100,121.8 Q88.5,121.5 88.5,107.5Z" fill="${mIn}"/><path d="M92.6,118.6 Q100,112.8 107.4,118.6 Q104.5,121.4 100,121.4 Q95.5,121.4 92.6,118.6Z" fill="#e0697c"/><path d="M89.2,108.1 Q100,110.4 110.8,108.1 Q110.6,110.4 110,112 Q100,113.8 90,112 Q89.4,110.4 89.2,108.1Z" fill="#fff"/><path d="M88.5,107.5 Q100,110 111.5,107.5 Q111.5,121.5 100,121.8 Q88.5,121.5 88.5,107.5Z" fill="none" stroke="${mC}" stroke-width="1.4" stroke-linejoin="round"/>${mEnds(11.5, 107.3)}`,
+    frown:     mLine(91.5, 114.2, 100, 109.6, 108.5, 114.2, 1.4) + mUnder(117.4, 3.5),
+    tongue:    `<path d="M95.6,113 L95.8,117.4 Q96,121.8 100,121.8 Q104,121.8 104.2,117.4 L104.4,113Z" fill="#e8788a" stroke="${mC}" stroke-width="1"/><path d="M100,115 V118.6" stroke="#c4505f" stroke-width="1" stroke-linecap="round"/>${mLine(90.5, 109.6, 100, 116.8, 109.5, 109.6, 1.5)}`,
+    fangs:     `<path d="M93.4,111.4 L95,116.4 L97.2,112.8Z M106.600,111.400 L105,116.400 L102.800,112.800Z" fill="#fff" stroke="${mC}" stroke-width=".6" stroke-linejoin="round"/>${mLine(90.5, 109.6, 100, 116, 109.5, 109.6, 1.5)}`,
+    surprised: `<ellipse cx="100" cy="112.6" rx="4.200" ry="5.200" fill="${mIn}" stroke="${mC}" stroke-width="1.300"/><path d="M97.200,115.400 Q100,113.400 102.800,115.400 Q101.800,117.200 100,117.200 Q98.200,117.200 97.200,115.400Z" fill="#e0697c"/>`,
+    teeth:     `<path d="M89.5,108.8 Q100,107.4 110.5,108.8 Q111.8,112 110,115.4 Q100,117.2 90,115.4 Q88.2,112 89.5,108.8Z" fill="#fff"/><path d="M94,108.6 V115.8 M98,108.2 V116.2 M102,108.2 V116.2 M106,108.600 V115.800 M89.400,112 Q100,112.900 110.600,112" stroke="#b3a5a5" stroke-width=".8" fill="none"/><path d="M89.5,108.8 Q100,107.4 110.5,108.8 Q111.8,112 110,115.4 Q100,117.2 90,115.4 Q88.2,112 89.5,108.8Z" fill="none" stroke="${mC}" stroke-width="1.4" stroke-linejoin="round"/>`,
+    lips:      `<path d="M91,111.6 Q95.500,107.800 98.200,108 Q100,109.200 101.800,108 Q104.500,107.800 109,111.600 Q100,113 91,111.600Z" fill="${lipU}"/><path d="M91,111.6 Q100,113 109,111.6 Q105,117.400 100,117.400 Q95,117.400 91,111.600Z" fill="${lipL}"/><path d="M90.600,111.400 Q95.500,112.700 100,112 Q104.500,112.700 109.400,111.400" stroke="${mC}" stroke-width="1.100" fill="none" stroke-linecap="round"/><path d="M97.500,114.900 Q100,115.700 102.500,114.900" stroke="#fff" stroke-width="1" opacity=".45" fill="none" stroke-linecap="round"/>`,
+    pout:      `<path d="M94.8,113 Q100,111.6 105.2,113 Q104.400,117.200 100,117.200 Q95.600,117.200 94.800,113Z" fill="${lipL}"/>${mLine(93.8, 113.2, 100, 110.4, 106.2, 113.2, 1.2)}${mUnder(119, 2.6)}`,
+    catm:      `<path d="M91,109.800 Q92.200,113.600 95.800,113.600 Q99.200,113.500 100,110.600 Q100.800,113.500 104.200,113.600 Q107.800,113.600 109,109.800" stroke="${mC}" stroke-width="1.700" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
+    whistle:   `<ellipse cx="101" cy="112.600" rx="4" ry="4.200" fill="${lipL}"/><ellipse cx="101" cy="112.600" rx="1.900" ry="2.100" fill="${mIn}"/><path d="M108.500,110.600 q3,-1.400 5.500,-.6 M108.500,113.600 q2.500,-.4 4.500,.8" stroke="${mC}" stroke-width="1" fill="none" stroke-linecap="round" opacity=".6"/>`,
+    gum:       `<ellipse cx="100" cy="109.800" rx="4.600" ry="2.200" fill="${lipU}"/><circle cx="100" cy="116.500" r="7.200" fill="#ff9cc8" stroke="#dc6a9e" stroke-width="1"/><path d="M95.400,115.500 Q95.800,112.400 98.600,111.800" stroke="#fff" stroke-width="1.600" fill="none" stroke-linecap="round" opacity=".85"/>`
   }[av.mouth] || '';
   if (['mustache','beard','longbeard'].includes(av.fh)) face += `<path d="M88,108.5 Q93,102 100,105.5 Q107,102 112,108.5 Q106,106.5 100,108.5 Q94,106.5 88,108.5Z" fill="${fhC}" stroke="${shade(fhC,-.3)}" stroke-width="1"/>`;
   if (av.fh === 'handlebar') face += `<path d="M100,104.500 Q92,102 86,107 Q80,111 76,104 Q74,112 82,113 Q92,113 100,107.500 Q108,113 118,113 Q126,112 124,104 Q120,111 114,107 Q108,102 100,104.500Z" fill="${fhC}" stroke="${shade(fhC,-.3)}" stroke-width="1"/>`;
-  if (av.jaw) face += `<path d="M96,123 Q100,126 104,123" stroke="${skD}" stroke-width="1.8" fill="none" stroke-linecap="round"/>`;
+  if (av.jaw === 3) face += `<path d="M69,101 Q74,105 78,113 M131,101 Q126,105 122,113" stroke="${skD}" stroke-width="1.600" fill="none" stroke-linecap="round"/>`;
+  else if (av.jaw === 2) face += `<path d="M67,102 Q72,106 74.500,113 M133,102 Q128,106 125.500,113" stroke="${skD}" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M100,122.500 V125.500" stroke="${skD}" stroke-width="1.600" stroke-linecap="round"/>`;
+  else if (av.jaw) face += `<path d="M96,123 Q100,126 104,123" stroke="${skD}" stroke-width="1.8" fill="none" stroke-linecap="round"/>`;
   if (av.fh === 'stache') face += `<path d="M80,111 Q84,101 94,101.500 Q98,101.500 100,104 Q102,101.500 106,101.500 Q116,101 120,111 Q112,110 107,109 Q103,108.500 100,107.500 Q97,108.500 93,109 Q88,110 80,111Z" fill="${fhC}" stroke="${shade(fhC,-.35)}" stroke-width="1.2"/>`;
   if (av.hurt) face += `<ellipse cx="118" cy="97" rx="9" ry="5" fill="#6d28d9" opacity=".28"/><path d="M72,98 L82,104 M74,103 L81,107 M121,70 L129,77" stroke="#9f3a3a" stroke-width="1.8" stroke-linecap="round"/><g transform="rotate(18 84 66)"><rect x="73" y="62" width="22" height="8" rx="3" fill="#f5e6c8" stroke="#c8b48a"/><path d="M81,62 V70 M87,62 V70" stroke="#c8b48a"/></g><circle cx="110" cy="114" r="3.500" fill="#3f3f46" opacity=".35"/>`;
   if (av.fh === 'goatee') face += `<path d="M91,108.5 Q96,104 100,106 Q104,104 109,108.5 Q104,107 100,108.2 Q96,107 91,108.5Z" fill="${fhC}"/>`;
   if (av.mark === 'freckles') face += [[76,99],[80,102],[73,103],[124,99],[120,102],[127,103]].map(([x,y]) => `<circle cx="${x}" cy="${y}" r="1.1" fill="${shade(skin,-.4)}"/>`).join('');
   if (av.mark === 'scar') face += `<path d="M77,76 L90,99" stroke="#b5485a" stroke-width="2.2" stroke-linecap="round"/><path d="M80,84 L85,82 M83,90 L88,88" stroke="#b5485a" stroke-width="1.5"/>`;
   if (av.mark === 'warpaint') face += `<path d="M76,96 L90,98 M76,101 L88,103 M124,96 L110,98 M124,101 L112,103" stroke="#dc2626" stroke-width="2.6" stroke-linecap="round"/>`;
-  if (av.mark === 'bandage') face += `<rect x="90" y="92" width="20" height="6" rx="2" fill="#f5e6c8" stroke="#c8b48a" transform="rotate(-12 100 95)"/><path d="M96,93 L96,98 M100,92 L100,97 M104,91 L104,96" stroke="#c8b48a" stroke-width="1" transform="rotate(-12 100 95)"/>`;
+  if (av.mark === 'bandage') face += `<g transform="${av.eyes === 'intense' ? 'translate(17 22) scale(.83)' : ''}"><rect x="90" y="92" width="20" height="6" rx="2" fill="#f5e6c8" stroke="#c8b48a" transform="rotate(-12 100 95)"/><path d="M96,93 L96,98 M100,92 L100,97 M104,91 L104,96" stroke="#c8b48a" stroke-width="1" transform="rotate(-12 100 95)"/></g>`;
   if (av.mark === 'mole') face += `<circle cx="111" cy="107" r="1.6" fill="#3b2418"/>`;
   if (av.mark === 'dimples') face += `<path d="M84.500,107 Q82,110.500 84.500,114 M115.500,107 Q118,110.500 115.500,114" stroke="${shade(skin,-.35)}" stroke-width="1.700" fill="none" stroke-linecap="round"/>`;
   if (av.mark === 'eyeblack') face += `<rect x="76" y="100" width="16" height="5" rx="1.500" fill="#111827" transform="rotate(4 84 102)"/><rect x="108" y="100" width="16" height="5" rx="1.500" fill="#111827" transform="rotate(-4 116 102)"/>`;
@@ -2971,6 +3019,8 @@ function avatarSVG(av, h, opt){
 
   if (av.acc === 'mask') face += `<path d="M66,97 Q82,96 100,92 Q118,96 134,97 Q133,112 119,121 Q100,129 81,121 Q67,112 66,97Z" fill="#1f2937" stroke="${OL}" stroke-width="1.500"/><path d="M66,97 L62,90 M134,97 L138,90" stroke="#1f2937" stroke-width="2.500"/><path d="M78,106 Q100,102 122,106 M82,114 Q100,111 118,114" stroke="#4b5563" stroke-width="1.500" fill="none"/>`;
 
+  if (av.collar){ const t = `<path d="M${100-sw+7},145 L${100-sw+2},110 Q74,118 87,141 Q74,150 ${100-sw+7},145Z" fill="${av.collar}" stroke="#d9c6ff" stroke-width="1.800" stroke-linejoin="round"/>`; hairB += t + mirror(t); }   // high cloak collar, behind the head
+
   // ---- hair (front) ----
   if (HAIR.f){
     hairF = HAIR.afro ? `<path d="${HAIR.f}" fill="${hf}"/>` : `<path d="${HAIR.f}" ${hairAttrs} ${HAIR.o?`opacity="${HAIR.o}"`:''}/>`;
@@ -2990,6 +3040,12 @@ function avatarSVG(av, h, opt){
     hairF = `<ellipse cx="88" cy="50" rx="9" ry="5" fill="#fff" opacity=".22"/>`;
   }
   // ---- headgear ----
+  if (['silver','spire','hollow'].includes(av.head)){   // Kalcifer's crowns
+    const g = `filter="url(#${u}gl)"`;
+    headg = av.head === 'silver' ? `<path d="M64,68 Q100,54 136,68 L136,72.500 Q100,58.500 64,72.500Z" fill="#cbd3e6" stroke="${OL}"/><path d="M100,48 L105,58 L100,68 L95,58Z" fill="#a855f7" stroke="#e8edf8" stroke-width="1.500"/><path d="M84,61 l3,-6 l3,5 M116,61 l-3,-6 l-3,5" fill="#cbd3e6" stroke="${OL}" stroke-width=".8"/>`
+      : av.head === 'spire' ? `<path d="M69,53 L70,31 L81,43 L89,24 L95,40 L100,17 L105,40 L111,24 L119,43 L130,31 L131,53 Q100,41 69,53Z" fill="#cbd3e6" stroke="#4b5270" stroke-width="1.500" stroke-linejoin="round"/><path d="M69,53 Q100,41 131,53 L130.500,47 Q100,35.500 69.500,47Z" fill="#3b2a66"/><path d="M100,35 l3.500,5.500 l-3.500,5.500 l-3.500,-5.500Z" fill="#c084fc" stroke="#fff" stroke-width=".8"/>`
+      : `<g><path d="M66,51 L62,19 L78,37 L84,9 L94,32 L100,2 L106,32 L116,9 L122,37 L138,19 L134,51 Q100,38 66,51Z" fill="#160e2a" stroke="#d9c6ff" stroke-width="2" stroke-linejoin="round" ${g}/><path d="M86,20 L90.500,35 L84,37.500Z M114,20 L109.500,35 L116,37.500Z M100,13 L103.500,33 L96.500,33Z" fill="#8b5cf6"/><path d="M66,51 Q100,38 134,51 L133.500,45.500 Q100,33 66.500,45.500Z" fill="#d9c6ff"/><path d="M100,34 l4,6 l-4,6 l-4,-6Z" fill="#a855f7" stroke="#fff" ${g}/>${A ? '<animateTransform attributeName="transform" type="translate" values="0,0;0,-2.500;0,0" dur="3.200s" repeatCount="indefinite"/>' : ''}</g>`;
+  }
   if (av.head === 'horns') headg = `<path d="M70,52 Q52,40 50,14 Q62,28 78,40 Z" fill="#e7e5d8" stroke="#57534e" stroke-width="1.8" stroke-linejoin="round"/><path d="M130,52 Q148,40 150,14 Q138,28 122,40 Z" fill="#e7e5d8" stroke="#57534e" stroke-width="1.8" stroke-linejoin="round"/><path d="M58,30 L64,34 M60,22 L65,26 M142,30 L136,34 M140,22 L135,26" stroke="#a8a29e" stroke-width="1.5"/>`;
   if (av.head === 'headband') headg = `<path d="M63,71 Q100,56 137,71 L137,79 Q100,64 63,79 Z" fill="#d62839" stroke="${OL}" stroke-width="1.2"/><path d="M136,74 Q148,80 150,94 M136,76 Q146,86 144,100" stroke="#d62839" stroke-width="4" fill="none" stroke-linecap="round"/>`;
   if (av.head === 'circlet') headg = `<path d="M64,67 Q100,54 136,67 L136,72 Q100,59 64,72 Z" fill="#e0b040" stroke="${OL}"/><path d="M100,52 L105,59 L100,66 L95,59 Z" fill="#4fd1ff" stroke="#e0b040" stroke-width="1.5"/>`;
@@ -3090,7 +3146,7 @@ function avatarSVG(av, h, opt){
   const shX = 88 - sw, shY = 190;
   const shieldLocal = shieldS ? `<g>${Object.entries(PRT).map(([pose, Q]) => ROT(pose, Q.a1.map((a, k) => -(a + Q.a2[k])), Q.kt, Q.d, `${shX} ${shY}`)).join('')}${shieldS.replace(/translate\(([-\d.]+),([-\d.]+)\)/, `translate(${shX},${shY})`)}</g>` : '';
   const armRg = mirror(`<g>${anims(PRT,'a1',`${sh[0]} ${sh[1]}`)}${upperS}${bulgeS({flex:PRT.flex})}<g>${anims(PRT,'a2',elC)}${lowerS}${handL}${shieldLocal}</g>${paulS}</g>`);
-  const blinkLid = ['happy','calm','sleepy'].includes(av.eyes) || ['shades','visor','starsh'].includes(av.acc) ? '' : (av.eyes === 'wink' || av.acc === 'eyepatch' ? [av.acc === 'eyepatch' ? 115 : 85] : av.hair === 'fringe' ? [115] : [85,115]).map(cx => `<ellipse cx="${cx}" cy="89" rx="9.5" ry="0" fill="${skin}"><animate attributeName="ry" values="0;0;9.5;0" keyTimes="0;.94;.97;1" dur="4.6s" repeatCount="indefinite"/></ellipse>`).join('');
+  const blinkLid = ['happy','calm','sleepy','intense'].includes(av.eyes) || ['shades','visor','starsh'].includes(av.acc) ? '' : (av.eyes === 'wink' || av.acc === 'eyepatch' ? [av.acc === 'eyepatch' ? 115 : 85] : av.hair === 'fringe' ? [115] : [85,115]).map(cx => `<ellipse cx="${cx}" cy="89" rx="9.5" ry="0" fill="${skin}"><animate attributeName="ry" values="0;0;9.5;0" keyTimes="0;.94;.97;1" dur="4.6s" repeatCount="indefinite"/></ellipse>`).join('');
   const sway = `<animateTransform attributeName="transform" type="rotate" values="-1.4 100 140;1.4 100 140;-1.4 100 140" keyTimes="0;.5;1" calcMode="spline" keySplines="${EASE};${EASE}" dur="3.8s" repeatCount="indefinite"/>` + ROT('victory',[0,4,-2,0],[0,.2,.5,1],2.6,'100 140') + ROT('rankup',[0,0,5,-2,0],[0,.24,.42,.7,1],3.2,'100 140');
   const burst = `<circle cx="100" cy="160" r="0" fill="none" stroke="#ffd166" stroke-width="5" opacity="0" filter="url(#${u}gl)">${SPL('power','r',[10,160],[0,1],1.3)}${SPL('power','opacity',[.95,0],[0,1],1.3)}</circle>`;
   // Rank up: a golden beam shines down from above, the avatar is bathed in a warm glow, and motes of light drift down.
@@ -5334,10 +5390,11 @@ function renderGates(){
       strength:'<b>Strength:</b> 7 reps on rep-based moves. Use a heavier weight.', muscle:'<b>Muscle:</b> 10 reps on rep-based moves.', endurance:'<b>Endurance:</b> 14 reps on rep-based moves.'}[S.settings.repsMode||'auto']} ${(S.settings.repsMode||'auto') === 'auto' ? '' : 'Skill moves (like pistol squats) and timed moves keep rank targets. '}Tap any reps in the preview to set your own; picking a mode resets them.
       <div style="margin-top:6px">XP and gold follow your total work compared with the rank's standard. Weighted lifts count fully from 5 to 15 reps. An exercise under half its standard (under 5 reps for weighted lifts) doesn't count. Max +33%; a Gate under 50% overall counts as practice.</div></div>
     <label>Rest between sets</label>
-    <div class="chips">${[30,45,60,90,120,150,180,210,240].map(sec => `<button class="chip ${S.settings.rest===sec?'on':''}" data-a="rest" data-s="${sec}">${sec < 60 ? sec+'s' : Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')}</button>`).join('')}</div>
+    ${restChips()}
     <label>Equipment</label>
     <div class="chips">${Object.entries(EQUIP).map(([k,o]) => `<button class="chip ${equip()===k?'on':''}" data-a="equip" data-v="${k}">${o.label}</button>`).join('')}</div>
     ${equip() === 'bw' ? '' : `<label>Weight suggestions <span class="muted">(optional)</span></label>${liftSwitch()}<div class="splitinfo">${liftOn() ? 'Shows a weight to try for each lift, then asks how it felt.' : 'Turn on to see a weight to try for each lift. More in Settings.'}</div>${liftOn() ? `<label>Weight units</label>${liftUnits()}` : ''}`}
+    ${equip() === 'gym' ? setupChips() : ''}
     <label>Gate rank <span class="muted">(you can enter up to one rank above your own)</span></label>
     <div class="grid6">${RANKS.map((R,i) => `<button class="rbtn ${d&&d.rank===R?'on':''}" style="color:${RANK_COLORS[i]}" data-a="gen" data-r="${R}" ${i>maxR?'disabled':''}>${i>maxR?'🔒':R}</button>`).join('')}</div>
     <p class="muted" style="margin:10px 0 0;font-size:12px">Higher ranks: more exercises, more sets, harder moves, more XP. Gates below your rank give reduced XP.</p>
@@ -5350,9 +5407,9 @@ function renderGates(){
       <div class="row" style="gap:12px">${bossSVG(B.id,96)}<div class="grow"><div class="h" style="margin:0;color:${B.color}">${B.secret ? (d.boss.redo ? 'Secret Boss · Gold border rematch' : 'Secret Boss · ' + B.key) : `${d.boss.redo ? 'Gold border rematch' : d.boss.rematch ? 'Rematch' : B.final ? 'Final Boss' : `Boss ${BOSS_IDX[B.id]+1} of ${BOSS_LIST.length}`} · Lv ${d.boss.lv}`}</div><b style="font-size:19px">${bossLabel(d.boss)}</b>
         <div class="muted" style="font-size:12px"><b style="color:var(--text)">${F.label} form</b> · targets your weakest stat, ${d.boss.stat} · ${d.boss.splus?'S+':d.rank+'-Rank'}</div></div></div>
       <p class="muted" style="font-size:13px;margin:10px 0">${B.blurb}</p>
-      <div class="kpi" style="margin-bottom:10px"><div><span class="muted">Rules</span><b style="font-size:14px;font-weight:600">${g0.sets} sets each · ${bossRest() + gearFX().rest + (d.salts ? 30 : 0)}s rest · ${d.items.find(x=>x.fin)?.target||60}s final phase</b></div>
+      <div class="kpi" style="margin-bottom:10px"><div><span class="muted">Rules</span><b style="font-size:14px;font-weight:600">${g0.sets} sets each · ${restTxt(bossRest() + gearFX().rest + (d.salts ? 30 : 0))} rest · ${d.items.find(x=>x.fin)?.target||60}s final phase</b></div>
         <div><span class="muted">Rewards</span><b style="font-size:14px;font-weight:600;color:var(--gold)">${d.boss.redo ? `+${redoXP(d.rank, d.items, true)} XP<br>+${relPay(d.boss)}g and gold border with Relentless` : `+${r.xp} XP · +${r.gold * (d.charm ? 2 : 1)}g · +3 ${d.boss.stat}`}</b></div></div>
-      ${fightEquipRow(d)}
+      ${fightEquipRow(d)}${fightRestRow(d)}
       ${boostRow(d)}
       ${dropG && !S.p.owned[dropG.id] ? `<p style="font-size:13px;margin:0 0 8px">First win drops: <b style="color:${B.color}">${dropG.name}</b></p>` : ''}
       ${(() => { const dm = bossDmg(d.boss.stat), fx = gearFX(); return `<div style="background:#071020;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:6px;font-size:13px">${dm || fx.rest ? `<b>Your gear:</b> ${dm ? `⚔ −${dm}% reps` : ''}${dm && fx.rest ? ' · ' : ''}${fx.rest ? `🛡 +${fx.rest}s rest` : ''}` : '<span class="muted">No weapon or armor equipped. Weapons cut boss reps and armor adds rest.</span>'}</div>`; })()}
@@ -5372,7 +5429,7 @@ function renderGates(){
         return `<div class="splitinfo" style="margin:6px 0 4px;${r < 0.5 ? 'border-color:var(--bad)' : ''}">Work: <b style="color:${r < 0.5 ? 'var(--bad)' : r > 1.01 ? 'var(--good)' : 'var(--text)'}">${pct}%</b> of the ${d.rank}-Rank standard${r < 0.5 ? ` · <b style="color:var(--bad)">too light, counts as practice (no XP or gold)</b>` : r > 4/3 ? ' · rewards capped at +33%' : r > 1.01 ? ` · +${Math.round((Math.min(4/3, r)-1)*100)}% rewards` : r < 0.99 ? ` · ${Math.round((1-r)*100)}% fewer rewards` : ''}</div>`; })()}
       ${gwBonus() ? `<p style="margin:6px 0 0;font-size:13px;color:var(--glow)">Includes your Gate streak: +${gwBonus()}% XP</p>` : ''}
       ${boostRow(d)}
-      <p class="muted" style="margin:6px 0 4px">${d.items.length} exercises · ${d.items.reduce((a,i)=>a+i.sets,0)} sets total · ${S.settings.rest}s rest</p>
+      <p class="muted" style="margin:6px 0 4px">${d.items.length} exercises · ${d.items.reduce((a,i)=>a+i.sets,0)} sets total · ${d.items.some(liftRest) && restAuto() ? 'rest set for each lift' : restTxt(S.settings.rest) + ' rest'}</p>
       ${(() => { const F = focusOf(d.focus, d.muscles, d.planName); if (F.split || F.isPlan) return ''; const off = d.items.filter(it => !F.plan.some(m => EXM[it.id].m.includes(m))).length; return off ? `<p class="muted" style="font-size:12px;margin:0 0 4px">Only ${d.items.length - off} exercise${d.items.length-off===1?'':'s'} for ${F.label} fit your equipment and rank, so ${off} related move${off>1?'s were':' was'} added. Pick more muscle groups or more equipment for a fuller workout.</p>` : ''; })()}
       ${d.items.map((it,i) => { const e = EXM[it.id]; return `<div class="exi"><div class="grow" style="min-width:0"><b>${esc(e.name)}</b><div class="muted">${it.sets} × <button class="repbtn" data-a="greps" data-i="${i}" aria-label="Change ${e.unit === 'sec' ? 'seconds' : 'reps'}">${amountText(e.unit,it.target)}${it.cust ? ' ✎' : ''}</button>${d.focus !== 'plan' && !d.boss && !itemCounts(e, it.target, stdTarget(e, d.rank)) ? ` <span style="color:var(--bad)">· too light, doesn't count</span>` : ''}${liftHint(it, e)}</div><div class="tagrow">${EQ_TAG[e.eq]?`<span class="tag" style="color:var(--gold);border-color:#5a4a1f">${EQ_TAG[e.eq]}</span>`:''}${MUSCLE_TAG(e)}${PP_TAG(e.pp)}</div></div><button class="sm howbtn" data-a="howto" data-id="${e.id}" aria-label="How to do ${e.name}">?</button><button class="sm" data-a="pickslot" data-i="${i}" aria-label="Choose exercise">✎</button><button class="sm" data-a="swap" data-i="${i}" aria-label="Swap exercise">⇄</button></div>`; }).join('')}
       ${d.items.some(it => EXM[it.id].eq !== 'bw' && EXM[it.id].unit === 'reps') ? `<p class="muted" style="font-size:12px;margin:10px 0 0">Weighted moves: pick a load you can lift for the target reps with 1–2 reps left in the tank. When that gets easy, add weight.</p>` : ''}
@@ -5484,8 +5541,10 @@ function renderWorkout(){
     main = guideCard(L[w.warm.i] || L[L.length-1], `Warm-up ${w.warm.i+1} of ${L.length}`, '<button class="grow" data-a="warmnext">Next move</button><button class="grow primary" data-a="warmskip">Start workout</button>');
   } else if (T && T.kind === 'rest'){
     const nx = w.items[w.idx], ne = EXM[nx.id];
-    main = `<div class="center"><div class="h">Rest</div><div class="timer" id="tval"></div><div class="bar"><i id="tbar"></i></div>
-      <p class="muted">Next: <b style="color:var(--text)">${ne.name}</b> — set ${nx.done+1} of ${nx.sets}, ${amountText(ne.unit,nx.target)}${liftNext(w, w.idx)}</p><button class="sm howbtn" data-a="howto" data-id="${ne.id}" style="margin-bottom:10px">▶ Preview next exercise</button>
+    const last = w.setup ? null : nx, need = !w.boss && !w.restAuto && liftOn() && last && nx.done ? liftRest(last) : 0, more = need - T.total;
+    main = `<div class="center"><div class="h">${w.setup ? 'Rest and set up' : 'Rest'}</div><div class="timer" id="tval"></div><div class="bar"><i id="tbar"></i></div>
+      <p class="muted">Next: <b style="color:var(--text)">${ne.name}</b> — set ${nx.done+1} of ${nx.sets}, ${amountText(ne.unit,nx.target)}${liftNext(w, w.idx)}</p>${w.setup ? `<p class="muted" style="font-size:12px;margin-top:0">Includes ${restTxt(w.setup)} to get your ${ne.eq === 'db' ? 'dumbbells' : 'equipment'} ready.</p>` : ''}<button class="sm howbtn" data-a="howto" data-id="${ne.id}" style="margin-bottom:10px">▶ Preview next exercise</button>
+      ${more >= 15 ? `<div class="splitinfo" style="margin:0 0 10px">About ${restTxt(need)} of rest suits this lift better. <button class="sm" data-a="restmore" data-v="${more}">Add ${restTxt(more)}</button></div>` : ''}
       <div class="row" style="gap:8px"><button class="grow" data-a="rest15">+15 s</button><button class="grow primary" data-a="skiprest">Skip rest</button></div></div>`;
   } else if (timed){
     main = `<div class="center">${finTitle}<div style="font-size:24px;font-weight:800">${esc(e.name)}</div>${finText}<p class="muted" style="margin-bottom:8px">${esc(e.cue)}</p><button class="sm howbtn" data-a="howto" data-id="${e.id}" style="margin-bottom:10px">▶ How to do it</button>
@@ -5502,7 +5561,7 @@ function renderWorkout(){
     head = `<div class="row" style="gap:12px;margin-bottom:12px"><div class="bossport ${hit?'hit':''}">${bossSVG(B.id,72)}${hit?`<div class="dmg">−${dmg}</div>`:''}</div>
       <div class="grow"><div class="row between"><b style="color:${B.color}">${bossLabel(w.boss)}</b><span class="muted num">HP ${hp}%</span></div>
       <div class="bar hp" style="margin-top:6px;height:12px"><i style="width:${hp}%"></i></div>
-      <div class="muted" style="font-size:12px;margin-top:5px">${FOCUS_FORM[w.boss.stat].label} form · ${w.boss.splus?'S+':w.rank+'-Rank'} · ${w.rest}s rest${w.dmg?` · ⚔ −${w.dmg}%`:''} · ${done}/${total} hits</div>${w.rel ? `<button class="relbtn" data-a="relinfo" aria-label="How the Relentless bonus works">${relStatus(w.rel)}<span class="relq">?</span></button>` : ''}</div></div>`;
+      <div class="muted" style="font-size:12px;margin-top:5px">${FOCUS_FORM[w.boss.stat].label} form · ${w.boss.splus?'S+':w.rank+'-Rank'} · ${restTxt(w.rest)} rest${w.dmg?` · ⚔ −${w.dmg}%`:''} · ${done}/${total} hits</div>${w.rel ? `<button class="relbtn" data-a="relinfo" aria-label="How the Relentless bonus works">${relStatus(w.rel)}<span class="relq">?</span></button>` : ''}</div></div>`;
   } else if (w.rival) head = rivalHead(w, done, total);
   else {
     head = `<div class="row between"><div class="h" style="margin:0"><span style="color:${RANK_COLORS[RANKS.indexOf(w.rank)]}">${w.rank}-Rank</span> ${focusOf(w.focus, w.muscles, w.planName).label} Gate</div><span class="muted num">${done}/${total} sets</span></div>
@@ -6846,7 +6905,7 @@ function liftBox(w, i){
 const liftNext = (w, i) => { const it = w.items[i], e = EXM[it.id]; if (!liftOn() || !liftKind(e)) return ''; liftItem(it); return it.w ? `, <b style="color:var(--glow)">${liftVal(it.w)} ${liftUnit()}</b>` : ''; };
 function liftHint(it, e){   // Gate preview
   if (!liftOn()) return ''; const x = liftFor(it.id, liftReps(it), it.sets); if (!x) return '';
-  return `<div style="font-size:12px;color:var(--glow)">${x.v == null ? 'You pick the weight' : `Try ${liftNum(x.v)} ${liftUnit()} · ${LIFT_OF[liftKind(e)]}`}</div>`;
+  return `<div style="font-size:12px;color:var(--glow)">${x.v == null ? 'You pick the weight' : `Try ${liftNum(x.v)} ${liftUnit()} · ${LIFT_OF[liftKind(e)]}`} · rest about ${restTxt(liftRest(it))}</div>`;
 }
 // Bosses and rivals show a weight but never ask: lifting tired against a clock isn't a fair test.
 const liftAsks = (w, it) => liftOn() && !w.boss && !w.rival && it.done > 0 && !it.lw && !!liftKind(EXM[it.id]);
@@ -7146,7 +7205,9 @@ function renderSettings(){
   <div class="panel">
     <div class="h">Workout</div>
     <label style="margin-top:0">Rest between sets</label>
-    <div class="chips">${[30,45,60,90,120,150,180,210,240].map(s => `<button class="chip ${st.rest===s?'on':''}" data-a="rest" data-s="${s}">${s < 60 ? s+'s' : Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}</button>`).join('')}</div>
+    ${restChips()}
+    <p class="muted" style="margin:8px 0 0;font-size:13px">For Gates. Bosses and rivals have their own choice on the fight screen.</p>
+    ${setupChips()}
     <label>Run / walk distance</label>
     <div class="chips"><button class="chip ${st.dist!=='mi'?'on':''}" data-a="setdist" data-u="km">Kilometers</button><button class="chip ${st.dist==='mi'?'on':''}" data-a="setdist" data-u="mi">Miles</button></div>
     <label>Timer sound</label>
@@ -7405,11 +7466,11 @@ const A = {
   worktimer: () => { const it = S.workout.items[S.workout.idx]; T = {kind:'work', endAt:Date.now() + it.target*1000, total:it.target}; render(); },
   rest15: () => { if (T){ T.endAt += 15000; T.total += 15; tick(); } },
   skiprest: () => { T = null; render(); },
-  jump: d => { if (!S.workout) return; S.workout.idx = +d.i; T = null; save(); render(); },
+  jump: d => { const w = S.workout; if (!w || !w.items[+d.i]) return; if (w.idx !== +d.i) w.setup = setupOf(w.items[+d.i]); w.idx = +d.i; T = null; save(); render(); },
   skipex: () => {
     const w = S.workout, n = nextIncomplete(w, w.idx);
     if (n === -1 || n === w.idx){ A.finish(); return; }
-    w.idx = n; T = null; save(); render();
+    w.idx = n; w.setup = setupOf(w.items[n]); T = null; save(); render();
   },
   finish: () => {
     const w = S.workout; const total = w.items.reduce((a,i) => a + i.sets, 0), done = w.items.reduce((a,i) => a + i.done, 0);
@@ -7426,7 +7487,11 @@ const A = {
     }
     confirmBox('Leave Gate?', done ? `<p>You've completed ${done} of ${total} sets (${pct}%).</p><p>You'll earn <b style="color:var(--gold)">${gateXP(w, done/total)} XP</b> instead of ${gateXP(w,1)}, and no gold (gold is only for a full clear).</p>` : '<p>No sets completed yet. Leaving now earns nothing.</p>', 'Leave', finishGate, true);
   },
-  rest: d => { S.settings.rest = +d.s; save(); render(); },
+  rest: d => { S.settings.rest = +d.s; S.settings.restAuto = false; save(); render(); },
+  restauto: () => { S.settings.restAuto = true; save(); render(); },
+  setup: d => { S.settings.setup = +d.v; save(); render(); },
+  fightrest: d => { const x = S.draft; if (!x || !(x.boss || x.rival)) return; S.settings[x.boss ? 'brest' : 'rrest'] = +d.v || null; save(); render(); },
+  restmore: d => { if (!T || T.kind !== 'rest' || !S.workout || S.workout.boss) return; const v = clamp(+d.v || 0, 0, 240); T.endAt += v*1000; T.total += v; render(); },
   vacstart: () => {
     const t = todayStr();
     if (S.workout){ modal({title:'Finish your workout first', body:'<p>You have a Gate or boss fight in progress. Finish it or leave it before starting vacation mode.</p>', btns:[{label:'OK'}, {label:'Go to workout', primary:true, fn:() => { tab = 'gates'; render(); }}]}); return; }
