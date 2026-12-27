@@ -235,6 +235,7 @@ input.rcin{width:72px;flex:none;text-align:center;padding:8px 4px}
 .reach{display:flex;flex-direction:column;gap:4px;font-size:14px;line-height:1.35;margin:10px auto 0;text-align:left;width:fit-content;max-width:100%}.reach span{display:block;padding-left:18px;position:relative}.reach i{position:absolute;left:0;top:4px;width:11px;height:11px;border-radius:3px}
 .center .reach{flex-direction:row;flex-wrap:wrap;justify-content:center;gap:2px 14px;font-size:13px;margin-top:8px}.center .reach span{padding-left:16px}.center .reach i{top:3px}
 .workmap{display:flex;align-items:center;gap:14px;margin:12px 0 4px}.workmap .bodymap{gap:8px;margin:0;flex:none}.workmap .reach{margin:0;gap:10px;flex:1;min-width:0}
+.wkdots{display:flex;justify-content:space-between;margin:14px 2px}.wkdots span{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;color:var(--dim)}.wkdots i{width:30px;height:30px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;font-style:normal;font-weight:700}.wkdots .on i{background:var(--good);border-color:var(--good);color:#04140c}.recapl{margin:12px 0 0;padding-left:20px}.recapl li{margin:4px 0}
 .insts{margin:0 0 12px;padding-left:22px}.insts li{margin:0 0 9px;line-height:1.45}
 #instbar{position:fixed;left:12px;right:12px;bottom:calc(70px + env(safe-area-inset-bottom));z-index:6;max-width:496px;margin:0 auto;padding:14px;border-radius:16px;background:linear-gradient(180deg,#0f1e3a,#0a1222);border:1px solid var(--glow);box-shadow:0 0 26px rgba(79,209,255,.3),0 10px 30px rgba(0,0,0,.6)}
 .noNav #instbar{bottom:calc(12px + env(safe-area-inset-bottom))}#instbar img{border-radius:11px;flex:none}#instbar p{margin:3px 0 0;font-size:14px;line-height:1.35;color:var(--dim)}
@@ -326,7 +327,7 @@ const SHOP = [
    desc:'+30 seconds of rest between sets for one boss fight. Used up when the fight starts.', where:'Use it from a boss preview.'}
 ];
 // Bonus caps: all gear, sets, pets and rings together. Consumables are one-time and sit outside the cap.
-const APP_VERSION = '3.54.1';
+const APP_VERSION = '3.56.0';
 const XP_CAP = 30, GOLD_CAP = 40, REST_CAP = 40;
 const MYTHIC_LV = 100;
 const SHOPM = {}; SHOP.forEach(i => SHOPM[i.id] = i);
@@ -681,7 +682,7 @@ function mergeSave(s){ s = cleanSave(s); const b = blank(); const out = Object.a
     if (!out.p.assigned){ const a = k => Math.max(0, Math.round(out.p.stats[k] - 10 - out.p.trained[k])); out.p.assigned = {STR:a('STR'), AGI:a('AGI'), VIT:a('VIT')}; }
     out.p.bossWins = out.p.bossWins || {}; }
   return out; }
-function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){ console.log('save failed', e); }
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){ console.log('save failed', e); if (!save.warned){ save.warned = true; setTimeout(() => modal({title:'Progress Not Saved', cls:'bad', body:'<p>Your phone wouldn\'t let Ascend save, most likely because its storage is full.</p><p>Free up some space, then use <b>Settings → Export save file</b> to keep a backup before closing the app.</p>'}), 0); } }
   if (typeof checkPhysique === 'function' && !PHYS_CHECKING) { try { checkPhysique(); } catch(e){ console.log('physique check failed', e); } } }
 function addGold(n){ n = Math.round(n); if (n > 0){ S.p.gold += n; S.p.goldEarned += n; } return n; }
 function log(kind, text, xp, gold){ S.logs.unshift({t:Date.now(), kind, text, xp:xp||0, gold:gold||0}); if (S.logs.length > 400) S.logs.length = 400; }
@@ -765,7 +766,7 @@ const questCap = t => (S.p && S.p.secretFound ? 1 : 2) * t.target;
 function checkSecret(){
   const q = S.quest, p = S.p;
   if (!q || p.secretFound || q.secret || q.skipped || onVacation() || !q.tasks.length || !q.tasks.every(t => t.done >= 2*t.target - 1e-9)) return;
-  q.secret = true; p.secretKeys = (p.secretKeys || 0) + 1; const first = !p.secretFound; p.secretFound = true;
+  q.secret = true; p.secretKeys = (p.secretKeys || 0) + 1; p.secretFound = true;
   q.tasks.forEach(t => { t.done = Math.min(t.done, t.target); });
   log('key', 'Hidden quest cleared: earned a Crimson Key', 0);
   const B = SECRET_BOSS;
@@ -793,7 +794,7 @@ function gateSecret(w){
 // Secret rewards: granted once, revealed only when earned.
 function grantSecret(id, why){
   const p = S.p, g = GEARM[id]; if (!g || p.owned[id]) return;
-  p.owned[id] = true; log('drop', `Secret reward: ${g.name}`, 0);
+  p.owned[id] = true; log('drop', `Secret reward: ${g.name}`, 0); save();
   const av = Object.assign({}, p.avatar, {[g.slot]: id});
   modal({title:'Secret Reward', cls:'gold', body:`<div class="center"><div class="avstage" style="height:170px;overflow:hidden;margin-bottom:8px">${stageBG(av)}${avatarSVG(av,166)}</div>
     <p style="margin:4px 0"><b class="mythtag" style="font-size:18px">${g.name}</b></p><p class="muted" style="margin:4px 0">${why}</p><p style="font-size:13px;color:var(--glow)">${fxText(id)}</p></div>`,
@@ -940,6 +941,7 @@ function rollover(){
   if (!S.quest){ S.quest = newQuest(today); save(); return; }
   if (S.quest.date === today) return;
   const gap = daysBetween(S.quest.date, today);
+  if (gap === -1) return;   // flew west, so it's yesterday again: keep the quest and carry on when the date catches up
   if (gap < 0){ S.quest = newQuest(today); save(); return; } // clock moved back
   const known = S.p.missRun !== undefined; let missed = 0;
   const qd = S.quest.date, base = parseDay(qd);
@@ -970,9 +972,34 @@ function rollover(){
 }
 
 /* ================= GATES (WORKOUTS) ================= */
+// Exercises the player asked not to be given. They're skipped whenever the app picks (Gates, bosses, rivals, swaps) but still work in the player's own plans.
+// Replacements come from the same difficulty range. Only a few hard moves can be left out, and at least half of every difficulty has to stay, so this can't make Gates easy.
+const SKIP_MAX = 12, SKIP_HARD = 4;   // SKIP_HARD: how many of them can be difficulty 4 or 5
+const skipList = () => (Array.isArray(S.settings.skip) ? S.settings.skip : []).filter(id => EXM[id] && !EXM[id].custom);
+const skipped = id => skipList().includes(id);
+function skipBlock(e){   // why this one can't be left out, or ''
+  const L = skipList(); if (L.length >= SKIP_MAX) return `You've left out ${SKIP_MAX} exercises, which is the most you can. Allow one again first.`;
+  if (e.diff >= 4 && L.filter(id => EXM[id].diff >= 4).length >= SKIP_HARD) return `Only ${SKIP_HARD} of the exercises you leave out can be hard ones (4 or 5 dots). Allow one of those again first, or swap this one when it comes up.`;
+  const thin = Object.values(EQUIP).some(q => { if (!q.allows.includes(e.eq)) return false;
+    const P = Object.values(EXM).filter(x => !x.custom && x.group === e.group && x.diff === e.diff && q.allows.includes(x.eq)); return P.filter(x => x.id !== e.id && !L.includes(x.id)).length < P.length/2; });
+  return thin ? 'Too few exercises of this difficulty would be left for this part of the body. Allow a similar one again first, or swap this one when it comes up.' : '';
+}
+function skipAsk(id){
+  const e = EXM[id]; if (!e || e.custom) return;
+  if (skipped(id)){ S.settings.skip = skipList().filter(x => x !== id); save(); render(); return modal({title:'Allowed Again', body:`<p><b>${esc(e.name)}</b> can show up in your workouts again.</p>`}); }
+  const no = skipBlock(e); if (no) return modal({title:'Can\'t Leave It Out', body:`<p>${no}</p>`});
+  S.settings.skip = skipList().concat(id); save(); render();
+  modal({title:'Left Out', body:`<p>You won't be given <b>${esc(e.name)}</b> in new Gates, boss fights or rival battles. You'll get something of similar difficulty instead.</p><p class="muted">Workouts already on screen don't change. You can still add it to your own plans, and allow it again in Settings (${skipList().length} of ${SKIP_MAX} left out).</p>`});
+}
+function skipPanel(){
+  const L = skipList();
+  return `<div class="panel"><div class="h">Exercises left out</div>
+    ${L.length ? L.map(id => `<div class="exi"><div class="grow">${esc(EXM[id].name)}</div><button class="sm" data-a="leaveout" data-id="${id}" aria-label="Allow ${esc(EXM[id].name)} again">Allow</button></div>`).join('') : ''}
+    <p class="muted" style="margin:${L.length ? '10px' : '0'} 0 0;font-size:13px">${L.length ? `${L.length} of ${SKIP_MAX}. ` : ''}Can't or don't want to do an exercise? Tap <b>?</b> next to it, then <b>Leave out</b>. Gates, bosses and rivals will give you something of similar difficulty instead.</p></div>`;
+}
 function pickEx(group, diff, equip, used){
-  const allow = EQUIP[equip] ? EQUIP[equip].allows : ['bw'];
-  const all = Object.values(EXM).filter(e => !e.custom && e.group === group && allow.includes(e.eq) && !used.has(e.id));
+  const allow = EQUIP[equip] ? EQUIP[equip].allows : ['bw'], out = skipList();
+  const all = Object.values(EXM).filter(e => !e.custom && e.group === group && allow.includes(e.eq) && !used.has(e.id) && !out.includes(e.id));
   let pool = all.filter(e => e.diff >= diff[0] && e.diff <= diff[1]);
   if (!pool.length) pool = all.filter(e => e.diff >= diff[0]-1 && e.diff <= diff[1]+1);
   if (!pool.length) pool = all;
@@ -991,8 +1018,8 @@ function equip(){ const e = S.settings.equip; return EQUIP[e] ? e : 'bw'; }
 // AVOID holds the exercises from the Gate being rerolled, so a reroll prefers something new.
 let AVOID = new Set();
 function pickMuscle(muscle, diff, equipK, used, pp){
-  const allow = EQUIP[equipK] ? EQUIP[equipK].allows : ['bw'], region = MUSCLE_REGION[muscle];
-  const base = Object.values(EXM).filter(e => !e.custom && allow.includes(e.eq) && !used.has(e.id) && (!pp || e.pp === pp));
+  const allow = EQUIP[equipK] ? EQUIP[equipK].allows : ['bw'], region = MUSCLE_REGION[muscle], out = skipList();
+  const base = Object.values(EXM).filter(e => !e.custom && allow.includes(e.eq) && !used.has(e.id) && !out.includes(e.id) && (!pp || e.pp === pp));
   const inD = e => e.diff >= diff[0] && e.diff <= diff[1], easier = e => e.diff >= diff[0] - 1 && e.diff <= diff[1];
   const build = list => {
     // muscle-matched moves only widen to the rest of the body area when nothing matches the muscle at all
@@ -2319,25 +2346,31 @@ function physiquePanel(){
 }
 
 /* ================= AVATAR ================= */
-const SKINS = ['#ffe3cc','#f7d1b0','#ecbb93','#d9a273','#c08552','#9a6338','#74462a','#4e2f1d'];
-const HAIRC = ['#1b1b1f','#3b2418','#6b4226','#a5662f','#d9a441','#efd9a0','#b8bcc6','#f4f4f4','#c0392b','#2f6fd6','#7b4fd6','#2fb38f','#ff7eb6','#ff8c1a','#1e2a5a','#7a1f2b'];
-const EYEC  = ['#3d2a1e','#6b4a2b','#2c6fbf','#3a8f5c','#7a7f88','#8a3fd1','#d23b3b','#d6a21e','#22d3ee','#f472b6','#e5e7eb','#111827'];
-const CLOTH = ['#1f2937','#f3f4f6','#b91c1c','#1d4ed8','#15803d','#7c3aed','#f59e0b','#0e7490','#be185d','#525252','#f97316','#84cc16','#38bdf8','#fda4af'];
-const PANTS = ['#1f2937','#334155','#1e3a8a','#3f3f46','#78350f','#d6d3d1','#14532d','#7f1d1d','#4c1d95','#a16207'];
-const SHOES = ['#15161c','#f3f4f6','#b91c1c','#1d4ed8','#f59e0b','#15803d','#7c3aed','#78350f'];
+const SKINS = ['#ffe3cc','#f7d1b0','#ecbb93','#d9a273','#c08552','#9a6338','#74462a','#4e2f1d','#fff0e4','#e3b48c','#ad7249','#35201a'];
+const HAIRC = ['#1b1b1f','#3b2418','#6b4226','#a5662f','#d9a441','#efd9a0','#b8bcc6','#f4f4f4','#c0392b','#2f6fd6','#7b4fd6','#2fb38f','#ff7eb6','#ff8c1a','#1e2a5a','#7a1f2b','#ff4d4d','#00c2ff','#9be15d','#c8a2ff','#ffc2d4','#e0673c'];
+const EYEC  = ['#3d2a1e','#6b4a2b','#2c6fbf','#3a8f5c','#7a7f88','#8a3fd1','#d23b3b','#d6a21e','#22d3ee','#f472b6','#e5e7eb','#111827','#ff8c1a','#14b8a6','#6366f1','#a3e635'];
+const CLOTH = ['#1f2937','#f3f4f6','#b91c1c','#1d4ed8','#15803d','#7c3aed','#f59e0b','#0e7490','#be185d','#525252','#f97316','#84cc16','#38bdf8','#fda4af','#1e2a5a','#7a1f2b','#14b8a6','#c8a27a','#6b7a3a','#c4b5fd'];
+const PANTS = ['#1f2937','#334155','#1e3a8a','#3f3f46','#78350f','#d6d3d1','#14532d','#7f1d1d','#4c1d95','#a16207','#f3f4f6','#6b7a3a','#0e7490','#be185d','#c8a27a','#9ca3af'];
+const SHOES = ['#15161c','#f3f4f6','#b91c1c','#1d4ed8','#f59e0b','#15803d','#7c3aed','#78350f','#f97316','#ec4899','#22d3ee','#84cc16'];
+// Friend codes store these by position, so new options and colors only ever go at the END of a list.
 const AV_OPTS = {
   g:    [['m','Male'],['f','Female']],
   hair: [['short','Short'],['sidepart','Side part'],['spiky','Spiky'],['messy','Messy'],['pixie','Pixie'],['curly','Curly'],['afro','Afro'],['mohawk','Mohawk'],['buzz','Buzz cut'],
-         ['long','Long'],['wavy','Wavy'],['ponytail','Ponytail'],['twintails','Twin tails'],['bun','Bun'],['braid','Braid'],['locs','Locs'],['bob','Bob'],['bald','Bald']],
-  eyes: [['round','Round'],['sharp','Sharp'],['calm','Calm'],['wide','Wide'],['cat','Cat'],['lashes','Lashes'],['happy','Happy'],['glow','Glowing']],
-  brows:[['normal','Normal'],['thick','Thick'],['angled','Fierce'],['thin','Thin'],['arched','Arched'],['worried','Worried'],['none','None']],
-  nose: [['small','Small'],['button','Button'],['pointed','Pointed'],['wide','Wide'],['long','Long'],['upturned','Upturned'],['none','None']],
-  mouth:[['smile','Smile'],['neutral','Neutral'],['grin','Grin'],['smirk','Smirk'],['determined','Determined'],['open','Laugh'],['frown','Frown'],['tongue','Tongue out'],['fangs','Fangs'],['surprised','Surprised']],
-  fh:   [['none','None'],['mustache','Mustache'],['goatee','Goatee'],['chinstrap','Chinstrap'],['beard','Full beard']],
-  acc:  [['none','None'],['glasses','Glasses'],['round','Round glasses'],['shades','Sunglasses'],['eyepatch','Eye patch'],['earrings','Earrings']],
-  mark: [['none','None'],['blush','Blush'],['freckles','Freckles'],['scar','Scar'],['stubble','Stubble'],['warpaint','War paint'],['bandage','Bandage'],['mole','Beauty mark']],
-  top:  [['tee','T-shirt'],['vneck','V-neck'],['compress','Compression shirt'],['hoodie','Hoodie'],['tank','Tank top'],['jacket','Jacket'],['track','Track jacket'],['gi','Martial arts gi']],
-  bottom:[['pants','Pants'],['joggers','Joggers'],['shorts','Shorts']]
+         ['long','Long'],['wavy','Wavy'],['ponytail','Ponytail'],['twintails','Twin tails'],['bun','Bun'],['braid','Braid'],['locs','Locs'],['bob','Bob'],['bald','Bald'],
+         ['fade','Fade'],['undercut','Undercut'],['slick','Slicked back'],['pomp','Pompadour'],['curtains','Curtains'],['bowl','Bowl cut'],['flattop','Flat top'],['fringe','Side fringe'],['flare','Flare'],['cornrows','Cornrows'],['twists','Twists'],['topknot','Top knot'],['wolf','Wolf cut'],['hime','Straight bangs'],['longcurl','Long curls'],['highpony','High ponytail'],['spacebuns','Space buns'],['twobraids','Two braids']],
+  hairS:[['none','None'],['tips','Tips'],['streak','Streak'],['split','Half and half']],
+  eyes: [['round','Round'],['sharp','Sharp'],['calm','Calm'],['wide','Wide'],['cat','Cat'],['lashes','Lashes'],['happy','Happy'],['glow','Glowing'],['sleepy','Sleepy'],['gentle','Gentle'],['narrow','Narrow'],['sparkle','Sparkle'],['wink','Wink'],['odd','Two colors']],
+  brows:[['normal','Normal'],['thick','Thick'],['angled','Fierce'],['thin','Thin'],['arched','Arched'],['worried','Worried'],['none','None'],['flat','Straight'],['slit','Slit'],['short','Short']],
+  nose: [['small','Small'],['button','Button'],['pointed','Pointed'],['wide','Wide'],['long','Long'],['upturned','Upturned'],['none','None'],['round','Round'],['flat','Flat'],['hook','Curved']],
+  mouth:[['smile','Smile'],['neutral','Neutral'],['grin','Grin'],['smirk','Smirk'],['determined','Determined'],['open','Laugh'],['frown','Frown'],['tongue','Tongue out'],['fangs','Fangs'],['surprised','Surprised'],['teeth','Gritted teeth'],['lips','Full lips'],['pout','Pout'],['catm','Cat smile'],['whistle','Whistle'],['gum','Bubble gum']],
+  fh:   [['none','None'],['mustache','Mustache'],['goatee','Goatee'],['chinstrap','Chinstrap'],['beard','Full beard'],['stache','Thick mustache'],['handlebar','Handlebar'],['soul','Soul patch'],['chops','Mutton chops'],['longbeard','Long beard']],
+  acc:  [['none','None'],['glasses','Glasses'],['round','Round glasses'],['shades','Sunglasses'],['eyepatch','Eye patch'],['earrings','Earrings'],['hoops','Hoops'],['nosering','Nose ring'],['monocle','Monocle'],['visor','Visor'],['starsh','Star glasses'],['mask','Face mask']],
+  mark: [['none','None'],['blush','Blush'],['freckles','Freckles'],['scar','Scar'],['stubble','Stubble'],['warpaint','War paint'],['bandage','Bandage'],['mole','Beauty mark'],['dimples','Dimples'],['eyeblack','Eye black'],['xscar','Cross scar'],['vitiligo','Vitiligo'],['stars','Stars'],['heart','Heart'],['runes','Glowing runes']],
+  top:  [['tee','T-shirt'],['vneck','V-neck'],['compress','Compression shirt'],['hoodie','Hoodie'],['tank','Tank top'],['jacket','Jacket'],['track','Track jacket'],['gi','Martial arts gi'],
+         ['longsleeve','Long sleeve'],['striped','Striped tee'],['raglan','Baseball tee'],['polo','Polo'],['jersey','Jersey'],['shoodie','Sleeveless hoodie'],['buttonup','Button-up'],['flannel','Flannel'],['sweater','Sweater'],['varsity','Varsity jacket'],['puffer','Puffer jacket'],['biker','Biker jacket'],['suit','Suit']],
+  bottom:[['pants','Pants'],['joggers','Joggers'],['shorts','Shorts'],['hoops','Basketball shorts'],['jeans','Jeans'],['ripped','Ripped jeans'],['cargo','Cargo pants'],['trackp','Track pants'],['leggings','Leggings'],['skirt','Skirt and leggings'],['gipants','Gi pants']],
+  shoe: [['sneaker','Sneakers'],['runner','Runners'],['hightop','High tops'],['boots','Boots'],['sandals','Sandals'],['bare','Barefoot']],
+  hat:  [['none','None'],['cap','Cap'],['backcap','Backwards cap'],['beanie','Beanie'],['bucket','Bucket hat'],['sweatband','Sweatband'],['phones','Headphones'],['ears','Cat ears'],['bow','Bow'],['flower','Flower']]
 };
 const GEAR = [
   // slot, id, name, rank needed, price  (two choices per rank in every slot)
@@ -2460,7 +2493,7 @@ function trinketSVG(id, size){
 }
 function defaultAvatar(g){
   return {g, skin:2, hair:g==='f'?'long':'short', hairC:1, eyes:'round', eyeC:1, brows:'normal', nose:'small', mouth:'smile', mark:'none',
-    fh:'none', acc:'none', top:'tee', topC:3, pantsC:0, bottom:'pants', shoeC:0, armor:null, weapon:null, cape:null, aura:null, head:null, shield:null, ring:null, amulet:null, pet:null};
+    fh:'none', acc:'none', top:'tee', topC:3, pantsC:0, bottom:'pants', shoeC:0, shoe:'sneaker', hat:'none', hatC:2, hairS:'none', hairC2:4, armor:null, weapon:null, cape:null, aura:null, head:null, shield:null, ring:null, amulet:null, pet:null};
 }
 function shade(hex, amt){
   const n = parseInt(hex.slice(1), 16), ch = [n>>16, n>>8&255, n&255];
@@ -2513,7 +2546,7 @@ function avatarSVG(av, h, opt){
   const armWU = armW + pu*1.3;   // upper arm (biceps/shoulders) grows faster than forearms
   const skin = SKINS[av.skin] || SKINS[2], skD = shade(skin,-.2);
   const hc = HAIRC[av.hairC] || HAIRC[0], hcD = shade(hc, hc === '#1b1b1f' ? .25 : -.35);
-  const ec = EYEC[av.eyeC] || EYEC[0];
+  const ecL = EYEC[av.eyeC] || EYEC[0];
   const tc = CLOTH[av.topC] || CLOTH[0], tcD = shade(tc, tc === '#1f2937' ? .25 : -.25);
   const pc = PANTS[av.pantsC] || PANTS[0], pcD = shade(pc, pc === '#1f2937' ? .25 : -.25);
   const OL = 'rgba(4,7,16,.6)';
@@ -2567,6 +2600,7 @@ function avatarSVG(av, h, opt){
     if (av.cape === 'vcloak') capeB += `<path d="${cp}" fill="none" stroke="#b26bff" stroke-width="2" opacity=".8" filter="url(#${u}gl)"/>`;
   }
   // ---- hair (back) ----
+  const slashes = (xs, f) => xs.map(f).join('');
   const HAIR = {
     short:  {f:'M62,88 Q58,42 100,34 Q142,42 138,88 Q134,66 122,60 Q112,68 98,62 Q84,68 74,62 Q64,70 62,88Z'},
     spiky:  {f:'M60,90 L56,64 L66,58 L62,40 L80,46 L84,26 L98,40 L110,22 L118,42 L136,32 L134,52 L146,60 L140,90 Q136,70 124,62 L114,72 L104,60 L94,72 L84,62 Q68,70 60,90Z'},
@@ -2585,54 +2619,111 @@ function avatarSVG(av, h, opt){
     braid:  {f:'M62,96 Q58,40 100,34 Q142,40 138,96 Q134,70 118,60 Q106,56 100,62 Q94,56 82,60 Q66,70 62,96Z', braid:true},
     wavy:   {b:'M58,84 Q50,40 100,32 Q150,40 142,84 Q154,108 144,128 Q156,150 142,172 Q120,186 100,178 Q80,186 58,172 Q44,150 56,128 Q46,108 58,84Z', f:'M60,98 Q56,40 100,34 Q144,40 140,98 L138,126 Q134,100 132,78 Q122,62 104,60 Q96,70 84,64 Q72,70 68,80 Q66,100 62,126Z'},
     locs:   {f:'M62,88 Q58,40 100,34 Q142,40 138,88 Q132,62 100,58 Q68,62 62,88Z', locs:true},
+    fade:    {f:'M71,64 Q66,40 100,34 Q134,40 129,64 L121,58 L114,65 L107,58 L100,65 L93,58 L86,65 L79,58Z', shaved:true},
+    undercut:{f:'M69,64 Q62,36 96,29 Q136,25 137,58 Q120,48 104,57 Q88,66 69,64Z', shaved:true, ln:'M78,56 Q92,42 120,40 M90,58 Q104,48 128,48'},
+    slick:   {f:'M62,86 Q58,38 100,32 Q142,38 138,86 Q136,62 122,53 Q100,45 78,53 Q64,62 62,86Z', ln:'M82,50 Q84,40 90,35 M94,47 Q95,40 98,34 M106,47 Q106,40 108,35 M118,50 Q117,42 113,36'},
+    pomp:    {f:'M62,86 Q60,66 68,55 Q58,30 88,22 Q128,12 141,34 Q147,50 134,58 Q138,70 138,86 Q134,67 124,60 Q96,67 76,59 Q66,67 62,86Z', ln:'M76,50 Q84,32 116,28 M92,54 Q102,40 130,38'},
+    curtains:{f:'M60,98 Q55,40 100,33 Q145,40 140,98 Q137,86 132,79 Q112,74 102,49 L98,49 Q88,74 68,79 Q63,86 60,98Z', ln:'M100,49 L100,36'},
+    bowl:    {f:'M58,95 Q53,34 100,31 Q147,34 142,95 L136,95 L134,73 Q100,65 66,73 L64,95Z'},
+    flattop: {f:'M64,80 L61,29 Q100,22 139,29 L136,80 Q134,63 126,59 L74,59 Q66,63 64,80Z'},
+    fringe:  {f:'M60,98 Q54,38 100,32 Q146,38 141,94 Q137,76 130,65 Q114,62 105,56 Q100,86 72,103 Q66,94 66,85 Q62,90 60,98Z', ln:'M104,56 Q96,78 76,94 M116,46 Q108,50 105,56'},
+    flare:   {f:'M60,90 L48,60 L61,60 L50,27 L71,42 L73,8 L91,32 L101,3 L112,32 L130,9 L130,42 L150,28 L140,60 L153,61 L140,90 Q136,70 124,62 L114,73 L104,59 L94,73 L84,62 Q68,70 60,90Z'},
+    cornrows:{f:'M64,82 Q61,40 100,36 Q139,40 136,82 Q132,60 100,55 Q68,60 64,82Z', b:'M66,84 L62,136 L74,140 L80,96 L120,96 L126,140 L138,136 L134,84Z', ln:'M72,66 Q72,48 84,40 M82,60 Q82,46 92,38 M93,57 Q93,46 97,37 M107,57 Q107,46 103,37 M118,60 Q118,46 108,38 M128,66 Q128,48 116,40'},
+    twists:  {f:'M64,82 Q61,42 100,38 Q139,42 136,82 Q131,61 100,57 Q69,61 64,82Z', twists:true},
+    topknot: {f:'M71,62 Q72,38 100,34 Q128,38 129,62 Q115,51 100,51 Q85,51 71,62Z', shaved:true, bun:true, ln:'M84,55 Q88,44 96,37 M116,55 Q112,44 104,37'},
+    wolf:    {b:'M58,80 Q52,34 100,30 Q148,34 142,80 L152,118 L141,114 L146,140 L130,130 L70,130 L54,140 L59,114 L48,118Z', f:'M58,102 Q53,38 100,30 Q147,38 142,102 L135,85 L131,68 L121,79 L112,62 L100,75 L89,62 L79,79 L69,68 L65,85Z'},
+    hime:    {b:'M56,84 Q53,32 100,30 Q147,32 144,84 L151,188 L49,188Z', f:'M57,120 Q53,38 100,32 Q147,38 143,120 L133,120 L132,73 L68,73 L67,120Z', ln:'M84,73 L85,56 M100,73 L100,54 M116,73 L115,56'},
+    longcurl:{f:'M62,86 Q60,42 100,36 Q140,42 138,86 Q130,64 100,60 Q70,64 62,86Z', curls:true, longcurl:true},
+    highpony:{b:'M92,36 Q102,6 132,18 Q164,40 156,112 Q152,136 141,148 Q144,100 129,64 Q116,46 100,46Z', f:'M62,88 Q58,40 100,33 Q142,40 138,88 Q134,62 118,54 Q100,48 82,54 Q66,62 62,88Z', hp:true},
+    spacebuns:{f:'M62,90 Q58,40 100,34 Q142,40 138,90 Q134,76 130,70 L112,72 L104,58 L96,72 L70,70 Q66,76 62,90Z', buns2:true},
+    twobraids:{f:'M62,96 Q58,40 100,34 Q142,40 138,96 Q134,72 118,62 Q106,58 100,50 Q94,58 82,62 Q66,72 62,96Z', braids2:true, ln:'M100,50 L100,36'},
     bald:   {}
-  }[av.hair] || {};
-  const hairAttrs = `fill="${hc}" stroke="${hcD}" stroke-width="1.6" stroke-linejoin="round"`;
+  }[(!av.head && ['cap','backcap','beanie','bucket'].includes(av.hat) && {highpony:'ponytail', flare:'messy', spiky:'messy', flattop:'short', pomp:'short', twists:'short'}[av.hair]) || av.hair] || {};   // big styles lie flat under a hat
+  // two-tone hair: a gradient in place of the plain color. Mirrored parts use the flipped one, so half and half stays on its own side.
+  let hf = hc; const hc2 = HAIRC[av.hairC2] || HAIRC[4], hmir = t => mirror(t.replaceAll(`#${u}hr)`, `#${u}hx)`));
+  if (av.hairS === 'tips'){ const lg = HAIR.b || HAIR.twin || HAIR.braid || HAIR.locs || HAIR.braids2 || HAIR.longcurl; hf = `url(#${u}hr)`; [`hr`,`hx`].forEach(k => defs.push(`<linearGradient id="${u}${k}" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${lg ? 85 : 46}" y2="${lg ? 150 : 80}"><stop offset="0" stop-color="${hc}"/><stop offset="1" stop-color="${hc2}"/></linearGradient>`)); }
+  if (av.hairS === 'split'){ hf = `url(#${u}hr)`; [['hr',hc,hc2],['hx',hc2,hc]].forEach(([k, a, b]) => defs.push(`<linearGradient id="${u}${k}" gradientUnits="userSpaceOnUse" x1="99.5" x2="100.5" y1="0" y2="0"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`)); }
+  const hairAttrs = `fill="${hf}" stroke="${hcD}" stroke-width="1.6" stroke-linejoin="round"`;
   if (HAIR.b) hairB = `<path d="${HAIR.b}" ${hairAttrs}/>`;
   const ring = (cx, cy, R, n, r, a0, a1) => Array.from({length:n}, (_, i) => { const a = a0 + (a1 - a0) * i/(n-1); return `<circle cx="${(cx + R*Math.cos(a)).toFixed(1)}" cy="${(cy + R*Math.sin(a)).toFixed(1)}" r="${r}" ${hairAttrs}/>`; }).join('');
   if (HAIR.afro) hairB += `<circle cx="100" cy="66" r="50" ${hairAttrs}/>` + ring(100, 66, 48, 14, 10, Math.PI*0.78, Math.PI*2.22);
   if (HAIR.curls) hairB += ring(100, 92, 40, 6, 9, Math.PI*0.62, Math.PI*0.95) + ring(100, 92, 40, 6, 9, Math.PI*0.05, Math.PI*0.38);
-  if (HAIR.twin){ const t = `<path d="M66,62 Q30,74 38,132 Q44,156 56,146 Q46,112 70,80Z" ${hairAttrs}/>`; hairB += t + mirror(t); }
+  if (HAIR.twin){ const t = `<path d="M66,62 Q30,74 38,132 Q44,156 56,146 Q46,112 70,80Z" ${hairAttrs}/>`; hairB += t + hmir(t); }
+  if (HAIR.buns2) hairB += [66,134].map(x => `<circle cx="${x}" cy="37" r="15" ${hairAttrs}/><path d="M${x-7},34 Q${x},27 ${x+7},35 Q${x},42 ${x-5},37" stroke="${hcD}" stroke-width="1.5" fill="none"/>`).join('');
+  if (HAIR.longcurl) hairB += [[60,96],[54,108],[62,116],[53,126],[61,136],[54,146],[64,152]].map(([x,y]) => `<circle cx="${x}" cy="${y}" r="10" ${hairAttrs}/><circle cx="${200-x}" cy="${y}" r="10" ${hairAttrs}/>`).join('');
   if (HAIR.bun) hairB += `<circle cx="100" cy="30" r="15" ${hairAttrs}/><path d="M92,26 Q100,20 108,28 Q100,34 94,30" stroke="${hcD}" stroke-width="1.5" fill="none"/>`;
   if (HAIR.braid) hairB += Array.from({length:8}, (_, i) => `<ellipse cx="${(126 + i*0.8).toFixed(1)}" cy="${92 + i*13}" rx="8" ry="8" ${hairAttrs}/>`).join('') + `<circle cx="133" cy="196" r="4" fill="${hcD}"/>`;
-  if (HAIR.locs) hairB += [62,70,78,86,114,122,130,138].map((x, i) => { const d = `M${x},70 Q${x + (x < 100 ? -6 : 6)},110 ${x + (x < 100 ? -4 : 4)},${148 + (i%3)*8}`; return `<path d="${d}" stroke="${hcD}" stroke-width="9" fill="none" stroke-linecap="round"/><path d="${d}" stroke="${hc}" stroke-width="6.5" fill="none" stroke-linecap="round"/>`; }).join('');
+  if (HAIR.locs) hairB += [62,70,78,86,114,122,130,138].map((x, i) => { const d = `M${x},70 Q${x + (x < 100 ? -6 : 6)},110 ${x + (x < 100 ? -4 : 4)},${148 + (i%3)*8}`; return `<path d="${d}" stroke="${hcD}" stroke-width="9" fill="none" stroke-linecap="round"/><path d="${d}" stroke="${hf}" stroke-width="6.5" fill="none" stroke-linecap="round"/>`; }).join('');
 
   // ---- legs ----
   const qd = pl*2.4, cd = pl*1.4 + pa*0.6, qi = pl*0.9;
   const legL = `M${100-hw+1},204 Q${100-hw-qd},224 ${100-hw+3},240 Q${100-hw+2-cd},254 ${100-hw+7},276 L97,276 Q${99+qi*0.4},252 98,240 Q${99+qi},222 99,204 Z`;
   const shoe = SHOES[av.shoeC] || SHOES[0];
-  if (av.bottom === 'shorts'){
-    const shortsL = `M${100-hw+1},204 Q${100-hw-qd},224 ${100-hw+2.5},241 L98,241 Q${99+qi},222 99,204 Z`;
+  if (av.bottom === 'shorts' || av.bottom === 'hoops'){
+    const hoop = av.bottom === 'hoops', hem = hoop ? 252 : 241;
+    const shortsL = `M${100-hw+1},204 Q${100-hw-qd-(hoop?2:0)},224 ${100-hw+(hoop?0:2.5)},${hem} L98,${hem} Q${99+qi},222 99,204 Z`;
     const calfLine = pl >= 2 ? `<path d="M${100-hw+5-cd*0.6},250 Q${100-hw+8},258 ${100-hw+7},268" stroke="${skD}" stroke-width="1.3" fill="none"/>` : '';
     legs = `<path d="${legL}" fill="${skin}" stroke="${OL}" stroke-width="1.5"/>${calfLine}${mirror(`<path d="${legL}" fill="${skin}" stroke="${OL}" stroke-width="1.5"/>${calfLine}`)}<path d="${shortsL}" fill="${pc}" stroke="${OL}" stroke-width="1.5"/>${mirror(`<path d="${shortsL}" fill="${pc}" stroke="${OL}" stroke-width="1.5"/>`)}`;
+    if (hoop){ const st = `<path d="M${100-hw+4},208 Q${100-hw-qd+3},226 ${100-hw+4},250" stroke="#f3f4f6" stroke-width="3" fill="none"/><path d="M${100-hw+1},249 L98,249" stroke="${pcD}" stroke-width="2"/>`; legs += st + mirror(st); }
   } else {
-    legs = `<path d="${legL}" fill="${pc}" stroke="${OL}" stroke-width="1.5"/>${mirror(`<path d="${legL}" fill="${pc}" stroke="${OL}" stroke-width="1.5"/>`)}<path d="M100,206 L99,230" stroke="${pcD}" stroke-width="1.5"/>`;
+    const lc = av.bottom === 'skirt' ? shade(pc, -.45) : pc;
+    legs = `<path d="${legL}" fill="${lc}" stroke="${OL}" stroke-width="1.5"/>${mirror(`<path d="${legL}" fill="${lc}" stroke="${OL}" stroke-width="1.5"/>`)}<path d="M100,206 L99,230" stroke="${pcD}" stroke-width="1.5"/>`;
     if (av.bottom === 'joggers'){ const cuff = `<rect x="${100-hw+6}" y="266" width="${hw-7}" height="9" rx="3" fill="${pcD}"/><path d="M${100-hw+3},210 L${100-hw+6},264" stroke="#e5e7eb" stroke-width="1.6" opacity=".8"/>`; legs += cuff + mirror(cuff); }
   }
-  if (av.bottom !== 'shorts' && pl >= 3) { const ql = `<path d="M${100-hw+4},214 Q${100-hw+9-qd*0.3},226 ${100-hw+8},236" stroke="${pcD}" stroke-width="1.4" fill="none"/>`; legs += ql + mirror(ql); }
-  legs += `<ellipse cx="${(100-hw+7+97)/2-3}" cy="280" rx="15" ry="7" fill="${shoe}" stroke="${OL}"/>${mirror(`<ellipse cx="${(100-hw+7+97)/2-3}" cy="280" rx="15" ry="7" fill="${shoe}" stroke="${OL}"/>`)}`;
+  { const L = 100 - hw, two = t => legs += t + mirror(t);
+    if (av.bottom === 'jeans' || av.bottom === 'ripped') two(`<path d="M${L+4},210 Q${L+13},216 ${L+17},206" stroke="#e0a045" stroke-width="1.3" fill="none"/><path d="M${L+4},214 L${L+7},262" stroke="#e0a045" stroke-width="1.1" stroke-dasharray="3 2" fill="none"/><path d="M${L+6},268 L97,268 L97,276 L${L+7},276Z" fill="${shade(pc,.3)}" stroke="${OL}"/>`);
+    if (av.bottom === 'ripped') two(`<path d="M${L+9},235 L${L+24},233 L${L+23},244 L${L+10},245Z" fill="${skin}" stroke="#e5e7eb" stroke-width="1.2" stroke-dasharray="2 1.5"/><path d="M${L+9},239 L${L+23},238" stroke="#e5e7eb" stroke-width="1"/>`);
+    if (av.bottom === 'cargo') two(`<rect x="${L+2}" y="229" width="14" height="17" rx="2" fill="${pcD}" stroke="${OL}"/><path d="M${L+2},234 h14" stroke="${OL}" stroke-width="1.5"/><path d="M${L+7},270 L97,270" stroke="${pcD}" stroke-width="2"/>`);
+    if (av.bottom === 'trackp') two(`<path d="M${L+4},208 Q${L-qd+3},226 ${L+7},244 L${L+10},274 M${L+8},208 Q${L-qd+7},226 ${L+11},244 L${L+14},274" stroke="#f3f4f6" stroke-width="1.8" fill="none"/>`);
+    if (av.bottom === 'leggings') two(`<path d="M${L+2},218 Q${L+14},230 98,226 M${L+5},250 Q${L+14},256 97,252" stroke="${shade(pc,.25)}" stroke-width="1.6" fill="none" opacity=".8"/>`);
+    if (av.bottom === 'gipants') two(`<path d="M${L+2},206 Q${L-qd-3},228 ${L-1},264 L97,264 L99,206Z" fill="${pc}" stroke="${OL}" stroke-width="1.5"/><path d="M${L+8},228 Q${L+12},240 ${L+8},256 M${L+20},216 Q${L+18},238 ${L+21},258" stroke="${pcD}" stroke-width="1.5" fill="none"/>`);
+    if (av.bottom === 'skirt') legs += `<path d="M${L+1},203 L${200-L-1},203 L${200-L+9},238 Q100,247 ${L-9},238Z" fill="${pc}" stroke="${OL}" stroke-width="1.5"/>${[-.7,-.35,0,.35,.7].map(k => `<path d="M${(100+k*hw*.8).toFixed(1)},206 L${(100+k*hw*1.25).toFixed(1)},241" stroke="${pcD}" stroke-width="1.6"/>`).join('')}`; }
+  if (!['shorts','hoops','skirt','gipants','cargo'].includes(av.bottom) && pl >= 3) { const ql = `<path d="M${100-hw+4},214 Q${100-hw+9-qd*0.3},226 ${100-hw+8},236" stroke="${pcD}" stroke-width="1.4" fill="none"/>`; legs += ql + mirror(ql); }
+  { const x = (100-hw+7+97)/2 - 3, st = av.shoe, foot = c => `<ellipse cx="${x}" cy="280" rx="15" ry="7" fill="${c}" stroke="${OL}"/>`, sole = shoe === '#f3f4f6' ? '#cbd5e1' : '#f3f4f6', dk = shade(shoe, shoe === '#15161c' ? .3 : -.3);
+    let ft = foot(st === 'sandals' || st === 'bare' ? skin : shoe);
+    if (st === 'runner') ft += `<path d="M${x-14},282 Q${x},289 ${x+14},282" stroke="${sole}" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M${x-8},279 L${x-3},274 M${x-3},281 L${x+3},274" stroke="${sole}" stroke-width="2" stroke-linecap="round"/>`;
+    if (st === 'hightop') ft = `<rect x="${x-7}" y="262" width="21" height="18" rx="4" fill="${shoe}" stroke="${OL}"/>` + ft + `<path d="M${x-14.5},281 Q${x-13},275 ${x-6},274.5 Q${x-6},281 ${x-13},285Z" fill="${sole}"/><path d="M${x-2},267 h9 M${x-2},271 h9 M${x-3},275 h9" stroke="${sole}" stroke-width="1.5"/>`;
+    if (st === 'boots') ft = `<rect x="${x-9}" y="252" width="21" height="28" rx="4" fill="${shoe}" stroke="${OL}"/>` + ft + `<path d="M${x-14},283 Q${x},290 ${x+15},283" stroke="${dk}" stroke-width="3.5" fill="none"/><rect x="${x-10}" y="251" width="23" height="6" rx="2" fill="${dk}"/><path d="M${x-4},262 l10,4 m0,-4 l-10,4 M${x-4},269 l10,4 m0,-4 l-10,4" stroke="${dk}" stroke-width="1.5"/>`;
+    if (st === 'sandals') ft += `<path d="M${x-14},283 Q${x},290 ${x+14},283" stroke="${dk}" stroke-width="3" fill="none"/><path d="M${x-9},276 Q${x-4},281 ${x-6},286 M${x+3},274 Q${x+6},280 ${x+3},287" stroke="${shoe}" stroke-width="4" fill="none"/>`;
+    if (st === 'bare') ft += `<path d="M${x-13},279 q2,2 1,4 M${x-9.5},277.5 q2,2.500 1,6 M${x-6},277 q2,2.500 1,7" stroke="${skD}" stroke-width="1.2" fill="none"/>`;
+    legs += ft + mirror(ft); }
 
   // ---- neck ----
   neck = `<rect x="${90-pu*0.8}" y="110" width="${20+pu*1.6}" height="30" rx="6" fill="${skD}"/>`;
   if (pu >= 2) neck += `<path d="M${88-pu*2},140 Q${94-pu},131 ${92},126 M${112+pu*2},140 Q${106+pu},131 ${108},126" stroke="${skD}" stroke-width="${3+pu}" fill="none" stroke-linecap="round"/>`;  // traps
 
   // ---- torso / clothing ----
-  if (av.top === 'tank'){
+  const SL = ['longsleeve','raglan','compress'].includes(av.top) ? 1 : av.top === 'puffer' ? 7 : ['hoodie','jacket','track','buttonup','flannel','sweater','varsity','biker','suit'].includes(av.top) ? 3 : 0;   // long sleeves: how much wider than the arm
+  const SS = ['tee','vneck','polo','striped'].includes(av.top);   // short sleeves
+  const cream = '#f5efe0', lite = '#f3f4f6'; let slC = av.top === 'varsity' ? cream : tc, bodyC = av.top === 'raglan' ? (tc === lite ? '#94a3b8' : lite) : tc;
+  if (av.top === 'striped'){ defs.push(`<pattern id="${u}st" width="20" height="14" patternUnits="userSpaceOnUse"><rect width="20" height="14" fill="${tc}"/><rect y="7" width="20" height="5" fill="${tc === lite ? '#1f2937' : lite}"/></pattern>`); slC = bodyC = `url(#${u}st)`; }
+  if (av.top === 'flannel'){ defs.push(`<pattern id="${u}st" width="16" height="16" patternUnits="userSpaceOnUse"><rect width="16" height="16" fill="${tc}"/><rect x="5" width="6" height="16" fill="${shade(tc,-.45)}" opacity=".6"/><rect y="5" width="16" height="6" fill="${shade(tc,-.45)}" opacity=".6"/><path d="M1,0 V16 M0,1 H16" stroke="#fff" stroke-width=".9" opacity=".55"/></pattern>`); slC = bodyC = `url(#${u}st)`; }
+  if (av.top === 'tank' || av.top === 'jersey'){
     torso += `<path d="${torsoPath}" fill="${skin}" stroke="${OL}" stroke-width="1.5"/>`;
     torso += `<path d="M${100-sw+10},140 L${100-sw+17},139 Q100,160 ${100+sw-17},139 L${100+sw-10},140 L${100+ww+2},182 L${100+hw},210 L${100-hw},210 L${100-ww-2},182 Z" fill="${tc}" stroke="${OL}" stroke-width="1.5"/>`;
+    if (av.top === 'jersey') torso += `<path d="M${100-sw+17},139 Q100,160 ${100+sw-17},139" stroke="${tc === lite ? '#94a3b8' : lite}" stroke-width="3" fill="none"/><path d="M${100-sw+10},141 L${100-ww-1},182 L${100-hw+1},209 M${100+sw-10},141 L${100+ww+1},182 L${100+hw-1},209" stroke="${tc === lite ? '#94a3b8' : lite}" stroke-width="2.4" fill="none"/><path d="M90,166 H110 L99,192" stroke="${tc === lite ? '#94a3b8' : lite}" stroke-width="5" fill="none" stroke-linejoin="round"/>`;
   } else {
-    torso += `<path d="${torsoPath}" fill="${tc}" stroke="${OL}" stroke-width="1.5"/>`;
+    torso += `<path d="${torsoPath}" fill="${bodyC}" stroke="${OL}" stroke-width="1.5"/>`;
+    if (['striped','raglan','longsleeve'].includes(av.top)) torso += `<path d="M87,133 Q100,146 113,133 Q100,138 87,133Z" fill="${skD}"/><path d="M86,133 Q100,149 114,133" stroke="${av.top === 'raglan' ? tc : tcD}" stroke-width="2.6" fill="none"/>`;
+    const collar = c => { const t = `<path d="M88,130 L100,146 L91,153 L81,137Z" fill="${c}" stroke="${OL}" stroke-width="1.2" stroke-linejoin="round"/>`; return t + mirror(t); }, dots = (ys, c) => ys.map(y => `<circle cx="100" cy="${y}" r="1.5" fill="${c}"/>`).join('');
+    if (av.top === 'polo') torso += `<path d="M90,132 L100,152 L110,132 Q100,138 90,132Z" fill="${skD}"/><path d="M97,148 h6 v18 h-6Z" fill="${tcD}"/>${dots([155,161], lite)}${collar(shade(tc, -.12))}`;
+    if (av.top === 'buttonup' || av.top === 'flannel') torso += `<path d="M92,132 L100,144 L108,132 Q100,138 92,132Z" fill="${skD}"/><path d="M100,146 L100,210" stroke="${tcD}" stroke-width="1.8"/>${dots([156,169,182,195], lite)}${collar(shade(tc, tc === '#1f2937' ? .18 : -.12))}<path d="M${100+sw*.3},158 h12 v8 l-6,3 l-6,-3Z" fill="none" stroke="${tcD}" stroke-width="1.5"/>`;
+    if (av.top === 'sweater') torso += `<path d="M85,132 Q100,150 115,132 L112,129 Q100,141 88,129Z" fill="${tcD}"/><path d="M${100-hw},203 L${100+hw},203 L${100+hw},210 L${100-hw},210Z" fill="${tcD}"/><path d="M${100-ww-2},168 ${Array.from({length:8}, (_, i) => `L${(100-ww-2 + (2*ww+4)*(i+1)/8).toFixed(1)},${i % 2 ? 168 : 160}`).join(' ')}" stroke="${tc === lite ? '#94a3b8' : lite}" stroke-width="2.6" fill="none" stroke-linejoin="round"/>`;
+    if (av.top === 'varsity') torso += `<path d="M85,132 Q100,148 115,132 L112,128 Q100,140 88,128Z" fill="${cream}" stroke="${tcD}"/><path d="M100,144 L100,203" stroke="${tcD}" stroke-width="1.6"/>${dots([156,169,182,194], cream)}<path d="M${100-hw},203 H${100+hw} V210 H${100-hw}Z" fill="${cream}"/><path d="M${100-hw},206.500 H${100+hw}" stroke="${tcD}" stroke-width="1.8"/><path d="M${100+sw*.32},172 l5,-14 l5,14 m-8,-5 h6" stroke="${cream}" stroke-width="2.8" fill="none" stroke-linejoin="round"/>`;
+    if (av.top === 'puffer') torso += `<path d="M82,141 Q100,152 118,141 L116,124 Q100,133 84,124Z" fill="${tcD}" stroke="${OL}"/><path d="M${100-ww-6},158 Q100,166 ${100+ww+6},158 M${100-ww-3},174 Q100,182 ${100+ww+3},174 M${100-ww-3},191 Q100,199 ${100+ww+3},191" stroke="${tcD}" stroke-width="2.4" fill="none"/><path d="M100,130 L100,210" stroke="#e5e7eb" stroke-width="1.8"/>`;
+    if (av.top === 'biker') torso += `<path d="M88,132 L103,186 L113,132 Q100,140 88,132Z" fill="${lite}"/><path d="M88,131 L78,146 L88,152 L84,158 L103,188 L97,160Z M113,131 L122,146 L113,152 L117,158 L103,188 L107,160Z" fill="${tcD}" stroke="${OL}" stroke-width="1.2" stroke-linejoin="round"/><path d="M103,186 L98,210 M${100+ww-14},176 l10,-5" stroke="#cbd5e1" stroke-width="2"/><rect x="${100-hw}" y="200" width="${2*hw}" height="7" fill="${tcD}"/><rect x="96" y="199" width="10" height="9" rx="1.5" fill="none" stroke="#cbd5e1" stroke-width="2"/>`;
+    if (av.top === 'suit') torso += `<path d="M87,132 L100,182 L113,132 Q100,140 87,132Z" fill="#fff"/><path d="M96.5,140 h7 l-1.500,6 l3.500,24 l-5.500,8 l-5.500,-8 l3.500,-24Z" fill="${['#b91c1c','#7a1f2b'].includes(tc) ? '#111827' : '#b91c1c'}"/><path d="M88,130 L76,147 L86,151 L83,156 L100,186Z M112,130 L124,147 L114,151 L117,156 L100,186Z" fill="${shade(tc, tc === '#1f2937' ? .14 : -.14)}" stroke="${OL}" stroke-width="1.2" stroke-linejoin="round"/><path d="M100,186 L98,210" stroke="${tcD}" stroke-width="2"/><circle cx="101" cy="193" r="1.8" fill="${tcD}"/><path d="M${100+sw*.45},163 l9,-2" stroke="#fff" stroke-width="3"/>`;
     if (av.top === 'tee') torso += `<path d="M86,133 Q100,148 114,133 Q100,138 86,133Z" fill="${skD}"/>`;
     if (av.top === 'compress') torso += `<path d="M88,132 Q100,142 112,132 L112,129 Q100,138 88,129Z" fill="${tcD}"/><path d="M${100-sw+4},146 L${100-ww},190 M${100+sw-4},146 L${100+ww},190" stroke="${shade(tc,.15)}" stroke-width="2" opacity=".6"/>`;
     if (av.top === 'vneck') torso += `<path d="M87,133 L100,156 L113,133 Q100,138 87,133Z" fill="${skD}"/><path d="M87,133 L100,156 L113,133" stroke="${tcD}" stroke-width="2" fill="none"/>`;
     if (av.top === 'gi') torso += `<path d="M86,134 L112,190" stroke="${tcD}" stroke-width="7"/><path d="M114,134 L98,170" stroke="${tcD}" stroke-width="7"/><path d="M90,134 L100,150 L110,134 Q100,138 90,134Z" fill="${skD}"/><rect x="${100-ww-3}" y="190" width="${2*ww+6}" height="9" fill="#111"/><path d="M104,198 L98,214 M108,198 L112,214" stroke="#111" stroke-width="4" stroke-linecap="round"/>`;
     if (av.top === 'track') torso += `<path d="M90,132 Q100,140 110,132 L110,128 Q100,134 90,128Z" fill="${tcD}"/><path d="M100,134 L100,210" stroke="#e5e7eb" stroke-width="1.8"/><rect x="98" y="140" width="4" height="6" rx="1" fill="#e5e7eb"/>`;
     if (av.top === 'jacket') torso += `<path d="M89,134 L100,176 L111,134 Q100,139 89,134Z" fill="#e5e7eb"/><path d="M89,134 L98,184 M111,134 L102,184 M100,184 L100,210" stroke="${tcD}" stroke-width="2.2" fill="none"/><rect x="${100-ww-1}" y="168" width="10" height="3" rx="1" fill="${tcD}"/>`;
-    if (av.top === 'hoodie') torso += `<path d="M72,141 Q100,162 128,141 Q120,126 100,128 Q80,126 72,141Z" fill="${tcD}" stroke="${OL}" stroke-width="1.2"/><path d="M83,186 L117,186 L121,205 L79,205 Z" fill="${shade(tc,-.1)}" stroke="${tcD}" stroke-width="1.5"/><path d="M94,148 L93,170 M106,148 L107,170" stroke="#e5e7eb" stroke-width="1.8" stroke-linecap="round"/>`;
+    if (av.top === 'hoodie' || av.top === 'shoodie') torso += `<path d="M72,141 Q100,162 128,141 Q120,126 100,128 Q80,126 72,141Z" fill="${tcD}" stroke="${OL}" stroke-width="1.2"/><path d="M83,186 L117,186 L121,205 L79,205 Z" fill="${shade(tc,-.1)}" stroke="${tcD}" stroke-width="1.5"/><path d="M94,148 L93,170 M106,148 L107,170" stroke="#e5e7eb" stroke-width="1.8" stroke-linecap="round"/>`;
   }
 
   // ---- muscle definition (shows through fitted tops) ----
-  if (['tank','tee','vneck','compress'].includes(av.top) && !av.armor){
+  if (['tank','tee','vneck','compress','longsleeve'].includes(av.top) && !av.armor){
     const mc = av.top === 'tank' || av.top === 'compress' ? tcD : tcD, op = .55;
     if (pu >= 2) torso += `<path d="M${100-sw+9},150 Q${100-sw/2+2},${161+pu} 99,156 M${100+sw-9},150 Q${100+sw/2-2},${161+pu} 101,156" stroke="${mc}" stroke-width="1.6" fill="none" opacity="${op}"/>`;
     if (pc0 >= 2){
@@ -2647,13 +2738,11 @@ function avatarSVG(av, h, opt){
   arms = stroke(armPath, skin, armW) + (pu ? stroke(upperPath, skin, armWU) : '');
   if (pu >= 2) arms += `<path d="M${sh[0]-armWU*0.15},${sh[1]+10} Q${sh[0]-armWU*0.5},${sh[1]+18} ${mid[0]-1},${mid[1]-2}" stroke="${skD}" stroke-width="1.3" fill="none"/>`;  // biceps line
   if (pu >= 3) arms += `<path d="M${sh[0]+2},${sh[1]-3} Q${sh[0]-armWU*0.6},${sh[1]-1} ${sh[0]-armWU*0.5},${sh[1]+9}" stroke="${skD}" stroke-width="1.3" fill="none"/>`;  // delt line
-  if (av.top === 'tee') arms += stroke(`M${sh[0]},${sh[1]} Q${sh[0]-6},${sh[1]+8} ${sh[0]-9},${sh[1]+20}`, tc, armWU+4);
-  if (av.top === 'vneck') arms += stroke(`M${sh[0]},${sh[1]} Q${sh[0]-6},${sh[1]+8} ${sh[0]-9},${sh[1]+20}`, tc, armWU+4);
-  if (av.top === 'compress') arms += stroke(`M${sh[0]},${sh[1]} Q${el[0]},${el[1]} ${wr[0]+0.6},${wr[1]-4}`, tc, armW+1) + (pu ? stroke(upperPath, tc, armWU+1) : '');
+  if (SS) arms += stroke(`M${sh[0]},${sh[1]} Q${sh[0]-6},${sh[1]+8} ${sh[0]-9},${sh[1]+20}`, slC, armWU+4);
   if (av.top === 'gi') arms += stroke(`M${sh[0]},${sh[1]} Q${el[0]-1},${el[1]-4} ${el[0]-2},${el[1]+8}`, tc, armWU+6);
-  if (av.top === 'hoodie' || av.top === 'jacket' || av.top === 'track') arms += stroke(`M${sh[0]},${sh[1]} Q${el[0]},${el[1]} ${wr[0]+0.6},${wr[1]-4}`, tc, armW+3) + (pu ? stroke(upperPath, tc, armWU+3) : '');
+  if (SL) arms += stroke(`M${sh[0]},${sh[1]} Q${el[0]},${el[1]} ${wr[0]+0.6},${wr[1]-4}`, slC, armW+SL) + (pu ? stroke(upperPath, slC, armWU+SL) : '');
   if (av.top === 'track') arms += `<path d="M${sh[0]-4},${sh[1]+2} Q${el[0]-5},${el[1]} ${wr[0]-4},${wr[1]-6}" stroke="#e5e7eb" stroke-width="2" fill="none"/>`;
-  const armsL = arms; arms = arms + mirror(arms);
+  arms = arms + mirror(arms);
   hands = `<circle cx="${wr[0]}" cy="${wr[1]+5}" r="${(fem?7.5:8.5) + pu*0.35}" fill="${skin}" stroke="${OL}" stroke-width="1.5"/>`;
   if (av.hurt) hands += `<path d="M88,150 L95,160 L90,166 L99,178 M112,146 L107,156 L113,163" stroke="#05070f" stroke-width="2.6" fill="none" stroke-linejoin="round" opacity=".75"/><ellipse cx="111" cy="176" rx="8" ry="5" fill="#57534e" opacity=".45"/><ellipse cx="90" cy="218" rx="7" ry="6" fill="#57534e" opacity=".45"/><g transform="rotate(-8 100 190)"><path d="M79,186 Q100,192 121,186 L121,194 Q100,200 79,194Z" fill="#f5e6c8" stroke="#c8b48a"/></g>`;
   const handL = hands; hands += mirror(hands);
@@ -2750,7 +2839,7 @@ function avatarSVG(av, h, opt){
       scythe: `<path d="M-2.5,34 Q-6,-60 -2,-150" stroke="${OL}" stroke-width="8" fill="none" stroke-linecap="round"/><path d="M-2.5,34 Q-6,-60 -2,-150" stroke="#2b2118" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M-2,-150 Q-40,-168 -84,-128 Q-46,-146 -4,-134 Z" fill="#cbd5e1" stroke="${OL}" stroke-width="1.5"/><path d="M-10,-146 Q-46,-152 -76,-132" stroke="#7c3aed" stroke-width="1.5" fill="none" filter="url(#${u}gl)"/><rect x="-7" y="-80" width="10" height="5" rx="2" fill="#7c3aed"/>`,
       stormlance:`<rect x="-3" y="-150" width="6" height="186" rx="3" fill="#1e3a5f" stroke="${OL}"/><path d="M-3,-120 L3,-116 M-3,-90 L3,-86 M-3,-60 L3,-56" stroke="#7dd3fc" stroke-width="1.5"/><path d="M-14,-148 L14,-148 L8,-140 L-8,-140 Z" fill="#e0b040" stroke="${OL}"/><path d="M-8,-150 L0,-200 L8,-150 Z" fill="#e0f2fe" stroke="#38bdf8" stroke-width="2" filter="url(#${u}gl)"/><path d="M-12,-170 L-4,-162 L-10,-156 L0,-146 M12,-176 L5,-166 L11,-160 L2,-150" stroke="#7dd3fc" stroke-width="1.8" fill="none" filter="url(#${u}gl)"/>`,
       vblade: `<rect x="-3.5" y="-10" width="7" height="32" rx="2" fill="#1a1030"/><circle cy="24" r="5" fill="#b26bff" filter="url(#${u}gl)"/><path d="M-18,-12 Q0,-22 18,-12 L12,-8 Q0,-14 -12,-8 Z" fill="#2a1a4a" stroke="#b26bff" stroke-width="1.2"/><path d="M-7,-14 L-9,-118 L0,-146 L9,-118 L7,-14 Z" fill="#1d1236" stroke="#b26bff" stroke-width="2" filter="url(#${u}gl)"/><path d="M0,-20 L0,-128" stroke="#e9d5ff" stroke-width="1.5" opacity=".9"/>`
-    }[av.weapon] || ''; var weaponDraw = draw;
+    }[av.weapon] || '';
     const glint = A ? `<path d="M0,-74 l2,-5 l2,5 l5,2 l-5,2 l-2,5 l-2,-5 l-5,-2 Z" fill="#fff" opacity="0"><animate attributeName="opacity" values="0;0;1;0" keyTimes="0;.86;.92;1" dur="5.5s" repeatCount="indefinite"/></path>` : '';
     if (!A) weapon = `<g transform="translate(${wr[0]},${wr[1]+5}) rotate(-16)">${draw}</g>`;
     else {
@@ -2772,38 +2861,51 @@ function avatarSVG(av, h, opt){
   // ---- face ----
   const eye = (cx, side) => {
     const y = 89, id = `${u}e${side}`;
-    let shape, iris = 5.2, out = '';
+    let shape, iris = 5.2, out = ''; const ec = av.eyes === 'odd' && side === 'r' ? (EYEC[av.eyeC] === '#2c6fbf' ? '#d6a21e' : '#2c6fbf') : ecL, hs = side === 'l' ? 1 : -1;
+    if (av.eyes === 'wink' && side === 'r') return `<path d="M${cx-8},${y-1} Q${cx},${y+6} ${cx+8},${y-1}" stroke="#1a1214" stroke-width="2.8" fill="none" stroke-linecap="round"/>`;
     if (av.eyes === 'happy') return `<path d="M${cx-7.5},${y+2} Q${cx},${y-7} ${cx+7.5},${y+2}" stroke="#1a1214" stroke-width="2.8" fill="none" stroke-linecap="round"/>`;
     if (av.eyes === 'sharp' || av.eyes === 'cat'){
       const s = side === 'l' ? 1 : -1;
       shape = av.eyes === 'cat' ? `M${cx-8*s},${y+2} Q${cx-1*s},${y-8} ${cx+9*s},${y-5} Q${cx+2*s},${y+6} ${cx-8*s},${y+2} Z` : `M${cx-8*s},${y+1} Q${cx-1*s},${y-7} ${cx+8.5*s},${y-4} Q${cx+1*s},${y+5.5} ${cx-8*s},${y+1} Z`; iris = av.eyes === 'cat' ? 5.6 : 4.6;
-    } else if (av.eyes === 'wide'){ shape = `M${cx-8},${y} a8,9.5 0 1,0 16,0 a8,9.5 0 1,0 -16,0`; iris = 6; }
+    } else if (av.eyes === 'narrow'){ shape = `M${cx-9},${y+.5} Q${cx},${y-5.5} ${cx+9},${y+.5} Q${cx},${y+5} ${cx-9},${y+.5}Z`; iris = 4.2; }
+    else if (av.eyes === 'gentle'){ shape = `M${cx-8*hs},${y+3} Q${cx-4*hs},${y-7.5} ${cx+5*hs},${y-6} Q${cx+9*hs},${y-1} ${cx+6*hs},${y+4} Q${cx-1*hs},${y+8.5} ${cx-8*hs},${y+3}Z`; iris = 5.6; }
+    else if (av.eyes === 'sparkle'){ shape = `M${cx-8},${y} a8,9 0 1,0 16,0 a8,9 0 1,0 -16,0`; iris = 6.6; }
+    else if (av.eyes === 'wide'){ shape = `M${cx-8},${y} a8,9.5 0 1,0 16,0 a8,9.5 0 1,0 -16,0`; iris = 6; }
     else { shape = `M${cx-7},${y} a7,8 0 1,0 14,0 a7,8 0 1,0 -14,0`; }
     defs.push(`<clipPath id="${id}"><path d="${shape}"/></clipPath>`);
     out += `<path d="${shape}" fill="#fff"/>`;
     if (av.eyes === 'glow') out += `<g clip-path="url(#${id})"><circle cx="${cx}" cy="${y+0.8}" r="${iris+1}" fill="${ec}" filter="url(#${u}gl)"/><circle cx="${cx+1.6}" cy="${y-1.6}" r="1.8" fill="#fff"/>`;
     else if (av.eyes === 'cat') out += `<g clip-path="url(#${id})"><circle cx="${cx}" cy="${y+0.5}" r="${iris}" fill="${ec}"/><ellipse cx="${cx}" cy="${y+0.5}" rx="1.3" ry="${iris*0.9}" fill="#0b0b10"/><circle cx="${cx+1.8}" cy="${y-1.8}" r="1.4" fill="#fff"/>`;
     else out += `<g clip-path="url(#${id})"><circle cx="${cx}" cy="${y+0.8}" r="${iris}" fill="${ec}"/><circle cx="${cx}" cy="${y+0.8}" r="${iris*0.45}" fill="#0b0b10"/><circle cx="${cx+1.8}" cy="${y-1.6}" r="1.7" fill="#fff"/>`;
+    if (av.eyes === 'sparkle') out += `<circle cx="${cx-2.4}" cy="${y+3.4}" r="1.5" fill="#fff"/><path d="M${cx+1.8},${y-6} l1.100,2.700 l2.700,1.100 l-2.700,1.100 l-1.100,2.700 l-1.100,-2.700 l-2.700,-1.100 l2.700,-1.100Z" fill="#fff"/>`;
+    if (av.eyes === 'sleepy') out += `<rect x="${cx-10}" y="${y-12}" width="20" height="12.500" fill="${skin}"/>`;
     if (av.eyes === 'calm') out += `<rect x="${cx-10}" y="${y-12}" width="20" height="10.5" fill="${skin}"/>`;
     out += `</g>`;
     if (av.eyes === 'calm') out += `<path d="M${cx-7.5},${y-1.5} Q${cx},${y-3.5} ${cx+7.5},${y-1.5}" stroke="#1a1214" stroke-width="2.3" fill="none" stroke-linecap="round"/>`;
+    else if (av.eyes === 'sleepy') out += `<path d="M${cx-7.5},${y+.5} L${cx+7.5},${y+.5}" stroke="#1a1214" stroke-width="2.6" stroke-linecap="round"/><path d="M${cx-5},${y+10} Q${cx},${y+12} ${cx+5},${y+10}" stroke="${shade(skin,-.3)}" stroke-width="1.300" fill="none"/>`;
+    else if (av.eyes === 'narrow') out += `<path d="M${cx-9},${y+.5} Q${cx},${y-5.5} ${cx+9},${y+.5}" stroke="#1a1214" stroke-width="2.6" fill="none" stroke-linecap="round"/>`;
+    else if (av.eyes === 'gentle') out += `<path d="M${cx-8*hs},${y+3} Q${cx-4*hs},${y-7.5} ${cx+5*hs},${y-6}" stroke="#1a1214" stroke-width="2.4" fill="none" stroke-linecap="round"/>`;
     else if (av.eyes === 'sharp'){ const s = side === 'l' ? 1 : -1; out += `<path d="M${cx-8*s},${y+1} Q${cx-1*s},${y-7} ${cx+8.5*s},${y-4}" stroke="#1a1214" stroke-width="2.4" fill="none" stroke-linecap="round"/>`; }
     else if (av.eyes === 'cat'){ const s = side === 'l' ? 1 : -1; out += `<path d="M${cx-8*s},${y+2} Q${cx-1*s},${y-8} ${cx+9*s},${y-5} L${cx+11*s},${y-7}" stroke="#1a1214" stroke-width="2.6" fill="none" stroke-linecap="round"/>`; }
     else if (av.eyes === 'lashes'){ const s = side === 'l' ? -1 : 1; out += `<path d="M${cx-7.5},${y-2} Q${cx},${y-9.5} ${cx+7.5},${y-2}" stroke="#1a1214" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M${cx+6*s},${y-5} L${cx+10*s},${y-8} M${cx+7.5*s},${y-2} L${cx+11.5*s},${y-4} M${cx+3*s},${y-7} L${cx+5*s},${y-11}" stroke="#1a1214" stroke-width="1.8" stroke-linecap="round"/>`; }
     else { const r = av.eyes === 'wide' ? 9.5 : 8; out += `<path d="M${cx-7.5},${y-2} Q${cx},${y-r-1.5} ${cx+7.5},${y-2}" stroke="#1a1214" stroke-width="2.4" fill="none" stroke-linecap="round"/>`; }
     return out;
   };
+  if (av.mark === 'vitiligo') face += `<g fill="${shade(skin,.6)}" opacity=".85"><path d="M108,76 Q124,72 128,86 Q130,98 120,99 Q106,100 105,90 Q103,80 108,76Z"/><path d="M80,108 Q90,104 98,110 Q104,120 94,122 Q80,120 80,108Z"/><circle cx="73" cy="98" r="3"/><circle cx="104" cy="64" r="3.500"/></g>`;
   face += eye(85,'l') + eye(115,'r');
   const brow = (cx, side) => {
     const y = 74, s = side === 'l' ? 1 : -1, w = {thick:4.8, thin:1.8}[av.brows] || 3.2;
     if (av.brows === 'none') return '';
-    const d = av.brows === 'angled' ? `M${cx-8*s},${y-3} L${cx+8*s},${y+3}` : av.brows === 'worried' ? `M${cx-8*s},${y+2} L${cx+8*s},${y-3}` : av.brows === 'arched' ? `M${cx-8},${y+2} Q${cx-1},${y-7} ${cx+8},${y}` : `M${cx-8},${y+1} Q${cx},${y-3.5} ${cx+8},${y+0.5}`;
-    return `<path d="${d}" stroke="${av.hair==='bald'?shade(skin,-.45):hcD}" stroke-width="${w}" fill="none" stroke-linecap="round"/>`;
+    const d = av.brows === 'angled' ? `M${cx-8*s},${y-3} L${cx+8*s},${y+3}` : av.brows === 'worried' ? `M${cx-8*s},${y+2} L${cx+8*s},${y-3}` : av.brows === 'arched' ? `M${cx-8},${y+2} Q${cx-1},${y-7} ${cx+8},${y}` : av.brows === 'flat' ? `M${cx-8},${y} L${cx+8},${y}` : av.brows === 'short' ? `M${cx-3*s-4},${y} L${cx-3*s+4},${y-1}` : `M${cx-8},${y+1} Q${cx},${y-3.5} ${cx+8},${y+0.5}`;
+    return `<path d="${d}" stroke="${av.hair==='bald'?shade(skin,-.45):hcD}" stroke-width="${av.brows === 'short' ? 5 : w}" fill="none" stroke-linecap="round"/>` + (av.brows === 'slit' && side === 'r' ? `<path d="M${cx+2},${y-5} L${cx+4.500},${y+3}" stroke="${skin}" stroke-width="2.200"/>` : '');
   };
   face += brow(85,'l') + brow(115,'r');
   if (av.mark === 'blush' || fem) face += `<ellipse cx="78" cy="103" rx="6" ry="3.2" fill="#ff6b8a" opacity="${av.mark==='blush'?.4:.18}"/><ellipse cx="122" cy="103" rx="6" ry="3.2" fill="#ff6b8a" opacity="${av.mark==='blush'?.4:.18}"/>`;
   const nC = shade(skin,-.35);
   face += {
+    round:  `<path d="M94,101 Q94,97 97,98 M106,101 Q106,97 103,98 M96,103 Q100,107 104,103" stroke="${nC}" stroke-width="1.900" fill="none" stroke-linecap="round"/>`,
+    flat:   `<path d="M95,102.500 L105,102.500" stroke="${nC}" stroke-width="2.200" stroke-linecap="round"/>`,
+    hook:   `<path d="M99,86 Q106,93 103,101 Q100,106 96.500,102.500" stroke="${nC}" stroke-width="2" fill="none" stroke-linecap="round"/>`,
     small:  `<path d="M99,96 Q103,101 98.5,103" stroke="${nC}" stroke-width="2" fill="none" stroke-linecap="round"/>`,
     button: `<ellipse cx="100" cy="101" rx="3.4" ry="2.4" fill="${nC}" opacity=".55"/>`,
     pointed:`<path d="M100,91 L104.5,103 L98,104" stroke="${nC}" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
@@ -2812,11 +2914,20 @@ function avatarSVG(av, h, opt){
     upturned:`<path d="M99,95 Q104,101 101,104 Q98.5,105.5 96,103" stroke="${nC}" stroke-width="2" fill="none" stroke-linecap="round"/>`
   }[av.nose] || '';
   const fhC = av.hair === 'bald' ? '#3b2418' : hc;
+  if (av.fh === 'longbeard') face += `<path d="M65,88 Q62,120 78,136 Q88,164 100,170 Q112,164 122,136 Q138,120 135,88 Q130,104 120,107 Q110,103 100,104 Q90,103 80,107 Q70,104 65,88Z" fill="${fhC}" stroke="${shade(fhC,-.3)}" stroke-width="1.3"/><path d="M90,128 Q92,146 98,158 M110,128 Q108,146 102,158 M100,126 V160" stroke="${shade(fhC,-.3)}" stroke-width="1.3" fill="none"/>`;
+  if (av.fh === 'chops') face += `<path d="M64,84 Q64,112 78,121 Q88,121 88,110 Q76,106 71,86Z M136,84 Q136,112 122,121 Q112,121 112,110 Q124,106 129,86Z" fill="${fhC}" stroke="${shade(fhC,-.3)}" stroke-width="1"/>`;
+  if (av.fh === 'soul') face += `<path d="M97.500,117 Q100,125 102.500,117 Q100,119 97.500,117Z" fill="${fhC}" stroke="${fhC}" stroke-width="2" stroke-linejoin="round"/>`;
   if (av.fh === 'beard') face += `<path d="M65,90 Q64,118 80,128 Q100,140 120,128 Q136,118 135,90 Q130,104 120,108 Q112,104 100,105 Q88,104 80,108 Q70,104 65,90Z" fill="${fhC}" stroke="${shade(fhC,-.3)}" stroke-width="1.2"/>`;
   if (av.fh === 'chinstrap') face += `<path d="M64,88 Q66,116 82,124 Q100,132 118,124 Q134,116 136,88 L133,90 Q130,112 116,120 Q100,127 84,120 Q70,112 67,90Z" fill="${fhC}"/>`;
   if (av.fh === 'goatee') face += `<path d="M93,117 Q100,130 107,117 Q100,121 93,117Z" fill="${fhC}"/>`;
   const mC = '#7a3340';
   face += {
+    teeth:     `<rect x="90" y="107.5" width="20" height="8" rx="3" fill="#fff" stroke="${mC}" stroke-width="1.8"/><path d="M95,108 V115 M100,108 V115 M105,108 V115 M91,111.500 H109" stroke="${mC}" stroke-width=".9"/>`,
+    lips:      `<path d="M90,111 Q95,105.500 100,108 Q105,105.500 110,111 Q100,113 90,111Z" fill="#b4485c"/><path d="M90,111 Q100,113 110,111 Q105,118.500 100,118.500 Q95,118.500 90,111Z" fill="#cf6076"/>`,
+    pout:      `<path d="M94,113 Q97,108.500 100,111 Q103,108.500 106,113" stroke="${mC}" stroke-width="2.300" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M97,117 Q100,118.500 103,117" stroke="${mC}" stroke-width="1.400" fill="none" stroke-linecap="round"/>`,
+    catm:      `<path d="M91,109 Q95.500,116 100,110 Q104.500,116 109,109" stroke="${mC}" stroke-width="2.300" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
+    whistle:   `<circle cx="102" cy="112" r="2.800" fill="#5a1f24" stroke="${mC}" stroke-width="1.600"/><path d="M113,106 q4,1 3,5" stroke="${mC}" stroke-width="1.300" fill="none" opacity=".6"/>`,
+    gum:       `<path d="M96,112 L104,112" stroke="${mC}" stroke-width="2.400" stroke-linecap="round"/><circle cx="101" cy="116" r="8" fill="#ff8fc0" stroke="#d9528f" stroke-width="1.300" opacity=".95"/><circle cx="98" cy="113" r="2" fill="#fff" opacity=".8"/>`,
     smile:     `<path d="M92,110 Q100,117.5 108,110" stroke="${mC}" stroke-width="2.4" fill="none" stroke-linecap="round"/>`,
     neutral:   `<path d="M93,112 L107,112" stroke="${mC}" stroke-width="2.4" stroke-linecap="round"/>`,
     grin:      `<path d="M90,109 Q100,122 110,109 Z" fill="#5a1f24" stroke="${mC}" stroke-width="1.5" stroke-linejoin="round"/><path d="M91.5,110 Q100,112.5 108.5,110 L107.6,112 Q100,114.5 92.4,112 Z" fill="#fff"/>`,
@@ -2828,7 +2939,8 @@ function avatarSVG(av, h, opt){
     fangs:     `<path d="M91,110 Q100,116 109,110" stroke="${mC}" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M94,111.5 L95.5,117 L97,112.5 M103,112.5 L104.5,117 L106,111.5" fill="#fff" stroke="#fff" stroke-width=".6"/>`,
     surprised: `<ellipse cx="100" cy="112" rx="4" ry="5" fill="#5a1f24" stroke="${mC}" stroke-width="1.5"/>`
   }[av.mouth] || '';
-  if (av.fh === 'mustache' || av.fh === 'beard') face += `<path d="M88,108.5 Q93,102 100,105.5 Q107,102 112,108.5 Q106,106.5 100,108.5 Q94,106.5 88,108.5Z" fill="${fhC}" stroke="${shade(fhC,-.3)}" stroke-width="1"/>`;
+  if (['mustache','beard','longbeard'].includes(av.fh)) face += `<path d="M88,108.5 Q93,102 100,105.5 Q107,102 112,108.5 Q106,106.5 100,108.5 Q94,106.5 88,108.5Z" fill="${fhC}" stroke="${shade(fhC,-.3)}" stroke-width="1"/>`;
+  if (av.fh === 'handlebar') face += `<path d="M100,104.500 Q92,102 86,107 Q80,111 76,104 Q74,112 82,113 Q92,113 100,107.500 Q108,113 118,113 Q126,112 124,104 Q120,111 114,107 Q108,102 100,104.500Z" fill="${fhC}" stroke="${shade(fhC,-.3)}" stroke-width="1"/>`;
   if (av.jaw) face += `<path d="M96,123 Q100,126 104,123" stroke="${skD}" stroke-width="1.8" fill="none" stroke-linecap="round"/>`;
   if (av.fh === 'stache') face += `<path d="M80,111 Q84,101 94,101.500 Q98,101.500 100,104 Q102,101.500 106,101.500 Q116,101 120,111 Q112,110 107,109 Q103,108.500 100,107.500 Q97,108.500 93,109 Q88,110 80,111Z" fill="${fhC}" stroke="${shade(fhC,-.35)}" stroke-width="1.2"/>`;
   if (av.hurt) face += `<ellipse cx="118" cy="97" rx="9" ry="5" fill="#6d28d9" opacity=".28"/><path d="M72,98 L82,104 M74,103 L81,107 M121,70 L129,77" stroke="#9f3a3a" stroke-width="1.8" stroke-linecap="round"/><g transform="rotate(18 84 66)"><rect x="73" y="62" width="22" height="8" rx="3" fill="#f5e6c8" stroke="#c8b48a"/><path d="M81,62 V70 M87,62 V70" stroke="#c8b48a"/></g><circle cx="110" cy="114" r="3.500" fill="#3f3f46" opacity=".35"/>`;
@@ -2838,7 +2950,18 @@ function avatarSVG(av, h, opt){
   if (av.mark === 'warpaint') face += `<path d="M76,96 L90,98 M76,101 L88,103 M124,96 L110,98 M124,101 L112,103" stroke="#dc2626" stroke-width="2.6" stroke-linecap="round"/>`;
   if (av.mark === 'bandage') face += `<rect x="90" y="92" width="20" height="6" rx="2" fill="#f5e6c8" stroke="#c8b48a" transform="rotate(-12 100 95)"/><path d="M96,93 L96,98 M100,92 L100,97 M104,91 L104,96" stroke="#c8b48a" stroke-width="1" transform="rotate(-12 100 95)"/>`;
   if (av.mark === 'mole') face += `<circle cx="111" cy="107" r="1.6" fill="#3b2418"/>`;
+  if (av.mark === 'dimples') face += `<path d="M84.500,107 Q82,110.500 84.500,114 M115.500,107 Q118,110.500 115.500,114" stroke="${shade(skin,-.35)}" stroke-width="1.700" fill="none" stroke-linecap="round"/>`;
+  if (av.mark === 'eyeblack') face += `<rect x="76" y="100" width="16" height="5" rx="1.500" fill="#111827" transform="rotate(4 84 102)"/><rect x="108" y="100" width="16" height="5" rx="1.500" fill="#111827" transform="rotate(-4 116 102)"/>`;
+  if (av.mark === 'xscar') face += `<path d="M112,98 L126,110 M126,98 L112,110" stroke="#b5485a" stroke-width="2.200" stroke-linecap="round"/>`;
+  if (av.mark === 'stars') face += [[76,101,4],[84,105,2.8],[124,101,4],[116,105,2.8]].map(([x,y,q]) => `<path d="M${x},${y-q} l${q*.3},${q*.7} l${q*.7},${q*.3} l${-q*.7},${q*.3} l${-q*.3},${q*.7} l${-q*.3},${-q*.7} l${-q*.7},${-q*.3} l${q*.7},${-q*.3}Z" fill="#ffd166" stroke="#ffd166" stroke-width=".8"/>`).join('');
+  if (av.mark === 'heart') face += `<path d="M122,108 Q114,102 117,98.500 Q120,96.500 122,100 Q124,96.500 127,98.500 Q130,102 122,108Z" fill="#ff4d6d"/>`;
+  if (av.mark === 'runes') face += `<path d="M78,98 v11 M78,101 l5,3 l-5,3 M122,98 v11 M122,101 l-5,3 l5,3 M100,58 v10 M97,62 l3,-3 l3,3" stroke="#4fd1ff" stroke-width="2" fill="none" stroke-linecap="round" filter="url(#${u}gl)"/>`;
   const frC = '#1f2937';
+  if (av.acc === 'hoops') face += `<circle cx="61" cy="101" r="6" fill="none" stroke="#e0b040" stroke-width="2.200"/><circle cx="139" cy="101" r="6" fill="none" stroke="#e0b040" stroke-width="2.200"/>`;
+  if (av.acc === 'nosering') face += `<path d="M97,103.500 a3.200,3.200 0 1 0 6,0" fill="none" stroke="#e0b040" stroke-width="1.700"/>`;
+  if (av.acc === 'monocle') face += `<circle cx="115" cy="89" r="10.500" fill="#fff" fill-opacity=".14" stroke="#b8862f" stroke-width="2.400"/><path d="M125,93 Q132,112 128,132" stroke="#b8862f" stroke-width="1.300" fill="none"/>`;
+  if (av.acc === 'visor') face += `<path d="M63,80 Q100,72 137,80 L136,93 Q118,98 104,94 L100,91 L96,94 Q82,98 64,93Z" fill="#22d3ee" fill-opacity=".78" stroke="#0b0f1a" stroke-width="2"/><path d="M70,83 Q90,78 108,79" stroke="#fff" stroke-width="2" opacity=".7" fill="none"/>`;
+  if (av.acc === 'starsh') face += [84,116].map(x => `<path d="${Array.from({length:10}, (_, i) => { const a = -Math.PI/2 + i*Math.PI/5, q = i % 2 ? 7 : 14; return `${i ? 'L' : 'M'}${(x + q*Math.cos(a)).toFixed(1)},${(90 + q*Math.sin(a)).toFixed(1)}`; }).join(' ')}Z" fill="#f59e0b" fill-opacity=".85" stroke="#b45309" stroke-width="1.500" stroke-linejoin="round"/>`).join('') + `<path d="M95,87 H105" stroke="#b45309" stroke-width="2"/>`;
   if (av.acc === 'glasses') face += `<rect x="75" y="82" width="20" height="14" rx="3" fill="#fff" fill-opacity=".12" stroke="${frC}" stroke-width="2.2"/><rect x="105" y="82" width="20" height="14" rx="3" fill="#fff" fill-opacity=".12" stroke="${frC}" stroke-width="2.2"/><path d="M95,88 L105,88 M75,86 L64,84 M125,86 L136,84" stroke="${frC}" stroke-width="2"/>`;
   if (av.acc === 'round') face += `<circle cx="85" cy="89" r="9.5" fill="#fff" fill-opacity=".12" stroke="#b8862f" stroke-width="2"/><circle cx="115" cy="89" r="9.5" fill="#fff" fill-opacity=".12" stroke="#b8862f" stroke-width="2"/><path d="M94.5,88 Q100,85 105.5,88 M75.5,87 L64,84 M124.5,87 L136,84" stroke="#b8862f" stroke-width="1.8" fill="none"/>`;
   if (av.acc === 'shades') face += `<path d="M73,83 L97,83 L95,94 Q86,99 77,94 Z M103,83 L127,83 L123,94 Q114,99 105,94 Z" fill="#0b0f1a" stroke="${frC}" stroke-width="1.5"/><path d="M97,85 L103,85 M73,85 L64,84 M127,85 L136,84" stroke="${frC}" stroke-width="2"/><path d="M78,86 L84,86" stroke="#fff" stroke-width="1.5" opacity=".5"/>`;
@@ -2846,14 +2969,21 @@ function avatarSVG(av, h, opt){
   if (av.acc === 'earrings') face += `<circle cx="62" cy="97" r="2.6" fill="#e0b040" stroke="#8a6410"/><circle cx="138" cy="97" r="2.6" fill="#e0b040" stroke="#8a6410"/>`;
   if (av.mark === 'stubble') face += `<path d="M71,102 Q75,119 100,125 Q125,119 129,102 Q122,116 100,118 Q78,116 71,102Z M92,107 Q100,104 108,107 L108,108.5 Q100,106 92,108.5Z" fill="${av.hair==='bald'?'#3b2418':hc}" opacity=".3"/>`;
 
+  if (av.acc === 'mask') face += `<path d="M66,97 Q82,96 100,92 Q118,96 134,97 Q133,112 119,121 Q100,129 81,121 Q67,112 66,97Z" fill="#1f2937" stroke="${OL}" stroke-width="1.500"/><path d="M66,97 L62,90 M134,97 L138,90" stroke="#1f2937" stroke-width="2.500"/><path d="M78,106 Q100,102 122,106 M82,114 Q100,111 118,114" stroke="#4b5563" stroke-width="1.500" fill="none"/>`;
+
   // ---- hair (front) ----
   if (HAIR.f){
-    hairF = HAIR.afro ? `<path d="${HAIR.f}" fill="${hc}"/>` : `<path d="${HAIR.f}" ${hairAttrs} ${HAIR.o?`opacity="${HAIR.o}"`:''}/>`;
+    hairF = HAIR.afro ? `<path d="${HAIR.f}" fill="${hf}"/>` : `<path d="${HAIR.f}" ${hairAttrs} ${HAIR.o?`opacity="${HAIR.o}"`:''}/>`;
     hairF += `<path d="M80,46 Q92,38 108,40" stroke="#fff" stroke-width="3" opacity=".18" fill="none" stroke-linecap="round"/>`;
     if (HAIR.tie) hairF += `<circle cx="121" cy="52" r="5" fill="${hcD}"/>`;
     if (HAIR.part) hairF += `<path d="M78,72 Q90,50 112,42" stroke="${hcD}" stroke-width="1.6" fill="none"/>`;
     if (HAIR.curls) hairF += ring(100, 78, 40, 9, 9.5, Math.PI*1.05, Math.PI*1.95);
-    if (HAIR.shaved) hairF = `<path d="M64,80 Q62,42 100,39 Q138,42 136,80 Q130,58 100,56 Q70,58 64,80Z" fill="${hc}" opacity=".35"/>` + hairF;
+    if (HAIR.shaved) hairF = `<path d="M64,80 Q62,42 100,39 Q138,42 136,80 Q130,58 100,56 Q70,58 64,80Z" fill="${hf}" opacity=".35"/>` + hairF;
+    if (av.hairS === 'streak'){ defs.push(`<clipPath id="${u}hs"><path d="${HAIR.f}"/></clipPath>`); hairF += `<path clip-path="url(#${u}hs)" d="M110,0 L124,0 L132,130 L118,130Z" fill="${hc2}" opacity=".95"/>`; }
+    if (HAIR.ln) hairF += `<path d="${HAIR.ln}" stroke="${hcD}" stroke-width="1.6" fill="none" stroke-linecap="round"/>`;
+    if (HAIR.hp) hairF += `<ellipse cx="102" cy="35" rx="8" ry="4.5" fill="#ff6b8a"/>`;
+    if (HAIR.twists) hairF += slashes([66,75,84,93,102,111,120,129,136], (x, i) => { const X = x + (x - 100)*.28, d = `M${x},${i % 2 ? 52 : 58} Q${x},40 ${X.toFixed(1)},${i % 2 ? 28 : 34}`; return `<path d="${d}" stroke="${hcD}" stroke-width="9.5" fill="none" stroke-linecap="round"/><path d="${d}" stroke="${hf}" stroke-width="7" fill="none" stroke-linecap="round"/>`; });
+    if (HAIR.braids2){ const t = Array.from({length:7}, (_, i) => `<ellipse cx="${62 - i*.6}" cy="${98 + i*12}" rx="7.5" ry="7.5" ${hairAttrs}/>`).join('') + `<circle cx="58" cy="179" r="4" fill="#ff6b8a"/>`; hairF += t + hmir(t); }
     if (HAIR.twin) hairF += `<circle cx="66" cy="66" r="4.5" fill="#ff6b8a"/><circle cx="134" cy="66" r="4.5" fill="#ff6b8a"/>`;
     if (HAIR.locs) hairF += [80,92,108,120].map(x => `<path d="M${x},52 Q${x+2},62 ${x},70" stroke="${hcD}" stroke-width="5" fill="none" stroke-linecap="round"/>`).join('');
   } else {
@@ -2876,6 +3006,23 @@ function avatarSVG(av, h, opt){
   if (av.head === 'flawless') headg = `<path d="M64,68 Q100,55 136,68 L136,72 Q100,60 64,72 Z" fill="#e2e8f0" stroke="${OL}"/>${['#ef4444','#f97316','#facc15','#22c55e','#3b82f6','#6366f1','#a855f7'].map((c,i) => { const t = (i+1)/8, x = 64 + 72*t, y = 70 - 28*t*(1-t)*2; return `<circle cx="${x.toFixed(1)}" cy="${(y-0.5).toFixed(1)}" r="2.4" fill="${c}" stroke="#fff" stroke-width=".6"/>`; }).join('')}`;
   if (av.head === 'crown') headg = `<path d="M73,46 L77,22 L89,35 L100,15 L111,35 L123,22 L127,46 Q100,39 73,46 Z" fill="#e8b830" stroke="#8a6410" stroke-width="1.5" stroke-linejoin="round"/><circle cx="100" cy="35" r="3.5" fill="#c0392b"/><circle cx="85" cy="40" r="2.5" fill="#4fd1ff"/><circle cx="115" cy="40" r="2.5" fill="#4fd1ff"/>`;
 
+  // everyday hats: only when no headgear is worn
+  if (!av.head && av.hat && av.hat !== 'none'){
+    const c = CLOTH[av.hatC] || CLOTH[2], cD = shade(c, c === '#1f2937' ? .25 : -.28), dome = `<path d="M61,72 Q58,29 100,27 Q142,29 139,72 Q100,57 61,72Z" fill="${c}" stroke="${OL}" stroke-width="1.6"/>`;
+    if (['cap','backcap','beanie','bucket'].includes(av.hat)){   // tall hair is tucked under the hat
+      defs.push(`<clipPath id="${u}ht"><path d="M-40,58 H70 L100,50 L130,58 H240 V310 H-40Z"/></clipPath>`); hairF = `<g clip-path="url(#${u}ht)">${hairF}</g>`; if (hairB) hairB = `<g clip-path="url(#${u}ht)">${hairB}</g>`; }
+    headg = {
+      cap: dome + `<path d="M100,28 V56 M80,32 Q76,46 76,63 M120,32 Q124,46 124,63" stroke="${cD}" stroke-width="1.3" fill="none"/><circle cx="100" cy="27.500" r="3" fill="${cD}"/><path d="M60,68 Q100,49 140,68 Q130,78 100,73 Q70,78 60,68Z" fill="${cD}" stroke="${OL}" stroke-width="1.4"/>`,
+      backcap: dome + `<path d="M82,63 Q84,46 100,45 Q116,46 118,63 Q100,57 82,63Z" fill="${av.hair === 'bald' ? skin : hc}" stroke="${cD}" stroke-width="2"/><path d="M61,72 Q100,56 139,72 L139,67 Q100,51 61,67Z" fill="${cD}"/>`,
+      beanie: `<path d="M60,70 Q54,23 100,20 Q146,23 140,70 Q100,56 60,70Z" fill="${c}" stroke="${OL}" stroke-width="1.6"/><path d="M80,28 Q76,42 76,58 M100,22 V54 M120,28 Q124,42 124,58" stroke="${cD}" stroke-width="1.5" fill="none"/><path d="M58,64 Q100,47 142,64 L142,76 Q100,60 58,76Z" fill="${cD}" stroke="${OL}" stroke-width="1.4"/><circle cx="100" cy="17" r="8" fill="${cD}" stroke="${OL}"/>`,
+      bucket: `<path d="M68,60 Q68,28 100,27 Q132,28 132,60 Q100,50 68,60Z" fill="${c}" stroke="${OL}" stroke-width="1.6"/><path d="M68,57 Q100,46 132,57 L152,80 Q100,60 48,80Z" fill="${c}" stroke="${OL}" stroke-width="1.6"/><path d="M68,57 Q100,46 132,57 M58,70 Q100,54 142,70" stroke="${cD}" stroke-width="1.6" fill="none"/>`,
+      sweatband: `<path d="M62,64 Q100,49 138,64 L138,74 Q100,58 62,74Z" fill="${c}" stroke="${OL}" stroke-width="1.3"/><path d="M62,69 Q100,53.500 138,69" stroke="${c === '#f3f4f6' ? '#94a3b8' : '#f3f4f6'}" stroke-width="2" fill="none"/>`,
+      phones: `<path d="M59,84 Q52,24 100,23 Q148,24 141,84" stroke="${OL}" stroke-width="9" fill="none"/><path d="M59,84 Q52,24 100,23 Q148,24 141,84" stroke="${cD}" stroke-width="6" fill="none"/><rect x="50" y="74" width="15" height="25" rx="7" fill="${c}" stroke="${OL}" stroke-width="1.5"/><rect x="135" y="74" width="15" height="25" rx="7" fill="${c}" stroke="${OL}" stroke-width="1.5"/>`,
+      ears: `<path d="M64,56 L62,18 L90,38Z M136,56 L138,18 L110,38Z" fill="${c}" stroke="${OL}" stroke-width="1.6" stroke-linejoin="round"/><path d="M69,47 L67,28 L82,39Z M131,47 L133,28 L118,39Z" fill="#ffb3c6"/>`,
+      bow: `<path d="M124,46 L106,34 L108,56Z M124,46 L143,38 L139,60Z" fill="${c}" stroke="${OL}" stroke-width="1.4" stroke-linejoin="round"/><circle cx="124" cy="46.500" r="5" fill="${cD}" stroke="${OL}"/>`,
+      flower: [0,1,2,3,4].map(i => { const a = i*Math.PI*.4 - 1.57; return `<circle cx="${(130 + 7*Math.cos(a)).toFixed(1)}" cy="${(58 + 7*Math.sin(a)).toFixed(1)}" r="5.500" fill="${c}" stroke="${OL}" stroke-width=".8"/>`; }).join('') + `<circle cx="130" cy="58" r="4" fill="#ffd166"/>`
+    }[av.hat] || '';
+  }
   if (av.head === 'helm') defs.push(`<linearGradient id="${u}hm" x1="0" x2="1"><stop offset="0" stop-color="#7d8996"/><stop offset=".4" stop-color="#eef2f6"/><stop offset="1" stop-color="#7d8996"/></linearGradient>`);
   // ---- full-set glow ----
   let setGlow = '';
@@ -2912,21 +3059,16 @@ function avatarSVG(av, h, opt){
   }
   const dy = (slot, str) => { const gid = av[slot], d = gid && av.dyes && av.dyes[gid]; if (!str || !d || !DYEM[d]) return str; const fid = `${u}dy${slot}`; if (!defs.some(x => x.includes(`id="${fid}"`))) defs.push(dyeFilter(fid, d)); return `<g filter="url(#${fid})">${str}</g>`; };
   aura = dy('aura', aura); capeB = dy('cape', capeB); armLegs = dy('armor', armLegs); armBody = dy('armor', armBody); armArms = dy('armor', armArms);
-  const armArmsLd = typeof armArmsL === 'string' && armArmsL ? dy('armor', armArmsL) : '';
   weapon = dy('weapon', weapon); shieldS = dy('shield', shieldS); headg = dy('head', headg); petS = dy('pet', petS);
   const svgOpen = `<svg viewBox="-30 0 260 300" height="${h}" width="${Math.round(h*260/300)}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Player avatar"${A ? ' class="avA"' : ''}><defs>${defs.join('')}</defs>`;
   if (!A) return `${svgOpen}${aura}${setGlow}${capeB}${hairB}${neck}${legs}${armLegs}${torso}${armBody}${amuS}${arms}${armArms}${weapon}${hands}${ringS}${shieldS}${head}${face}${hairF}${headg}${petS}</svg>`;
   // ---- animated version: split into moving parts ----
-  const hasW = !!av.weapon;
-  const shL = `${sh[0]} ${sh[1]}`, shR = `${200 - sh[0]} ${sh[1]}`;
   // ---- jointed arms: every pose bends at the shoulder and elbow continuously ----
-  const longSleeve = ['hoodie','jacket','track','compress'].includes(av.top);
-  const sleeveAdd = ['hoodie','jacket','track'].includes(av.top) ? 3 : av.top === 'compress' ? 1 : 0;
-  const colA = longSleeve ? tc : skin;
+  const longSleeve = SL > 0, sleeveAdd = SL, colA = longSleeve ? slC : skin;
   const segU = `M${sh[0]},${sh[1]} L${JE[0].toFixed(1)},${JE[1].toFixed(1)}`, segL = `M${JE[0].toFixed(1)},${JE[1].toFixed(1)} L${JW[0]},${JW[1]}`;
   const along = t => [sh[0] + (JE[0]-sh[0])*t, sh[1] + (JE[1]-sh[1])*t];
   let upperS = stroke(segU, colA, armWU + sleeveAdd);
-  if (av.top === 'tee' || av.top === 'vneck'){ const e = along(.42); upperS += stroke(`M${sh[0]},${sh[1]} L${e[0].toFixed(1)},${e[1].toFixed(1)}`, tc, armWU + 4); }
+  if (SS){ const e = along(.42); upperS += stroke(`M${sh[0]},${sh[1]} L${e[0].toFixed(1)},${e[1].toFixed(1)}`, slC, armWU + 4); }
   if (av.top === 'gi'){ const e = along(.62); upperS += stroke(`M${sh[0]},${sh[1]} L${e[0].toFixed(1)},${e[1].toFixed(1)}`, tc, armWU + 6); }
   const lowerS = stroke(segL, colA, armW + sleeveAdd) + (typeof brL === 'string' && brL ? dy('armor', brL) : '');
   const paulS = typeof paulL === 'string' && paulL ? dy('armor', paulL) : '';
@@ -2948,7 +3090,7 @@ function avatarSVG(av, h, opt){
   const shX = 88 - sw, shY = 190;
   const shieldLocal = shieldS ? `<g>${Object.entries(PRT).map(([pose, Q]) => ROT(pose, Q.a1.map((a, k) => -(a + Q.a2[k])), Q.kt, Q.d, `${shX} ${shY}`)).join('')}${shieldS.replace(/translate\(([-\d.]+),([-\d.]+)\)/, `translate(${shX},${shY})`)}</g>` : '';
   const armRg = mirror(`<g>${anims(PRT,'a1',`${sh[0]} ${sh[1]}`)}${upperS}${bulgeS({flex:PRT.flex})}<g>${anims(PRT,'a2',elC)}${lowerS}${handL}${shieldLocal}</g>${paulS}</g>`);
-  const blinkLid = (['happy','calm'].includes(av.eyes)) ? '' : [85,115].map(cx => `<ellipse cx="${cx}" cy="89" rx="9.5" ry="0" fill="${skin}"><animate attributeName="ry" values="0;0;9.5;0" keyTimes="0;.94;.97;1" dur="4.6s" repeatCount="indefinite"/></ellipse>`).join('');
+  const blinkLid = ['happy','calm','sleepy'].includes(av.eyes) || ['shades','visor','starsh'].includes(av.acc) ? '' : (av.eyes === 'wink' || av.acc === 'eyepatch' ? [av.acc === 'eyepatch' ? 115 : 85] : av.hair === 'fringe' ? [115] : [85,115]).map(cx => `<ellipse cx="${cx}" cy="89" rx="9.5" ry="0" fill="${skin}"><animate attributeName="ry" values="0;0;9.5;0" keyTimes="0;.94;.97;1" dur="4.6s" repeatCount="indefinite"/></ellipse>`).join('');
   const sway = `<animateTransform attributeName="transform" type="rotate" values="-1.4 100 140;1.4 100 140;-1.4 100 140" keyTimes="0;.5;1" calcMode="spline" keySplines="${EASE};${EASE}" dur="3.8s" repeatCount="indefinite"/>` + ROT('victory',[0,4,-2,0],[0,.2,.5,1],2.6,'100 140') + ROT('rankup',[0,0,5,-2,0],[0,.24,.42,.7,1],3.2,'100 140');
   const burst = `<circle cx="100" cy="160" r="0" fill="none" stroke="#ffd166" stroke-width="5" opacity="0" filter="url(#${u}gl)">${SPL('power','r',[10,160],[0,1],1.3)}${SPL('power','opacity',[.95,0],[0,1],1.3)}</circle>`;
   // Rank up: a golden beam shines down from above, the avatar is bathed in a warm glow, and motes of light drift down.
@@ -4341,6 +4483,9 @@ const WORK = {};
 // A player's own exercise only has the app's broad groups, so everything they ticked counts as main.
 const WORK_TAG = {chest:['chest'], back:['upperback','lats'], shoulders:['frontdelts','reardelts'], biceps:['biceps'], triceps:['triceps'], quads:['quads'], hamstrings:['hamstrings'], glutes:['glutes'], calves:['calves','lowcalves'], core:['abs','obliques'], cardio:[]};
 function workOf(e){ const v = WORK[e.id]; if (v){ const [a, b] = v.split('|'); return {m:a.split(','), h:b ? b.split(',') : []}; } return {m:[...new Set(e.m.flatMap(t => WORK_TAG[t] || []))], h:[]}; }
+// The Library lists a move under every muscle its diagram marks as main, on top of its own tags. Only for searching: workouts are still built from the tags.
+const REGION_TAG = {upperback:'back', lats:'back', lowerback:'back', frontdelts:'shoulders', reardelts:'shoulders', abs:'core', obliques:'core', lowcalves:'calves', chest:'chest', biceps:'biceps', triceps:'triceps', quads:'quads', hamstrings:'hamstrings', glutes:'glutes', calves:'calves'};
+const libTags = e => [...new Set(e.m.concat(e.custom ? [] : workOf(e).m.map(k => REGION_TAG[k]).filter(Boolean)))];
 function workNames(L){   // both sides of the shoulder or calf read better as one word
   const o = L.slice(), join = (a, b, t) => { if (o.includes(a) && o.includes(b)){ o[o.indexOf(a)] = t; o.splice(o.indexOf(b), 1); } };
   join('frontdelts', 'reardelts', 'Shoulders'); join('calves', 'lowcalves', 'Calves'); join('upperback', 'lats', 'Upper back and lats');
@@ -4622,7 +4767,6 @@ const HOWMAP = {
   burpee:'burpee', btj:'btj', bbj:'bbj', star:'star', bear:'bear', tuck:'tuck', sprawl:'sprawl', thruster:'thruster',
   incwalk:'incwalk', tsprint:'tsprint', row:'row', rowsp:'row', stair:'stair', ropes:'ropes', boxjump:'boxjump', skierg:'skierg', bikesp:'bikesp', sled:'sled'
 };
-const HOW_MUSCLE = {dpush:'Triceps, chest, shoulders', wpush:'Chest, shoulders', archer:'Chest, triceps, shoulders (one side at a time)', ppush:'Shoulders, chest, core', cgbench:'Triceps, chest', inclinedb:'Upper chest, shoulders, triceps', sumo:'Glutes, inner thighs, quads', chinup:'Lats, biceps, upper back'};
 
 /* ================= LIBRARY · MY PLANS · CUSTOM EXERCISES ================= */
 let gatesView = 'quick';                 // quick | plans | library | builder | create
@@ -4687,7 +4831,6 @@ function editDist(a, b){
 function findDupEx(name, selfId){
   const k = exKey(name); if (!k) return {};
   // "Bench press" with no equipment named is probably the Library's "Barbell bench press"
-  const GEAR = /^(barbell|dumbbell|kettlebell|machine|cable|smith|band|banded)|(barbell|dumbbell|kettlebell|machine|cable|smith|band|banded)$/;
   const bare = w => exKey(w).replace(/barbell|dumbbell|kettlebell|machine|cable|smith|banded|band/g, '');
   const hasGear = n => bare(n) !== exKey(n), kb = bare(name);
   let exact = null, close = null, best = 9;
@@ -4722,13 +4865,13 @@ function gatesNav(){
 /* ---------- Library ---------- */
 function libFiltered(){
   const q = LIB.q.trim().toLowerCase();
-  return Object.values(EXM).filter(e => (!q || e.name.toLowerCase().includes(q)) && (!LIB.muscle || e.m.includes(LIB.muscle))
+  return Object.values(EXM).filter(e => (!q || e.name.toLowerCase().includes(q)) && (!LIB.muscle || libTags(e).includes(LIB.muscle))
       && (!LIB.pp || (LIB.pp === 'none' ? !e.pp : e.pp === LIB.pp)) && (!LIB.eq || e.eq === LIB.eq) && (!LIB.diff || e.diff === LIB.diff) && (!LIB.custom || e.custom))
     .sort((a, b) => (b.custom ? 1 : 0) - (a.custom ? 1 : 0) || a.diff - b.diff || a.name.localeCompare(b.name));
 }
 function libGateRange(){ const d = S.draft; if (!d) return [1,5]; return d.boss ? bossConfig(d.boss.lv).diff : GATE[d.rank].diff; }
 function libListHTML(){
-  const list = libFiltered(), ctx = LIBCTX, range = ctx.mode === 'gate' ? libGateRange() : null;
+  const list = libFiltered(), out = skipList(), ctx = LIBCTX, range = ctx.mode === 'gate' ? libGateRange() : null;
   const inGate = id => S.draft && S.draft.items.some((it, i) => i !== ctx.slot && it.id === id);
   if (!list.length) return '<p class="muted" style="margin:0">No exercises match these filters.</p>';
   return list.map(e => {
@@ -4738,8 +4881,8 @@ function libListHTML(){
     if (ctx.mode === 'plan') act = `<button class="sm ${inPlan?'':'primary'}" data-a="planadd" data-id="${e.id}" ${PE.items.length >= PLAN_MAX ? 'disabled' : ''}>${inPlan ? '+1' : '+'}</button>`;
     else if (ctx.mode === 'gate') act = fits ? `<button class="sm primary" data-a="slotpick" data-id="${e.id}">Use</button>` : `<span class="muted" style="font-size:11px;text-align:right;width:56px">${inGate(e.id) ? 'Already in Gate' : `Not ${S.draft.boss ? 'boss' : S.draft.rank+'-Rank'}`}</span>`;
     else act = `<button class="sm" data-a="addtoplan" data-id="${e.id}">+ Plan</button>`;
-    return `<div class="exi ${fits ? '' : 'locked'}"><div class="grow" style="min-width:0"><b>${esc(e.name)}</b>${e.custom ? ' <span class="tag" style="color:#f0abfc;border-color:#5b2160">Custom</span>' : ''}
-      <div class="muted" style="font-size:12px">${e.custom ? `${e.sets} × ${amountText(e.unit, e.base)} · ` : ''}${e.m.map(m => MUSCLES[m]).join(' · ')} · <span title="Difficulty ${e.diff}">${'●'.repeat(e.diff)}${'○'.repeat(5-e.diff)}</span>${EQ_TAG[e.eq] ? ' · ' + EQ_TAG[e.eq] : ''}</div></div>
+    return `<div class="exi ${fits ? '' : 'locked'}"><div class="grow" style="min-width:0"><b>${esc(e.name)}</b>${e.custom ? ' <span class="tag" style="color:#f0abfc;border-color:#5b2160">Custom</span>' : ''}${out.includes(e.id) ? ' <span class="tag">Left out</span>' : ''}
+      <div class="muted" style="font-size:12px">${e.custom ? `${e.sets} × ${amountText(e.unit, e.base)} · ` : ''}${libTags(e).map(m => MUSCLES[m]).join(' · ')} · <span title="Difficulty ${e.diff}">${'●'.repeat(e.diff)}${'○'.repeat(5-e.diff)}</span>${EQ_TAG[e.eq] ? ' · ' + EQ_TAG[e.eq] : ''}</div></div>
       ${PP_TAG(e.pp)}<button class="sm howbtn" data-a="howto" data-id="${e.id}" aria-label="How to do ${esc(e.name)}">?</button>
       ${e.custom && ctx.mode === 'browse' ? `<button class="sm" data-a="ceedit" data-id="${e.id}">Edit</button>` : ''}${act}</div>`;
   }).join('');
@@ -4992,7 +5135,7 @@ function drawModal(){
   if (!o){ m.hidden = true; m.innerHTML = ''; return; }
   const btns = o.btns || [{label:'OK', primary:true}];
   m.hidden = false;
-  m.innerHTML = `<div class="mbox ${o.cls||''}" ${o.tint ? `style="--bt:${o.tint}"` : ''} role="dialog"><div class="h">${o.title}</div><div class="mbody">${o.body}</div><div class="mbtns">${btns.map((b,i) => `<button class="${b.primary?'primary':''} ${b.danger?'danger':''}" data-mi="${i}">${b.label}</button>`).join('')}</div></div>`;
+  m.innerHTML = `<div class="mbox ${o.cls||''}" ${o.tint ? `style="--bt:${o.tint}"` : ''} role="dialog" aria-modal="true" aria-label="${String(o.title).replace(/<[^>]*>/g, '').replace(/"/g, '&quot;')}"><div class="h">${o.title}</div><div class="mbody">${o.body}</div><div class="mbtns">${btns.map((b,i) => `<button class="${b.primary?'primary':''} ${b.danger?'danger':''}" data-mi="${i}">${b.label}</button>`).join('')}</div></div>`;
   const inp = m.querySelector('input,textarea'); if (inp && !o.nofocus) setTimeout(() => inp.focus(), 50);
   if (o.demo) startDemo(o.demo);
   if (o.poses) schedulePoses(o);
@@ -5044,6 +5187,7 @@ function render(){
   tick();
   storyCheck();
   rivalCheck();
+  nudgeCheck();
 }
 
 const MODE_NOTE = {daily:'A short workout every day, with streaks and a penalty for missed days, plus Gates and bosses. The fastest way to level up.', gates:'No daily requirement or penalties. Work out when you want and level up with Gates, bosses and rivals. An optional weekly goal gives bonus Gate XP. You can change this in Settings.'};
@@ -5090,7 +5234,7 @@ function renderStatus(){
     <div class="h">Status</div>
     <div class="row" style="align-items:stretch;gap:12px">
       <div style="flex:none;display:flex;flex-direction:column;gap:6px">
-        <div class="avstage" style="width:136px;height:160px;overflow:hidden;cursor:pointer" data-a="avpoke" aria-label="Tap your avatar">${stageBG(p.avatar)}${avatarSVG(p.avatar,158,{anim:true})}</div>
+        <div class="avstage" style="width:136px;height:160px;overflow:hidden;cursor:pointer" data-a="avpoke" role="button" aria-label="Tap your avatar">${stageBG(p.avatar)}${avatarSVG(p.avatar,158,{anim:true})}</div>
         <button class="sm" data-a="tab" data-t="avatar">Customize</button>
       </div>
       <div class="grow" style="display:flex;flex-direction:column;justify-content:space-between;min-width:0">
@@ -5220,7 +5364,7 @@ function renderGates(){
     return html;
   }
   if (d){
-    const g = GATE[d.rank], est = gateXP(d, 1);
+    const est = gateXP(d, 1);
     html += `
     <div class="panel">
       <div class="row between"><div class="h" style="margin:0"><span style="color:${RANK_COLORS[RANKS.indexOf(d.rank)]}">${d.rank}-Rank</span> ${focusOf(d.focus, d.muscles, d.planName).label} Gate</div><b style="color:var(--gold)">+${est} XP · +${gateGold(d.rank, d.items)}g</b></div>
@@ -5379,13 +5523,13 @@ function renderWorkout(){
 function renderAvatar(){
   const av = S.p.avatar;
   const chips = (k, list) => `<div class="chips">${list.map(([v,l]) => `<button class="chip ${av[k]===v?'on':''}" data-a="avset" data-k="${k}" data-v="${v}">${l}</button>`).join('')}</div>`;
-  const swatches = (k, cols) => `<div class="chips">${cols.map((c,i) => `<button class="sw ${av[k]===i?'on':''}" style="background:${c}" data-a="avset" data-k="${k}" data-v="${i}" data-num="1" aria-label="Color ${i+1}"></button>`).join('')}</div>`;
+  const swatches = (k, cols) => `<div class="chips">${(k === 'skin' ? cols.map((c, i) => [c, i]).sort((a, b) => parseInt(b[0].slice(3,5), 16) - parseInt(a[0].slice(3,5), 16)) : cols.map((c, i) => [c, i])).map(([c,i]) => `<button class="sw ${av[k]===i?'on':''}" style="background:${c}" data-a="avset" data-k="${k}" data-v="${i}" data-num="1" aria-label="Color ${i+1}"></button>`).join('')}</div>`;
   const grp = (label, inner) => `<div class="optgroup"><span class="muted">${label}</span>${inner}</div>`;
   let body = '';
   if (avCat === 'body') body = grp('Gender', chips('g', AV_OPTS.g)) + grp('Skin tone', swatches('skin', SKINS)) + physiquePanel();
-  if (avCat === 'hair') body = grp('Style', chips('hair', AV_OPTS.hair)) + grp('Color', swatches('hairC', HAIRC));
+  if (avCat === 'hair') body = grp('Style', chips('hair', AV_OPTS.hair)) + grp('Color', swatches('hairC', HAIRC)) + grp('Second color', chips('hairS', AV_OPTS.hairS)) + (av.hairS && av.hairS !== 'none' ? swatches('hairC2', HAIRC) : '');
   if (avCat === 'face') body = grp('Eyes', chips('eyes', AV_OPTS.eyes)) + grp('Eye color', swatches('eyeC', EYEC)) + grp('Brows', chips('brows', AV_OPTS.brows)) + grp('Nose', chips('nose', AV_OPTS.nose)) + grp('Mouth', chips('mouth', AV_OPTS.mouth)) + grp('Facial hair', chips('fh', AV_OPTS.fh)) + grp('Accessories', chips('acc', AV_OPTS.acc)) + grp('Face details', chips('mark', AV_OPTS.mark));
-  if (avCat === 'outfit') body = grp('Top', chips('top', AV_OPTS.top)) + grp('Top color', swatches('topC', CLOTH)) + grp('Bottoms', chips('bottom', AV_OPTS.bottom)) + grp('Bottoms color', swatches('pantsC', PANTS)) + grp('Shoes', swatches('shoeC', SHOES));
+  if (avCat === 'outfit') body = grp('Top', chips('top', AV_OPTS.top)) + grp('Top color', swatches('topC', CLOTH)) + grp('Bottoms', chips('bottom', AV_OPTS.bottom)) + grp('Bottoms color', swatches('pantsC', PANTS)) + grp('Shoes', chips('shoe', AV_OPTS.shoe)) + (av.shoe === 'bare' ? '' : grp('Shoe color', swatches('shoeC', SHOES))) + grp('Hats and extras', chips('hat', AV_OPTS.hat)) + (av.hat && av.hat !== 'none' ? (av.head ? `<p class="muted" style="font-size:13px;margin:0 0 14px">Hidden while you're wearing headgear. Take that off under Gear to see it.</p>` : '') + grp('Hat color', swatches('hatC', CLOTH)) : '');
   if (avCat === 'title'){
     const L = titleList(), cur = currentTitle();
     body = `<p class="muted" style="font-size:13px;margin-top:0">Titles are cosmetic. Pick one to show under your name.</p>` + L.filter(t => t.got).map(t => `<button class="full" style="margin-bottom:6px;text-align:left;${cur.id === t.id ? `border-color:${t.color};box-shadow:0 0 10px ${t.color}44` : ''}" data-a="settitle" data-id="${t.id}"><b style="color:${t.color}">${t.name}</b> <span class="muted" style="font-size:12px">· ${t.how}</span>${cur.id === t.id ? ' ✓' : ''}</button>`).join('')
@@ -5408,7 +5552,7 @@ function renderAvatar(){
   return `
   <div class="avsticky">
     <div class="row between" style="margin-bottom:8px"><button class="sm" data-a="tab" data-t="status">‹ Done</button><b>Customize Avatar</b><button class="sm" data-a="avrandom">Shuffle</button></div>
-    <div class="avstage" style="height:250px;overflow:hidden" data-a="avpoke">${stageBG(av)}${avatarSVG(av,250,{anim:true})}</div>
+    <div class="avstage" style="height:250px;overflow:hidden" data-a="avpoke" role="button" aria-label="Tap your avatar">${stageBG(av)}${avatarSVG(av,250,{anim:true})}</div>
     <div class="catgrid mt">${[['body','Body'],['hair','Hair'],['face','Face'],['outfit','Clothes'],['gear','Gear'],['title','Title'],['scene','Scene']].map(([k,l]) => `<button class="chip ${avCat===k?'on':''}" data-a="avcat" data-c="${k}">${l}</button>`).join('')}</div>
   </div>
   <div class="panel mt">${body}</div>
@@ -6530,7 +6674,7 @@ window.addEventListener('appinstalled', () => { INST_ASK = null; instState(Date.
 // It can be faked by anyone determined to, so it never gives XP, gold or anything else. Everything read from a code is checked and limited before it's kept.
 // S.board = {on, id, n (nickname), f:[{i id, n, l level, w Monday, d days, b boss, pd, pb (last week), t minutes, a face}]}
 const BD_DAYS = 5, BD_PTS = 20, BD_BOSS = 10, BD_MAX = 30, BD_NAME = 20;
-const BD_OPT = ['g','hair','eyes','brows','nose','mouth','fh','acc','mark','top','bottom'], BD_COL = [['skin',SKINS],['hairC',HAIRC],['eyeC',EYEC],['topC',CLOTH],['pantsC',PANTS],['shoeC',SHOES]];
+const BD_OPT = ['g','hair','eyes','brows','nose','mouth','fh','acc','mark','top','bottom'], BD_COL = [['skin',SKINS],['hairC',HAIRC],['eyeC',EYEC],['topC',CLOTH],['pantsC',PANTS],['shoeC',SHOES]], BD_XT = ['hat','hairS'];   // (older codes end before BD_XT)
 const boardOn = () => !!(S.board && S.board.on);
 const bdScore = (d, b) => Math.min(BD_DAYS, d)*BD_PTS + (b ? BD_BOSS : 0);
 const bdInt = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.floor(+v) || 0));
@@ -6538,10 +6682,11 @@ const bdName = v => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f-\u0
 const bdMonday = (back) => dayAgo(7*(back || 0), weekStart());
 function boardTick(boss){ const x = trainDay(todayStr()); x.c = 1; if (boss) x.b = 1; }   // a Gate fully cleared, or a boss or rival beaten
 function bdWeek(mon){ const t = trainData().d; let d = 0, b = 0; for (let i = 0; i < 7; i++){ const x = t[dayAgo(-i, mon)]; if (x && (x.c || x.q)) d++; if (x && x.b) b = 1; } return {d, b}; }
-function bdFace(){ const av = S.p.avatar; return BD_OPT.map(k => Math.max(0, AV_OPTS[k].findIndex(o => o[0] === av[k]))).concat(BD_COL.map(c => bdInt(av[c[0]], 0, c[1].length - 1))); }
+function bdFace(){ const av = S.p.avatar; return BD_OPT.map(k => Math.max(0, AV_OPTS[k].findIndex(o => o[0] === av[k]))).concat(BD_COL.map(c => bdInt(av[c[0]], 0, c[1].length - 1)), BD_XT.map(k => Math.max(0, AV_OPTS[k].findIndex(o => o[0] === av[k]))), bdInt(av.hatC, 0, CLOTH.length - 1), bdInt(av.hairC2, 0, HAIRC.length - 1)); }
 function bdFaceSVG(a){
   const av = defaultAvatar('m'); a = Array.isArray(a) ? a : [];
   BD_OPT.forEach((k, i) => { av[k] = (AV_OPTS[k][bdInt(a[i], 0, 99)] || AV_OPTS[k][0])[0]; }); BD_COL.forEach((c, i) => { av[c[0]] = bdInt(a[BD_OPT.length + i], 0, c[1].length - 1); });
+  const n = BD_OPT.length + BD_COL.length; BD_XT.forEach((k, i) => { av[k] = (AV_OPTS[k][bdInt(a[n + i], 0, 99)] || AV_OPTS[k][0])[0]; }); av.hatC = bdInt(a[n + 2], 0, CLOTH.length - 1); av.hairC2 = bdInt(a[n + 3], 0, HAIRC.length - 1);
   av.phys = {up:1, lo:1, core:1, agi:1};
   return avatarSVG(av, 60).replace(/viewBox="[^"]+"/, 'viewBox="34 6 132 132"').replace(/width="[^"]+"/, 'width="44"').replace(/height="[^"]+"/, 'height="44"');
 }
@@ -6560,7 +6705,7 @@ function bdDecode(code){
     if (!Array.isArray(x) || x[0] !== 1 || !/^[a-z0-9]{8}$/.test(x[1]) || typeof x[2] !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(x[4])) return null;
     const day = parseDay(x[4]); if (todayStr(day) !== x[4] || day.getDay() !== 1 || daysBetween(bdMonday(), x[4]) > 7 || +x[9] > Date.now()/6e4 + 1500) return null;
     const d = bdInt(x[5], 0, 7), pd = bdInt(x[7], 0, 7), n = bdName(x[2]);
-    return {i:x[1], n:n || 'Player', l:bdInt(x[3], 1, 999), w:x[4], d, b:d && x[6] ? 1 : 0, pd, pb:pd && x[8] ? 1 : 0, t:bdInt(x[9], 0, 1e9), a:(Array.isArray(x[10]) ? x[10] : []).slice(0, 17).map(v => bdInt(v, 0, 99))};
+    return {i:x[1], n:n || 'Player', l:bdInt(x[3], 1, 999), w:x[4], d, b:d && x[6] ? 1 : 0, pd, pb:pd && x[8] ? 1 : 0, t:bdInt(x[9], 0, 1e9), a:(Array.isArray(x[10]) ? x[10] : []).slice(0, 21).map(v => bdInt(v, 0, 99))};
   } catch(e){ return null; }
 }
 const bdList = () => (S.board && Array.isArray(S.board.f) ? S.board.f : []).filter(f => f && typeof f === 'object').map(f => (f.n = bdName(f.n) || 'Player', f));
@@ -6822,6 +6967,7 @@ function recordTrain(w, mins){
       const v = e.unit === 'sec' ? Math.floor(it.held || 0) : it.fin ? 0 : it.target, old = t.pb[e.id]; if (!v) return;
       if (!old || v > old.v){ t.pb[e.id] = {v, d:day}; if (old) news.push(e.id); }
     });
+    if (news.length) x.pb = [...new Set((x.pb || []).concat(news))];
     return news;
   } catch(err){ console.log('training metrics skipped', err); return []; }
 }
@@ -6855,6 +7001,57 @@ function trainWeek(){
     if (x.g || x.q) o.days++; if (x.s) o.s++; o.min += x.min; o.r += x.r; o.n += x.n || 0; for (const m in x.m) o.m[m] = (o.m[m] || 0) + x.m[m];
   }
   return o;
+}
+/* ---------- weekly recap ---------- */
+// Monday to Sunday, the same week as the Gate streak. w = how many weeks back. Information only.
+const RECAP_WEEKS = 16;
+function recapWeek(w){
+  const mon = dayAgo(7*w, weekStart()), days = Array.from({length:7}, (_, i) => dayAgo(-i, mon)), t = trainData().d, o = {mon, end:days[6], on:[], g:0, q:0, min:0, n:0, m:{}, pb:[], xp:0, lv:0, b:0};
+  days.forEach(d => { const x = t[d]; o.on.push(!!(x && (x.g || x.q))); if (!x) return; o.g += x.g || 0; o.q += x.q ? 1 : 0; o.min += x.min || 0; o.n += x.n || 0; if (x.b) o.b = 1; (x.pb || []).forEach(i => o.pb.includes(i) || o.pb.push(i)); for (const m in x.m) o.m[m] = (o.m[m] || 0) + x.m[m]; });
+  o.days = o.on.filter(Boolean).length;
+  const from = parseDay(mon).getTime(), to = parseDay(dayAgo(-7, mon)).getTime(), L = S.logs;
+  L.forEach(l => { if (l.t < from || l.t >= to) return; if (l.xp > 0) o.xp += l.xp; if (l.kind === 'level' && /^Reached level/.test(l.text)) o.lv = Math.max(o.lv, +l.text.replace(/\D/g, '')); });
+  if (L.length >= 400 && L[L.length-1].t > from) o.xp = null;   // that far back, History no longer has every entry
+  return o;
+}
+function recapMap(o){
+  const aim = SET_AIM[bodyData().build] || 6, hit = [], some = [], put = (tag, L) => (WORK_TAG[tag] || []).forEach(k => L.push(k));
+  Object.keys(o.m).forEach(m => { if (o.m[m] > 0) put(m, o.m[m] >= aim ? hit : some); });
+  if (o.q) ['chest','triceps','core','quads','glutes'].forEach(m => put(m, some));   // the Daily Quest's push-ups, sit-ups and squats
+  const few = [...new Set(some)].filter(k => !hit.includes(k)); if (!hit.length && !few.length) return '';
+  const col = k => hit.includes(k) ? '#ff4545' : few.includes(k) ? '#ffa62e' : '#1f3254', fig = (s, t) => `<div>${bodyFig(col, s, 132)}<span>${t}</span></div>`;
+  const row = (c, l, L) => L.length ? `<span><i style="background:${c}"></i><b>${l}</b><br>${workNames(L)}</span>` : '';
+  return `<div class="workmap"><div class="bodymap" role="img" aria-label="Muscles trained this week">${fig('f', 'Front')}${fig('b', 'Back')}</div><div class="reach">${row('#ff4545', `${aim}+ sets`, hit)}${row('#ffa62e', 'Some work', few)}</div></div>`;
+}
+function recapShow(w, auto){
+  w = clamp(w, 0, RECAP_WEEKS); const o = recapWeek(w), was = recapWeek(w + 1), dif = o.days - was.days, box = (l, v) => `<div><span class="muted">${l}</span><b>${v}</b></div>`;
+  const L = []; if (o.lv) L.push(`Reached level ${o.lv}`); if (o.b) L.push('Won a boss fight'); if (o.pb.length) L.push(`New best: ${o.pb.slice(0, 3).filter(i => EXM[i]).map(i => esc(EXM[i].name)).join(', ')}${o.pb.length > 3 ? ` +${o.pb.length - 3} more` : ''}`);
+  if (w && was.days && dif > 0) L.push(`${dif} more training day${dif === 1 ? '' : 's'} than the week before`);
+  const body = `<div class="row between"><button class="sm" data-a="recap" data-w="${w + 1}" aria-label="Earlier week" ${w >= RECAP_WEEKS ? 'disabled' : ''}>‹</button><b>${w === 0 ? 'This week so far' : w === 1 ? 'Last week' : `${fmtDay(o.mon)} – ${fmtDay(o.end)}`}</b><button class="sm" data-a="recap" data-w="${w - 1}" aria-label="Later week" ${w ? '' : 'disabled'}>›</button></div>
+    <div class="wkdots" role="img" aria-label="Trained on ${o.days} of 7 days">${o.on.map((x, i) => `<span class="${x ? 'on' : ''}"><i>${x ? '✓' : ''}</i>${'MTWTFSS'[i]}</span>`).join('')}</div>
+    ${o.days ? `<div class="kpi">${box('Training days', o.days)}${o.xp == null ? box('Reps', Math.round(o.n).toLocaleString()) : box('XP earned', o.xp.toLocaleString())}${box('Workouts', o.g)}${gatesOnly() && !o.q ? box('Minutes', o.min) : box('Quests done', o.q)}</div>${recapMap(o)}${L.length ? `<ul class="recapl">${L.map(x => `<li>${x}</li>`).join('')}</ul>` : ''}` : `<p class="muted center" style="margin:18px 0">${w ? 'No training recorded this week.' : 'Nothing yet this week. It fills in as you train.'}</p>`}`;
+  const m = {title:'Weekly Recap', recap:1, body, cls:auto ? 'gold' : ''};
+  if (MQ[0] && MQ[0].recap){ m.cls = MQ[0].cls; MQ[0] = m; drawModal(); } else modal(m);
+}
+const recapRow = () => { const o = recapWeek(0); return `<button class="panel full" data-a="recap" data-w="0" style="display:flex;align-items:center;gap:10px;text-align:left"><span class="grow" style="min-width:0"><span class="h" style="display:block;margin-bottom:4px">Weekly recap</span><b>${o.days} training day${o.days === 1 ? '' : 's'}</b> <span class="muted">this week</span></span><span class="muted" style="font-size:20px">›</span></button>`; };
+/* ---------- backup reminder ---------- */
+// S.bk = {d: last export, s: don't ask before this day, off}
+const BK_DAYS = 30, BK_LATER = 7;
+function bkData(){ if (!S.bk || typeof S.bk !== 'object') S.bk = {d:'', s:dayAgo(-BK_LATER), off:false}; return S.bk; }
+function bkDone(){ const b = bkData(); b.d = todayStr(); b.s = dayAgo(-BK_DAYS); save(); if (tab === 'settings' && !MQ.length) render(); }
+const bkDue = () => { const b = bkData(); return !b.off && S.p.totalXP > 0 && todayStr() >= b.s; };
+// One quiet pop-up a day at most: last week's recap first, the backup reminder on another day. Same manners as the story and rivals.
+let nudgeTimer = 0, nudgeDay = '';
+function nudgeCheck(){
+  if (!S.p) return; const p = S.p, wk = weekStart(); if (!p.recapWk || p.recapWk > wk){ p.recapWk = wk; bkData(); save(); }
+  const want = () => p.recapWk < wk || bkDue();
+  const free = () => S.p === p && !MQ.length && !S.workout && !S.cool && tab === 'status' && !SW && nudgeDay !== todayStr() && !storyPending() && !(rvNow() >= 0 && rv().seen < rvNow() && !onVacation());
+  if (nudgeTimer || !want() || !free()) return;
+  nudgeTimer = setTimeout(() => { nudgeTimer = 0; if (!free()) return;
+    if (p.recapWk < wk){ p.recapWk = wk; save(); if (recapWeek(1).days){ nudgeDay = todayStr(); return recapShow(1, true); } }
+    if (!bkDue()) return; nudgeDay = todayStr(); const b = bkData(); b.s = dayAgo(-BK_LATER); save();
+    modal({title:'Back Up Your Progress', body:`<p>${b.d ? `Your last backup was ${fmtDay(b.d)}.` : 'You haven\'t made a backup yet.'} Everything is saved only on this phone, so a lost phone or a deleted app would take your progress with it.</p><p class="muted">Save the file somewhere like iCloud Drive or email it to yourself. You can turn this reminder off in Settings.</p>`, btns:[{label:'Later'}, {label:'Back up now', primary:true, fn:() => exportSave()}]});
+  }, 900);
 }
 function weightLike(kg){
   const L = [[36000,'loaded semi truck'],[5000,'elephant'],[1500,'car'],[450,'grand piano']].find(x => kg >= x[0]); if (!L) return '';
@@ -6907,7 +7104,7 @@ function renderLog(){
   if (foodView) return renderFood();
   if (bodyView) return renderBody();
   const p = S.p, c = S.counts;
-  const day = t => new Date(t).toLocaleDateString(undefined, {month:'short', day:'numeric'}) + ' · ' + new Date(t).toLocaleTimeString(undefined, {hour:'numeric', minute:'2-digit'});
+  const dF = new Intl.DateTimeFormat(undefined, {month:'short', day:'numeric'}), tF = new Intl.DateTimeFormat(undefined, {hour:'numeric', minute:'2-digit'}), day = t => dF.format(t) + ' · ' + tF.format(t);
   return `
   <div class="panel sys">
     <div class="h">Records</div>
@@ -6920,6 +7117,7 @@ function renderLog(){
       <div><span class="muted">Potions used</span><b>${c.potions||0}</b></div>
     </div>
   </div>
+  ${recapRow()}
   ${bodyRow()}
   ${foodRow()}
   ${gateRecordsPanel()}
@@ -6955,6 +7153,7 @@ function renderSettings(){
     <div class="chips"><button class="chip ${st.sound?'on':''}" data-a="sound" data-v="1">On</button><button class="chip ${!st.sound?'on':''}" data-a="sound" data-v="0">Off</button></div>
     <p class="muted" style="margin:8px 0 0;font-size:12px">The sound plays while the app is open. Turn off silent mode to hear it.</p>
   </div>
+  ${skipPanel()}
   ${liftPanel()}
   ${gatesOnly() ? '' : `<div class="panel" style="${vacActive() ? 'border-color:#1f6f8b' : ''}">
     <div class="h" style="${vacActive() ? 'color:#67e8f9' : ''}">Vacation mode</div>
@@ -6969,6 +7168,7 @@ function renderSettings(){
   <div class="panel">
     <div class="h">Save data</div>
     <p class="muted" style="margin-top:0">Everything is stored only on this device. Back up your save now and then, especially before deleting the app icon.</p>
+    <p style="margin:0 0 10px"><b>Last backup:</b> ${bkData().d ? fmtDay(S.bk.d) : 'none yet'}</p>
     <div class="row wrap" style="gap:8px">
       <button class="grow" data-a="export">Export save file</button>
       <button class="grow" data-a="copysave">Copy save code</button>
@@ -6977,6 +7177,8 @@ function renderSettings(){
       <button class="grow" data-a="importfile">Import save file</button>
       <button class="grow" data-a="pastesave">Paste save code</button>
     </div>
+    <label>Monthly backup reminder</label>
+    <div class="chips"><button class="chip ${S.bk.off?'':'on'}" data-a="bkremind" data-v="1" aria-pressed="${!S.bk.off}">On</button><button class="chip ${S.bk.off?'on':''}" data-a="bkremind" data-v="0" aria-pressed="${!!S.bk.off}">Off</button></div>
     <input type="file" id="fileIn" accept="application/json,.json,text/plain" hidden>
     <button class="full danger mt" data-a="reset">Reset all progress</button>
   </div>
@@ -6998,11 +7200,14 @@ const A = {
       ${e.custom ? `<div class="avstage" style="height:110px;align-items:center;flex-direction:column;justify-content:center"><div style="font-size:30px">✍️</div><div class="muted" style="font-size:13px">Your own exercise · no animation</div></div>`
         : `<div class="avstage" style="height:210px;align-items:center"><svg id="demo" viewBox="-20 0 240 214" width="100%" height="206" role="img" aria-label="Animated demo of ${esc(e.name)}"></svg></div>`}
       <div class="row wrap" style="gap:6px;margin:10px 0 4px">${PP_TAG(e.pp)}<span class="tag">${eqLabel}</span><span class="tag">Difficulty ${'●'.repeat(e.diff)}${'○'.repeat(5-e.diff)}</span></div>
-      ${workMap(e) || `<p style="margin:8px 0 0"><b>Works:</b> <span class="muted" style="font-size:15px">${HOW_MUSCLE[e.id] || h.m}</span></p>`}
+      ${workMap(e) || `<p style="margin:8px 0 0"><b>Works:</b> <span class="muted" style="font-size:15px">${h.m}</span></p>`}
       <ol class="steps">${h.s.map(x => `<li>${x}</li>`).join('')}</ol>
       <p style="margin:6px 0 0"><b style="color:var(--gold)">Key tip:</b> ${e.custom ? esc(e.cue) : e.cue}</p>`,
-      btns:[{label:'Got it', primary:true}]});
+      btns:(e.custom ? [] : [{label:skipped(e.id) ? 'Allow again' : 'Leave out', fn:() => skipAsk(e.id)}]).concat({label:'Got it', primary:true})});
   },
+  leaveout: d => skipAsk(d.id),
+  recap: d => recapShow(+d.w || 0),
+  bkremind: d => { bkData().off = d.v !== '1'; save(); render(); },
   pickg: d => { introG = d.g; document.querySelectorAll('#gchips .chip').forEach(c => c.classList.toggle('on', c.dataset.g === introG)); },
   avcat: d => { avCat = d.c; render(); },
   avpoke: (d, el) => {
@@ -7039,8 +7244,9 @@ const A = {
   avset: d => { const av = S.p.avatar; av[d.k] = d.num ? +d.v : (d.v === '' ? null : d.v); save(); render(); },
   avrandom: () => {
     const av = S.p.avatar, pick = a => a[Math.floor(Math.random()*a.length)];
-    ['hair','eyes','brows','nose','mouth','top','bottom'].forEach(k => av[k] = pick(AV_OPTS[k])[0]);
-    ['fh','acc','mark'].forEach(k => av[k] = Math.random() < 0.6 ? 'none' : pick(AV_OPTS[k])[0]);
+    ['hair','eyes','brows','nose','mouth','top','bottom','shoe'].forEach(k => av[k] = pick(AV_OPTS[k])[0]);
+    av.hairC2 = Math.floor(Math.random()*HAIRC.length); av.hatC = Math.floor(Math.random()*CLOTH.length);
+    ['fh','acc','mark','hat','hairS'].forEach(k => av[k] = Math.random() < 0.6 ? 'none' : pick(AV_OPTS[k])[0]);
     if (av.brows === 'none' && Math.random() < 0.8) av.brows = 'normal';
     if (av.nose === 'none' && Math.random() < 0.8) av.nose = 'small';
     av.skin = Math.floor(Math.random()*SKINS.length); av.hairC = Math.floor(Math.random()*HAIRC.length); av.shoeC = Math.floor(Math.random()*SHOES.length);
@@ -7247,7 +7453,7 @@ const A = {
   setqfit: d => { S.p.qfit = +d.i; save(); render(); },
   export: () => exportSave(),
   copysave: async () => {
-    try { await navigator.clipboard.writeText(JSON.stringify(S)); modal({title:'Copied', body:'<p>Save code copied. Paste it into Notes or anywhere safe.</p>'}); }
+    try { await navigator.clipboard.writeText(JSON.stringify(S)); bkDone(); modal({title:'Copied', body:'<p>Save code copied. Paste it into Notes or anywhere safe.</p>'}); }
     catch(e){ modal({title:'Save code', body:`<p class="muted">Select all and copy:</p><textarea rows="6" readonly>${esc(JSON.stringify(S))}</textarea>`}); }
   },
   importfile: () => $('#fileIn').click(),
@@ -7261,18 +7467,20 @@ async function exportSave(){
   const data = JSON.stringify(S), name = `ascend-save-${todayStr()}.json`;
   try {
     const f = new File([data], name, {type:'application/json'});
-    if (navigator.canShare && navigator.canShare({files:[f]})){ await navigator.share({files:[f], title:'Ascend save'}); return; }
+    if (navigator.canShare && navigator.canShare({files:[f]})){ await navigator.share({files:[f], title:'Ascend save'}); bkDone(); return; }
   } catch(e){ if (e && e.name === 'AbortError') return; }
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([data], {type:'application/json'})); a.download = name;
-  document.body.appendChild(a); a.click(); a.remove();
+  document.body.appendChild(a); a.click(); a.remove(); bkDone();
 }
 function importSave(text){
   try {
     const s = JSON.parse(text);
     if (!s || !s.v || !s.p || typeof s.p.level !== 'number') throw new Error('bad');
     confirmBox('Import save?', `<p>Replace current progress with <b>${esc(s.p.name)}</b> — Lv ${s.p.level}?</p>`, 'Import', () => {
-      S = mergeSave(s); migratePhoenix(S); migrateBossQueue(S); migrateRepsMode(S); try { migrateGateStats(S); } catch(e){} try { migrateTrain(S); } catch(e){} cleanCool(S); T = null; save(); rollover(); tab = 'status'; render();
+      const was = S;
+      try { S = mergeSave(s); migratePhoenix(S); migrateBossQueue(S); migrateRepsMode(S); try { migrateGateStats(S); } catch(e){} try { migrateTrain(S); } catch(e){} cleanCool(S); T = null; bkData(); S.bk.d = todayStr(); S.bk.s = dayAgo(-BK_DAYS); rollover(); tab = 'status'; render(); save(); }
+      catch(e){ console.log('import failed', e); S = was; MQ.length = 0; tab = 'settings'; save(); render(); modal({title:'Import failed', cls:'bad', body:'<p>That save is damaged, so nothing was changed.</p>'}); return; }
       modal({title:'Imported', body:'<p>Save loaded.</p>'});
     });
   } catch(e){ modal({title:'Import failed', cls:'bad', body:"<p>That doesn't look like an Ascend save.</p>"}); }
@@ -7287,7 +7495,7 @@ document.addEventListener('click', e => {
     const inp = $('#mIn'), val = inp ? inp.value : undefined;
     MQ.shift(); drawModal();
     if (b && b.fn) b.fn(val);
-    if (!MQ.length && S.p){ storyCheck(); rivalCheck(); }
+    if (!MQ.length && S.p){ storyCheck(); rivalCheck(); nudgeCheck(); }
     return;
   }
   const el = e.target.closest('[data-a]');
@@ -7452,18 +7660,26 @@ if ('serviceWorker' in navigator) window.addEventListener('load', () => {
   setTimeout(checkForUpdate, 1500);
 });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkForUpdate(); });
-async function latestVersion(){
-  const res = await fetch('./index.html?check=' + Date.now(), {cache:'no-store'});
-  const m = (await res.text()).match(/const APP_VERSION = '([^']+)'/);
-  return m ? m[1] : null;
+// The tiny sw.js carries the version too, so the usual check is about 2 KB. The full page (800 KB) is only read to confirm a new version, or when the player asks.
+async function freshPage(){
+  const res = await fetch('./index.html?check=' + Date.now(), {cache:'no-store'}); if (!res.ok) throw new Error('server said ' + res.status);
+  const html = await res.text(), m = html.match(/const APP_VERSION = '([^']+)'/); if (!m) throw new Error('not the app');
+  return {html, v:m[1]};
+}
+async function latestVersion(full){
+  if (!full) try {
+    const res = await fetch('./sw.js?check=' + Date.now(), {cache:'no-store'}), m = res.ok && (await res.text()).match(/const VERSION = '([^']+)'/);
+    if (m && m[1] === APP_VERSION) return APP_VERSION;
+  } catch(e){}
+  return (await freshPage()).v;
 }
 async function checkForUpdate(manual){
   try {
     if (SWREG) SWREG.update().catch(() => {});
-    const v = await latestVersion();
-    if (v && v !== APP_VERSION) showUpdateBar(v);
+    const v = await latestVersion(manual);
+    if (v !== APP_VERSION) showUpdateBar(v);
     else if (manual) modal({title:'Up to date', body:`<p>You have the latest version (v${APP_VERSION}).</p>`});
-  } catch(e){ if (manual) modal({title:'Offline', body:'<p>Couldn\'t reach the update server. Check your connection and try again.</p>'}); }
+  } catch(e){ if (manual) modal({title:'Couldn\'t Check', body:'<p>Couldn\'t reach the update server. Check your connection and try again.</p>'}); }
 }
 function showUpdateBar(v){
   if (UPDATE_SHOWN) return; UPDATE_SHOWN = true;
@@ -7472,9 +7688,20 @@ function showUpdateBar(v){
   document.body.appendChild(bar); syncInstall();
   bar.querySelector('#updGo').onclick = () => applyUpdate();
 }
-async function applyUpdate(){
-  if (S.workout && !confirm('You are in the middle of a workout. Your progress is saved. Update now?')) return;
-  try { const keys = await caches.keys(); await Promise.all(keys.map(k => caches.delete(k))); } catch(e){}
+function applyUpdate(){
+  if (S.workout) return confirmBox('Update now?', '<p>You\'re in the middle of a workout. Your sets are saved, and you\'ll come back to it after the update.</p>', 'Update', installUpdate);
+  installUpdate();
+}
+// The new page is fully downloaded before it replaces the offline copy, so losing signal halfway can't leave the app unable to open.
+async function installUpdate(){
+  const go = $('#updGo'); if (go){ go.disabled = true; go.textContent = 'Updating…'; }
+  try {
+    const {html} = await freshPage();
+    if ('caches' in window) for (const k of await caches.keys()) await (await caches.open(k)).put('./index.html', new Response(html, {headers:{'Content-Type':'text/html; charset=utf-8'}}));
+  } catch(e){
+    if (go){ go.disabled = false; go.textContent = 'Update'; }
+    return modal({title:'Couldn\'t Update', body:'<p>The new version didn\'t finish downloading. Your current version still works. Check your connection and try again.</p>'});
+  }
   try { if (SWREG) await SWREG.update(); } catch(e){}
   location.reload();
 }
