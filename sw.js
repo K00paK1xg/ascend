@@ -1,8 +1,8 @@
 // Ascend service worker: makes the app work offline.
 // When you change any file, bump the version below so phones pick up the update.
 // Pages are always fetched fresh (no-store), so a new index.html shows up even if you forget.
-const CACHE = 'ascend-v117';
-const VERSION = '3.57.0';   // must match APP_VERSION in index.html
+const CACHE = 'ascend-v118';
+const VERSION = '3.58.0';   // must match APP_VERSION in index.html
 const SLOW = 4000;   // on a weak signal, open the saved copy after this many ms
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
