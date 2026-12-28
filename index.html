@@ -236,6 +236,7 @@ input.rcin{width:72px;flex:none;text-align:center;padding:8px 4px}
 .center .reach{flex-direction:row;flex-wrap:wrap;justify-content:center;gap:2px 14px;font-size:13px;margin-top:8px}.center .reach span{padding-left:16px}.center .reach i{top:3px}
 .workmap{display:flex;align-items:center;gap:14px;margin:12px 0 4px}.workmap .bodymap{gap:8px;margin:0;flex:none}.workmap .reach{margin:0;gap:10px;flex:1;min-width:0}
 .wkdots{display:flex;justify-content:space-between;margin:14px 2px}.wkdots span{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;color:var(--dim)}.wkdots i{width:30px;height:30px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;font-style:normal;font-weight:700}.wkdots .on i{background:var(--good);border-color:var(--good);color:#04140c}.recapl{margin:12px 0 0;padding-left:20px}.recapl li{margin:4px 0}
+.sidenote{display:flex;gap:10px;align-items:center;text-align:left;border:1px solid var(--glow);background:#0a2438;border-radius:10px;padding:9px 12px;margin:0 0 12px;font-size:14px}.sidenote>span:first-child{color:var(--glow);font-size:20px;line-height:1}
 .insts{margin:0 0 12px;padding-left:22px}.insts li{margin:0 0 9px;line-height:1.45}
 #instbar{position:fixed;left:12px;right:12px;bottom:calc(70px + env(safe-area-inset-bottom));z-index:6;max-width:496px;margin:0 auto;padding:14px;border-radius:16px;background:linear-gradient(180deg,#0f1e3a,#0a1222);border:1px solid var(--glow);box-shadow:0 0 26px rgba(79,209,255,.3),0 10px 30px rgba(0,0,0,.6)}
 .noNav #instbar{bottom:calc(12px + env(safe-area-inset-bottom))}#instbar img{border-radius:11px;flex:none}#instbar p{margin:3px 0 0;font-size:14px;line-height:1.35;color:var(--dim)}
@@ -327,7 +328,7 @@ const SHOP = [
    desc:'+30 seconds of rest between sets for one boss fight. Used up when the fight starts.', where:'Use it from a boss preview.'}
 ];
 // Bonus caps: all gear, sets, pets and rings together. Consumables are one-time and sit outside the cap.
-const APP_VERSION = '3.57.0';
+const APP_VERSION = '3.58.0';
 const XP_CAP = 30, GOLD_CAP = 40, REST_CAP = 40;
 const MYTHIC_LV = 100;
 const SHOPM = {}; SHOP.forEach(i => SHOPM[i.id] = i);
@@ -550,6 +551,46 @@ const EX = [
  ['sled','Sled push','cardio',4,'sec',30,'gym','Low body angle, drive with your legs.'],
  ['rowsp','Rowing sprints','cardio',5,'sec',30,'gym','All-out effort, full strokes.']
 ];
+// Weighted versions of bodyweight moves: [id, name, group, difficulty, unit, base, equipment, tip, the bodyweight move it's based on, how to hold the weight, [weight kind, share of body weight]]
+// Muscles, body map and the rest of the steps come from the bodyweight move.
+const WEIGHTED = [
+ ['dbytw','Dumbbell Y-T-W raises','upper',2,'reps',8,'db','Very light weights. Lift into a Y, then a T, then a W. One Y-T-W = 1 rep.','ytw','Hold a very light dumbbell in each hand, thumbs up.',['each',.02]],
+ ['dbbridge','Dumbbell glute bridges','lower',2,'reps',12,'db','Hold the dumbbell steady across your hips and squeeze at the top.','bridge','Rest a dumbbell across your hips and hold it in place with both hands.',['one',.15]],
+ ['dbslbridge','Single-leg dumbbell glute bridges','lower',4,'reps',8,'db','Dumbbell on your hips, one foot planted, hips level. Reps per side.','slbridge','Rest a dumbbell on your hips and hold it in place.',['one',.09]],
+ ['dbsumo','Dumbbell sumo squats','lower',2,'reps',12,'db','Wide stance, toes turned out, one dumbbell hanging between your legs.','sumo','Hold one dumbbell by the end with both hands, arms straight, feet wide and toes out.',['one',.2]],
+ ['dbrlunge','Dumbbell reverse lunges','lower',3,'reps',10,'db','Dumbbells at your sides, step back, chest up. Reps per side.','rlunge','Hold a dumbbell in each hand at your sides.',['each',.07]],
+ ['dbcurtsy','Dumbbell curtsy lunges','lower',3,'reps',10,'db','Step back and across with control. Keep your front knee over your toes. Reps per side.','curtsy','Hold a dumbbell in each hand at your sides.',['each',.05]],
+ ['dblatlunge','Goblet lateral lunges','lower',3,'reps',8,'db','Hold the weight at your chest and sit into one hip. Reps per side.','latlunge','Hold one dumbbell upright against your chest.',['one',.1]],
+ ['dbcossack','Goblet cossack squats','lower',4,'reps',8,'db','Weight at your chest, sit deep into one side, other leg straight. Reps per side.','cossack','Hold one dumbbell upright against your chest.',['one',.08]],
+ ['dbbss','Dumbbell Bulgarian split squats','lower',4,'reps',8,'db','Rear foot on a bench or chair, dumbbells at your sides. Reps per side.','bss','Hold a dumbbell in each hand at your sides.',['each',.06]],
+ ['dbslcalf','Single-leg dumbbell calf raises','lower',3,'reps',12,'db','Dumbbell in one hand, the other on a wall for balance. Rise all the way up. Reps per side.','slcalf','Stand on one foot. Hold a dumbbell on that side and touch a wall with the other hand.',['one',.09]],
+ ['dbwallsit','Weighted wall sit','lower',3,'sec',35,'db','Rest the dumbbells on your thighs, back flat on the wall.','wallsit','Rest a dumbbell across your thighs and hold it there.',null],
+ ['dbjsq','Dumbbell jump squats','lower',4,'reps',8,'db','Go light. Arms straight at your sides, land softly.','jsq','Hold a light dumbbell in each hand, arms straight at your sides.',['each',.03]],
+ ['dbskater','Dumbbell skater squats','lower',5,'reps',6,'db','On one leg, lower the back knee toward the floor. Go light. Reps per side.','skater','Hold a light dumbbell in each hand.',['each',.03]],
+ ['dbpistol','Goblet pistol squats','lower',5,'reps',6,'db','Weight at your chest, other leg out front. Learn the bodyweight version first. Reps per side.','pistolf','Hold one light dumbbell upright against your chest. It also helps you balance.',['one',.05]],
+ ['dbcrunch','Dumbbell crunches','core',2,'reps',12,'db','Hug the dumbbell to your chest and curl your shoulders up.','crunch','Hold one dumbbell flat against your upper chest instead of putting your hands by your head.',['one',.07]],
+ ['dbdeadbug','Dumbbell dead bugs','core',2,'reps',10,'db','Light weights. Lower back stays pressed into the floor. Total reps.','deadbug','Hold a light dumbbell in each hand, arms straight up over your chest.',['each',.03]],
+ ['dbtwist','Dumbbell Russian twists','core',3,'reps',14,'db','Hold one dumbbell with both hands and turn from your torso. Total reps.','twist','Hold one dumbbell with both hands in front of your stomach.',['one',.07]],
+ ['dbsplank','Weighted side plank','core',3,'sec',25,'db','Hold a dumbbell on your top hip. Time per side.','splank','Rest a dumbbell on your top hip and hold it there.',null],
+ ['dbhipdip','Weighted side plank hip dips','core',4,'reps',10,'db','Hold a dumbbell on your top hip, dip and lift. Reps per side.','hipdip','Rest a dumbbell on your top hip and hold it there.',['one',.06]],
+ ['dbvup','Dumbbell V-ups','core',4,'reps',10,'db','Hold one light dumbbell with both hands and reach it toward your feet.','vup','Hold one light dumbbell with both hands, arms overhead.',['one',.04]],
+ ['dbhollow','Weighted hollow hold','core',4,'sec',20,'db','Hold a light dumbbell overhead. Lower back stays down.','hollow','Hold one light dumbbell with both hands, arms overhead.',null],
+ ['dbsthrust','Dumbbell squat thrusts','cardio',3,'reps',10,'db','Hands on dumbbells that won\'t roll, jump your feet back and in. No push-up.','sthrust','Put two dumbbells that won\'t roll on the floor and keep your hands on them.',['each',.06]],
+ ['dbburpee','Dumbbell burpees','cardio',4,'reps',8,'db','Hands on the dumbbells, chest low, then stand up holding them. No jump.','burpee','Use two dumbbells that won\'t roll and keep your hands on them the whole time. Stand up with them instead of jumping.',['each',.06]],
+ ['platepush','Weighted push-ups','upper',4,'reps',8,'gym','Have a partner set a plate on your upper back, or wear a weight vest.','push','Have a partner place a plate flat on your upper back, or wear a weight vest.',['add',.1]],
+ ['platedecl','Weighted decline push-ups','upper',5,'reps',8,'gym','Feet on a bench, plate on your upper back or a weight vest.','decl','Have a partner place a plate flat on your upper back, or wear a weight vest.',['add',.08]],
+ ['platerow','Weighted inverted rows','upper',4,'reps',8,'gym','Under a bar set in a rack, plate on your chest or a weight vest.','tablerow','Use a bar locked in a rack or Smith machine instead of a table. Have a partner lay a plate on your chest, or wear a weight vest.',['add',.07]],
+ ['wchinup','Weighted chin-ups','upper',5,'reps',5,'gym','Palms facing you, weight on a belt. Full range, no kipping.','chinup','Hang the weight from a belt, or hold a dumbbell between your feet.',['add',.04]],
+ ['bbbridge','Barbell glute bridges','lower',2,'reps',12,'gym','Pad the bar, back on the floor, drive through your heels.','bridge','Roll a padded bar over your hips and hold it with both hands.',['bar',.4]],
+ ['bbsumo','Sumo deadlifts','lower',4,'reps',6,'gym','Wide stance, toes out, hands inside your knees. Flat back, push the floor apart.','sumo','',['bar',.45]],
+ ['bbrlunge','Barbell reverse lunges','lower',4,'reps',8,'gym','Bar on your upper back, step back with control. Use safety bars. Reps per side.','rlunge','Set the bar across your upper back, not your neck.',['bar',.22]],
+ ['bbstep','Barbell step-ups','lower',4,'reps',8,'gym','Bar on your upper back, low sturdy box. Drive through the top foot. Reps per side.','stepup','Set the bar across your upper back and start with a low box.',['bar',.18]],
+ ['bbbss','Barbell Bulgarian split squats','lower',5,'reps',6,'gym','Bar on your upper back, rear foot on a bench. Use safety bars. Reps per side.','bss','Set the bar across your upper back, not your neck.',['bar',.2]],
+ ['platepl','Weighted plank','core',3,'sec',30,'gym','Have a partner set a plate on your lower-middle back. Stop if your hips sag.','plank','Have a partner place a plate on your back, just above your hips, or wear a weight vest.',null],
+ ['wdeclsit','Weighted decline sit-ups','core',4,'reps',10,'gym','Hug a plate to your chest, slow on the way down.','declsit','Hold a plate against your chest with both arms.',['add',.06]],
+ ['whknee','Weighted hanging knee raises','core',4,'reps',10,'gym','Dumbbell held between your feet, knees to chest, no swinging.','hknee','Hold a light dumbbell between your feet. Have someone hand it to you, or pick it up from a box.',['add',.03]]
+];
+EX.push(...WEIGHTED.map(w => w.slice(0, 8)));
 const EXM = {};
 EX.forEach(e => EXM[e[0]] = {id:e[0],name:e[1],group:e[2],diff:e[3],unit:e[4],base:e[5],eq:e[6],cue:e[7]});
 const MUSCLES = {chest:'Chest', back:'Back', shoulders:'Shoulders', biceps:'Biceps', triceps:'Triceps', quads:'Quads', hamstrings:'Hamstrings', glutes:'Glutes', calves:'Calves', core:'Core', cardio:'Cardio'};
@@ -576,11 +617,27 @@ const EX_TAGS = {
   bbrdl:'hamstrings,glutes|l', trapdl:'glutes,quads,hamstrings|l', squat:'quads,glutes|p', deadlift:'hamstrings,glutes,back|l', bblunge:'quads,glutes|p', fsquat:'quads,core|p', pausesq:'quads,glutes|p',
   superman:'core,back,glutes|-', kbswing:'cardio,glutes,hamstrings|-', thruster:'cardio,quads,shoulders|-', sled:'cardio,quads|-', ropes:'cardio,shoulders|-', row:'cardio,back|-', rowsp:'cardio,back|-', skierg:'cardio,back|-'
 };
+WEIGHTED.forEach(w => { if (EX_TAGS[w[8]]) EX_TAGS[w[0]] = EX_TAGS[w[8]]; });
+EX_TAGS.bbsumo = 'glutes,quads,back|l';
 EX.forEach(e => {
   const x = EXM[e[0]], t = EX_TAGS[e[0]];
   const [m, pp] = t ? t.split('|') : [x.group === 'core' ? 'core' : 'cardio', '-'];
   x.m = m.split(','); x.pp = pp === 'p' ? 'push' : pp === 'l' ? 'pull' : null;
 });
+// How an exercise uses the two sides of the body. one: finish a side, then switch. alt: alternate, reps counted per side. turn: switch every rep, reps counted in total. half: switch halfway.
+const SIDE_ALT = ['archrow','archer','typew','renegade','dbgorilla','dbbearrow','dbwlunge','bblunge','latlunge','cossack','rlunge','curtsy','dbrlunge','dbcurtsy','dblatlunge','dbcossack','bbrlunge'];
+const SIDE_TURN = ['tpush','spider','deadbug','birddog','dbdeadbug','jlunge','taps','bike','twist','dbtwist','wiper','landmine'];
+const sideOf = e => !e ? null : e.id === 'stagpush' ? 'half' : SIDE_TURN.includes(e.id) ? 'turn' : !/per side/i.test(e.cue || '') ? null : SIDE_ALT.includes(e.id) ? 'alt' : 'one';
+const eachSide = e => ['one','alt'].includes(sideOf(e)) ? ' each side' : '';
+function sideNote(e, it){
+  const k = sideOf(e), n = it.target; if (!k) return '';
+  const t = it.fin ? (k === 'one' || k === 'half' ? `<b>Switch sides halfway</b>, when the timer beeps at ${Math.round(n/2)} seconds.` : '<b>Switch sides every rep.</b>')
+    : e.unit === 'sec' ? (it.half ? '<b>Now switch sides.</b> Same time on the other side.' : `<b>Both sides:</b> ${n} seconds on one, then switch. The timer runs once for each side.`)
+    : k === 'one' ? `<b>Both sides:</b> do ${n} on one side, then switch and do ${n} on the other.`
+    : k === 'alt' ? `<b>Alternate sides:</b> ${n} on each side, ${2*n} in total.`
+    : k === 'turn' ? `<b>Switch sides every rep:</b> ${n} in total.` : `<b>Switch hands halfway</b>, after ${Math.ceil(n/2)} reps.`;
+  return `<div class="sidenote" id="sidenote"><span aria-hidden="true">⇄</span><span>${t}</span></div>`;
+}
 const PP_TAG = pp => pp ? `<span class="tag" style="color:${pp==='push'?'#fb923c':'#2dd4bf'};border-color:${pp==='push'?'#5a3a1a':'#134e4a'}">${pp}</span>` : '';
 const MUSCLE_TAG = e => `<span class="tag">${MUSCLES[e.m[0]]}</span>`;
 
@@ -985,7 +1042,7 @@ function skipBlock(e){   // why this one can't be left out, or ''
   return thin ? 'Too few exercises of this difficulty would be left for this part of the body. Allow a similar one again first, or swap this one when it comes up.' : '';
 }
 function skipAsk(id){
-  const e = EXM[id]; if (!e || e.custom) return;
+  const e = EXM[id]; if (!e || e.custom || S.workout) return;
   if (skipped(id)){ S.settings.skip = skipList().filter(x => x !== id); save(); render(); return modal({title:'Allowed Again', body:`<p><b>${esc(e.name)}</b> can show up in your workouts again.</p>`}); }
   const no = skipBlock(e); if (no) return modal({title:'Can\'t Leave It Out', body:`<p>${no}</p>`});
   S.settings.skip = skipList().concat(id); save(); render();
@@ -994,7 +1051,7 @@ function skipAsk(id){
 function skipPanel(){
   const L = skipList();
   return `<div class="panel"><div class="h">Exercises left out</div>
-    ${L.length ? L.map(id => `<div class="exi"><div class="grow">${esc(EXM[id].name)}</div><button class="sm" data-a="leaveout" data-id="${id}" aria-label="Allow ${esc(EXM[id].name)} again">Allow</button></div>`).join('') : ''}
+    ${L.length ? L.map(id => `<div class="exi"><div class="grow">${esc(EXM[id].name)}</div><button class="sm" data-a="leaveout" data-id="${id}" ${S.workout ? 'disabled' : ''} aria-label="Allow ${esc(EXM[id].name)} again">Allow</button></div>`).join('') : ''}
     <p class="muted" style="margin:${L.length ? '10px' : '0'} 0 0;font-size:13px">${L.length ? `${L.length} of ${SKIP_MAX}. ` : ''}Can't or don't want to do an exercise? Tap <b>?</b> next to it, then <b>Leave out</b>. Gates, bosses and rivals will give you something of similar difficulty instead.</p></div>`;
 }
 function pickEx(group, diff, equip, used){
@@ -1149,7 +1206,12 @@ function nextIncomplete(w, from){
 }
 function completeSet(){
   const w = S.workout; if (!w) return;
-  const it = w.items[w.idx];
+  const it = w.items[w.idx], ex = EXM[it.id];
+  if (ex && ex.unit === 'sec' && !it.fin && sideOf(ex) === 'one' && !it.half){   // first side of a timed hold: the set isn't done until the other side is
+    if (T && T.kind === 'work') it.held = Math.max(it.held || 0, clamp(T.total - Math.max(0, T.endAt - Date.now())/1000, 0, T.total));
+    it.half = 1; T = null; save(); render(); return;
+  }
+  it.half = 0;
   if (T && T.kind === 'work') it.held = Math.max(it.held || 0, clamp(T.total - Math.max(0, T.endAt - Date.now())/1000, 0, T.total));
   relCheck(w, it);
   const was = w.idx;
@@ -1514,7 +1576,7 @@ function finishRedo(w, done, total, D, name, mins){
 }
 function relSetSecs(it){   // time allowed for the set itself
   const e = EXM[it.id]; if (!e) return 60;
-  return (e.unit === 'reps' && !it.fin ? it.target * REL_REP * (/per side/i.test(e.cue || '') ? 2 : 1) : it.target) + (e.eq !== 'bw' ? REL_GEAR : 0);
+  return (e.unit === 'reps' && !it.fin ? it.target * REL_REP : it.target) * (eachSide(e) && !it.fin ? 2 : 1) + (e.eq !== 'bw' ? REL_GEAR : 0);
 }
 function relCheck(w, it){   // called as each boss set is finished
   const R = w.rel; if (!w.boss || !R) return;
@@ -1530,7 +1592,7 @@ function relInfo(){
   modal({title:'⚡ Relentless', body:`<p style="margin-top:0">Keep up with the boss and earn <b style="color:var(--gold)">+${relPay(b)} gold</b> when you win.</p>
     <p>Each set has a time window that includes your rest:</p>
     <div class="exi"><div class="grow">Rest</div><b>${rest}s</b></div>
-    <div class="exi"><div class="grow">${esc(e.name)}<div class="muted" style="font-size:12px">${it.fin || e.unit === 'sec' ? 'the full time' : `${REL_REP}s for each rep${/per side/i.test(e.cue || '') ? ', both sides' : ''}`}${e.eq !== 'bw' ? `, plus ${REL_GEAR}s to set up the weight` : ''}</div></div><b>${set}s</b></div>
+    <div class="exi"><div class="grow">${esc(e.name)}<div class="muted" style="font-size:12px">${it.fin ? 'the full time' : e.unit === 'sec' ? `the full time${eachSide(e) ? ', both sides' : ''}` : `${REL_REP}s for each rep${/per side/i.test(e.cue || '') ? ', both sides' : ''}`}${e.eq !== 'bw' ? `, plus ${REL_GEAR}s to set up the weight` : ''}</div></div><b>${set}s</b></div>
     <div class="exi"><div class="grow">Extra time</div><b>${Q.buf}s</b></div>
     ${items.some(x => relSetup(x)) ? `<div class="exi"><div class="grow">First set of a new exercise<div class="muted" style="font-size:12px">time to get to the equipment</div></div><b>+${Math.max(...items.map(relSetup))}s</b></div>` : ''}
     <div class="exi"><div class="grow"><b>Finish the set within</b></div><b style="color:var(--glow)">${fmtTime(tot)}</b></div>
@@ -1966,7 +2028,7 @@ function rivalPreview(d){
     <div class="kpi" style="margin:10px 0"><div><span class="muted">Rules</span><b style="font-size:14px;font-weight:600">${d.items.reduce((a, i) => a + i.sets, 0)} sets · ${restTxt(rivalRest())} rest</b></div><div><span class="muted">Rewards</span><b style="font-size:14px;font-weight:600;color:var(--gold)">+${rw.xp} XP · +${rw.gold}g · +1 ${d.rival.stat}</b></div></div>
     ${fightEquipRow(d)}${fightRestRow(d)}
     ${m.last ? `<p style="font-size:13px;margin:0 0 8px">Win to claim <b style="color:${R.c}">${R.wn}</b></p>` : ''}
-    ${d.items.map((it, i) => { const e = EXM[it.id], h = m.finale && it.r !== prev ? `<div class="gshead" style="color:${RIV[it.r].c}"><span>${RIV[it.r].n}</span></div>` : ''; prev = it.r; return h + `<div class="exi"><div class="grow" style="min-width:0"><b>${esc(e.name)}</b><div class="muted">${it.fin ? `<span class="finale">Final phase</span> · ${it.target} s all-out` : `${it.sets} × ${amountText(e.unit, it.target)}`}</div></div><button class="sm howbtn" data-a="howto" data-id="${e.id}" aria-label="How to do ${esc(e.name)}">?</button><button class="sm" data-a="pickslot" data-i="${i}" aria-label="Choose exercise">✎</button><button class="sm" data-a="swap" data-i="${i}" aria-label="Swap exercise">⇄</button></div>`; }).join('')}
+    ${d.items.map((it, i) => { const e = EXM[it.id], h = m.finale && it.r !== prev ? `<div class="gshead" style="color:${RIV[it.r].c}"><span>${RIV[it.r].n}</span></div>` : ''; prev = it.r; return h + `<div class="exi"><div class="grow" style="min-width:0"><b>${esc(e.name)}</b><div class="muted">${it.fin ? `<span class="finale">Final phase</span> · ${it.target} s all-out` : `${it.sets} × ${amountText(e.unit, it.target)}${eachSide(e)}`}</div></div><button class="sm howbtn" data-a="howto" data-id="${e.id}" aria-label="How to do ${esc(e.name)}">?</button><button class="sm" data-a="pickslot" data-i="${i}" aria-label="Choose exercise">✎</button><button class="sm" data-a="swap" data-i="${i}" aria-label="Swap exercise">⇄</button></div>`; }).join('')}
     <p class="muted" style="font-size:12px;margin:10px 0 0">No key needed. Walk away any time: it costs nothing and doesn't count as a boss retreat.</p>
     <div class="row mt" style="gap:8px"><button class="grow" data-a="bosscancel">Back</button><button class="grow primary" data-a="start" style="border-color:${R.c}">Fight!</button></div></div>`;
 }
@@ -2320,6 +2382,7 @@ function tick(){
     const el = $('#tval'); if (el) el.textContent = fmtTime(left);
     const bar = $('#tbar'); if (bar) bar.style.width = (100 * (1 - Math.max(0,left)/T.total)) + '%';
     if (T.sides && !T.half && left > 0 && left <= T.total/2){ T.half = true; beep(1); const sd = $('#gside'); if (sd) sd.textContent = sideText(); }
+    if (T.swap && left > 0 && left <= T.total/2){ T.swap = false; beep(1); const sd = $('#sidenote'); if (sd) sd.lastElementChild.innerHTML = '<b>Switch sides now!</b>'; }
     if (left <= 0){
       const kind = T.kind, ended = T; T = null; beep(kind === 'work' ? 3 : 2);
       if (kind === 'work'){ T = ended; completeSet(); }
@@ -3913,6 +3976,25 @@ const DEMO = {
   boxjump:()=>boxJumpP(), skierg:()=>skiErgP(), bikesp:()=>airBikeP(), tsprint:()=>runP({sprint:true, tread:true}), sled:()=>sledP(), rowsp:()=>rowerP('fast')
 };
 
+// Weighted versions reuse the bodyweight animation with the hands and weight moved into place.
+const PLATE = (at, d) => ({t:'plate', at, d}), DBU = {t:'db', at:'Wm', v:true}, withW = (sp, f, ...pr) => { if (f) sp.f = sp.f.map(x => Object.assign({}, x, f(x))); sp.pr = sp.pr.concat(pr); return sp; };
+const hangW = x => ({W:[add(x.S,[3,52]), add(x.S,[-1,52])].map(p => [p[0], Math.min(188, p[1])]), e:[[-1,0],[-1,0]]}), cupW = x => ({W:both(add(x.S,[16,18]),2), e:[[0,1],[0,1]]}), frontW = x => ({W:[add(x.S,[5,20]), add(x.S,[-5,20])], e:[[1,1],[-1,1]]});
+const backW = x => ({W:both(add(x.S,[-5,6]),2), e:[[-0.3,1],[-0.3,1]]}), hipW = x => ({W:both(add(x.H,[-2,-10]),2), e:[[0,-1],[0,-1]]}), BARB = PLATE('S', [-3,-5]);
+const chestW = x => { const dx = x.H[0] - x.S[0], dy = x.H[1] - x.S[1], l = Math.hypot(dx, dy) || 1; return {W:both([x.S[0] + dx/l*12 + dy/l*13, x.S[1] + dy/l*12 - dx/l*13], 2), e:[[0,-1],[0,-1]]}; };
+Object.assign(DEMO, {
+  dbytw:()=>withW(proneP('ytw'), null, ...DBS), dbbridge:()=>withW(bridgeP(), hipW, {t:'db', at:'H', d:[0,-13]}), dbslbridge:()=>withW(bridgeP({single:true}), hipW, {t:'db', at:'H', d:[0,-13]}),
+  dbsumo:()=>withW(squatP(), hangW, DBU), dbrlunge:()=>lungeP({db:true}), dbcurtsy:()=>lungeP({db:true}), dblatlunge:()=>withW(sideLungeP(), frontW, DBU), dbcossack:()=>withW(sideLungeP({deep:true}), frontW, DBU),
+  dbbss:()=>withW(splitP(), hangW, ...DBS), dbslcalf:()=>withW(calfP(), null, {t:'db', at:'W0'}), dbwallsit:()=>withW(wallsitP(), null, {t:'db', at:'Wm'}), dbjsq:()=>withW(squatP({jump:true}), hangW, ...DBS),
+  dbskater:()=>withW(pistolP({skater:true}), hangW, ...DBS), dbpistol:()=>withW(pistolP(), cupW, DBU), dbcrunch:()=>withW(supineP('crunch'), chestW, {t:'db', at:'Wm'}), dbdeadbug:()=>withW(supineP('deadbug'), null, ...DBS),
+  dbtwist:()=>withW(twistP(), null, {t:'db', at:'Wm'}), dbsplank:()=>withW(sidePlankP(), null, {t:'db', at:'H', d:[0,-13]}), dbhipdip:()=>withW(sidePlankP('dip'), null, {t:'db', at:'H', d:[0,-13]}), dbvup:()=>withW(supineP('vup'), null, {t:'db', at:'Wm'}),
+  dbhollow:()=>withW(supineP('hollow'), null, {t:'db', at:'Wm'}), dbsthrust:()=>withW(burpeeP('thrust'), x => ({W:x.W.map(p => [p[0], 190])}), ...DBS),
+  dbburpee:()=>{ const sp = burpeeP(); sp.f = sp.f.slice(0, 6).map((x, i) => i ? Object.assign({}, x, {W:x.W.map(p => [p[0], 190])}) : x); sp.arc = []; return withW(sp, null, ...DBS); },
+  platepush:()=>withW(pushP(), null, PLATE('S', [-20,-9])), platedecl:()=>withW(pushP({decline:true}), null, PLATE('S', [-20,-13])), platepl:()=>withW(fPlankP(), null, PLATE('S', [-46,-10])),
+  platerow:()=>{ const sp = withW(tableRowP(), null, PLATE('S', [-18,-12])); sp.pr = [{t:'bar', a:[92,124], b:[160,124], posts:true}].concat(sp.pr.filter(q => q.t === 'plate')); return sp; },
+  wchinup:()=>pullP({weighted:true}), bbbridge:()=>withW(bridgeP(), hipW, PLATE('H', [0,-10])), bbsumo:()=>hingeP({deadlift:true}), bbrlunge:()=>lungeP({hands:'back'}), bbstep:()=>withW(stepP(), backW, BARB), bbbss:()=>withW(splitP(), backW, BARB),
+  wdeclsit:()=>withW(supineP('decl'), chestW, PLATE('Wm', [0,0])), whknee:()=>withW(hangP('knee'), null, {t:'db', at:'F0', d:[2,8]})
+});
+
 // ---------- rendering ----------
 function ik(a, b, l1, l2, dir){
   let dx = b[0]-a[0], dy = b[1]-a[1], d = Math.hypot(dx, dy) || 0.001;
@@ -4050,7 +4132,7 @@ function propSVG(p, J, ms){
     case 'poly': return `<polygon points="${p.pts}" fill="${FI}" stroke="${ST}" stroke-width="2"/>`;
     case 'bar':  return (p.posts ? `<line x1="${p.a[0]}" y1="${p.a[1]}" x2="${p.a[0]}" y2="200" stroke="${ST}" stroke-width="4"/><line x1="${p.b[0]}" y1="${p.b[1]}" x2="${p.b[0]}" y2="200" stroke="${ST}" stroke-width="4"/>` : '') + `<line x1="${p.a[0]}" y1="${p.a[1]}" x2="${p.b[0]}" y2="${p.b[1]}" stroke="${MET}" stroke-width="4" stroke-linecap="round"/>`;
     case 'wall': return p.side === 'l' ? `<rect x="-20" y="0" width="${p.x+20}" height="200" fill="${FI}"/><line x1="${p.x}" y1="0" x2="${p.x}" y2="200" stroke="${ST}" stroke-width="3"/>` : `<rect x="${p.x}" y="0" width="${240-p.x}" height="200" fill="${FI}"/><line x1="${p.x}" y1="0" x2="${p.x}" y2="200" stroke="${ST}" stroke-width="3"/>`;
-    case 'db': { const [x,y] = J[p.at]; return p.v ? `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)})"><rect x="-2" y="-9" width="4" height="18" fill="${MET}"/><rect x="-7" y="-13" width="14" height="6" rx="2" fill="#475569"/><rect x="-7" y="7" width="14" height="6" rx="2" fill="#475569"/></g>` : `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)})"><rect x="-9" y="-2" width="18" height="4" fill="${MET}"/><rect x="-13" y="-7" width="6" height="14" rx="2" fill="#475569"/><rect x="7" y="-7" width="6" height="14" rx="2" fill="#475569"/></g>`; }
+    case 'db': { const [x,y] = add(J[p.at], p.d || [0,0]); return p.v ? `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)})"><rect x="-2" y="-9" width="4" height="18" fill="${MET}"/><rect x="-7" y="-13" width="14" height="6" rx="2" fill="#475569"/><rect x="-7" y="7" width="14" height="6" rx="2" fill="#475569"/></g>` : `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)})"><rect x="-9" y="-2" width="18" height="4" fill="${MET}"/><rect x="-13" y="-7" width="6" height="14" rx="2" fill="#475569"/><rect x="7" y="-7" width="6" height="14" rx="2" fill="#475569"/></g>`; }
     case 'plate': { const [x,y] = add(J[p.at], p.d || [0,0]); return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="11" fill="#1f2937" stroke="${MET}" stroke-width="3"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.5" fill="${MET}"/>`; }
     case 'kb': { const [x,y] = J[p.at]; return `<path d="M${x-5},${y+1} Q${x},${y-6} ${x+5},${y+1}" stroke="${MET}" stroke-width="2.5" fill="none"/><circle cx="${x}" cy="${y+9}" r="8" fill="#334155" stroke="${MET}" stroke-width="2"/>`; }
     case 'cable': { const [x,y] = J[p.at || 'Wm']; return `<line x1="${x.toFixed(1)}" y1="${y.toFixed(1)}" x2="${p.to[0]}" y2="${p.to[1]}" stroke="${MET}" stroke-width="1.5" stroke-dasharray="4 3"/><circle cx="${p.to[0]}" cy="${p.to[1]}" r="4" fill="${ST}"/>` + (p.bar ? `<line x1="${x-14}" y1="${y}" x2="${x+14}" y2="${y}" stroke="${MET}" stroke-width="3" stroke-linecap="round"/>` : p.rope ? `<path d="M${x-5},${y+6} L${x},${y} L${x+5},${y+6}" stroke="#c0a062" stroke-width="2.5" fill="none"/>` : `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.5" fill="none" stroke="${MET}" stroke-width="2"/>`); }
@@ -4073,7 +4155,7 @@ const DEMO_DEFS = '<defs><filter id="dglow" x="-20%" y="-20%" width="140%" heigh
 let DEMO_RUN = null;
 const DEMO_KEEP = ['mc', 'skate', 'jj'];
 // Figures drawn lying face-up with the head on the right are mirror images, so their knees bend the other way.
-const MIRRORED_KNEES = ['rowhold', 'row15', 'tablerow', 'uhrow', 'elevrow', 'archrow', 'onerow'];
+const MIRRORED_KNEES = ['platerow', 'rowhold', 'row15', 'tablerow', 'uhrow', 'elevrow', 'archrow', 'onerow'];
 // ---------- feet ----------
 const FEET_KEEP = ['mc', 'skate', 'jj', 'butt'];   // left exactly as they are
 const FEET_ANCHORED = ['nordic'];   // ankles hooked under a pad
@@ -4536,6 +4618,8 @@ const WORK = {};
  ['quads,glutes,frontdelts|triceps,abs','thruster'], ['glutes,calves|hamstrings,quads','incwalk'], ['quads,lats,upperback|glutes,hamstrings,biceps','row rowsp'], ['glutes,hamstrings|lowerback,abs,forearms','kbswing'], ['frontdelts|biceps,triceps,abs,forearms','ropes'], ['lats,triceps|abs,reardelts','skierg'], ['quads|glutes,hamstrings,frontdelts,triceps','bikesp'],
  ['glutes,hamstrings,quads|calves,hipflexors','tsprint'], ['quads,glutes|calves,hamstrings,frontdelts','sled']
 ].forEach(([v, ids]) => ids.split(' ').forEach(i => WORK[i] = v));
+WEIGHTED.forEach(w => { WORK[w[0]] = WORK[w[8]]; });
+WORK.bbsumo = 'glutes,quads,innerthighs|hamstrings,lowerback,upperback,forearms'; WORK.dbbridge = WORK.bbbridge = 'glutes|hamstrings';
 // A player's own exercise only has the app's broad groups, so everything they ticked counts as main.
 const WORK_TAG = {chest:['chest'], back:['upperback','lats'], shoulders:['frontdelts','reardelts'], biceps:['biceps'], triceps:['triceps'], quads:['quads'], hamstrings:['hamstrings'], glutes:['glutes'], calves:['calves','lowcalves'], core:['abs','obliques'], cardio:[]};
 function workOf(e){ const v = WORK[e.id]; if (v){ const [a, b] = v.split('|'); return {m:a.split(','), h:b ? b.split(',') : []}; } return {m:[...new Set(e.m.flatMap(t => WORK_TAG[t] || []))], h:[]}; }
@@ -4823,6 +4907,17 @@ const HOWMAP = {
   burpee:'burpee', btj:'btj', bbj:'bbj', star:'star', bear:'bear', tuck:'tuck', sprawl:'sprawl', thruster:'thruster',
   incwalk:'incwalk', tsprint:'tsprint', row:'row', rowsp:'row', stair:'stair', ropes:'ropes', boxjump:'boxjump', skierg:'skierg', bikesp:'bikesp', sled:'sled'
 };
+
+WEIGHTED.forEach(w => { const b = HOW[HOWMAP[w[8]]]; HOWMAP[w[0]] = w[0]; const at = ['dbbridge','dbslbridge','dbsplank','dbhipdip','bbbridge','dbdeadbug','wdeclsit','platepush','platedecl','platepl'].includes(w[0]) ? 1 : 0;   // get into position first, then add the weight
+  HOW[w[0]] = {m:b.m, s:w[9] ? [...b.s.slice(0, at), w[9], ...b.s.slice(at)] : b.s}; });
+HOW.dbcrunch = {m:HOW.crunch.m, s:['Lie on your back with knees bent and feet flat, hugging one dumbbell flat against your upper chest.','Curl your head and shoulders off the floor by tightening your abs. Keep the dumbbell still.','Lower slowly.']};
+HOW.dbsumo = {m:'Quads, glutes, inner thighs', s:['Stand with your feet wide and toes turned out. Hold one dumbbell by the end with both hands, arms straight.','Bend your knees and lower straight down, chest up, knees tracking over your toes.','Go as low as you comfortably can, then push through your whole feet to stand.']};
+HOW.dbslcalf = {m:HOW.calf.m, s:['Stand on the ball of one foot, on a step or the floor. Hold a dumbbell on that side and touch a wall with the other hand.','Rise as high as you can and pause at the top.','Lower slowly. Finish all reps, then switch legs.']};
+HOW.whknee = {m:HOW.hang.m, s:['Hang from a bar with straight arms, holding a light dumbbell between your feet. Have someone hand it to you, or pick it up from a box.','Raise your knees toward your chest without swinging.','Lower slowly to a still hang. Set the weight down before you let go of the bar.']};
+HOW.wchinup = {m:HOW.pullup.m, s:['Hang weight from a belt, then grip the bar with your palms facing you and hang with straight arms.','Pull up until your chin is over the bar, driving your elbows down.','Lower all the way back to a straight-arm hang. No swinging or kicking.']};
+HOW.bbsumo = {m:'Glutes, quads, inner thighs, back', s:['Stand with your feet wide and toes turned out, the bar over the middle of your feet.','Hinge and bend your knees to grip the bar inside your legs, back flat and chest up.','Push the floor apart to stand tall, keeping the bar close. Lower it the same way.']};
+HOW.dbburpee = {m:HOW.burpee.m, s:['Stand holding two dumbbells that won\'t roll, then squat and set them on the floor under your shoulders.','Keep your hands on them and jump your feet back to a plank. Lower your chest toward the floor and press back up.','Jump your feet in, flatten your back and stand up with the dumbbells at your sides.']};
+HOW.platerow = {m:HOW.tablerow.m, s:['Set a bar at about hip height, locked in a rack or Smith machine. Lie under it with a plate on your chest, or wear a weight vest.','Grip the bar and hang with your body in a straight line, heels on the floor.','Pull your chest to the bar, squeeze your shoulder blades, then lower slowly.']};
 
 /* ================= LIBRARY · MY PLANS · CUSTOM EXERCISES ================= */
 let gatesView = 'quick';                 // quick | plans | library | builder | create
@@ -5413,7 +5508,7 @@ function renderGates(){
       ${boostRow(d)}
       ${dropG && !S.p.owned[dropG.id] ? `<p style="font-size:13px;margin:0 0 8px">First win drops: <b style="color:${B.color}">${dropG.name}</b></p>` : ''}
       ${(() => { const dm = bossDmg(d.boss.stat), fx = gearFX(); return `<div style="background:#071020;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:6px;font-size:13px">${dm || fx.rest ? `<b>Your gear:</b> ${dm ? `⚔ −${dm}% reps` : ''}${dm && fx.rest ? ' · ' : ''}${fx.rest ? `🛡 +${fx.rest}s rest` : ''}` : '<span class="muted">No weapon or armor equipped. Weapons cut boss reps and armor adds rest.</span>'}</div>`; })()}
-      ${d.items.map((it,i) => { const e = EXM[it.id], eff = applyDmg(it, bossDmg(d.boss.stat)); return `<div class="exi"><div class="grow" style="min-width:0"><b>${esc(e.name)}</b><div class="muted">${it.fin ? `<span class="finale">Final phase</span> · ${it.target} s all-out` : `${it.sets} × ${eff !== it.target ? `<s>${it.target}</s> ` : ''}${amountText(e.unit,eff)}`}</div><div class="tagrow">${EQ_TAG[e.eq]?`<span class="tag" style="color:var(--gold);border-color:#5a4a1f">${EQ_TAG[e.eq]}</span>`:''}</div></div><button class="sm howbtn" data-a="howto" data-id="${e.id}" aria-label="How to do ${e.name}">?</button><button class="sm" data-a="pickslot" data-i="${i}" aria-label="Choose exercise">✎</button><button class="sm" data-a="swap" data-i="${i}" aria-label="Swap exercise">⇄</button></div>`; }).join('')}
+      ${d.items.map((it,i) => { const e = EXM[it.id], eff = applyDmg(it, bossDmg(d.boss.stat)); return `<div class="exi"><div class="grow" style="min-width:0"><b>${esc(e.name)}</b><div class="muted">${it.fin ? `<span class="finale">Final phase</span> · ${it.target} s all-out` : `${it.sets} × ${eff !== it.target ? `<s>${it.target}</s> ` : ''}${amountText(e.unit,eff)}${eachSide(e)}`}</div><div class="tagrow">${EQ_TAG[e.eq]?`<span class="tag" style="color:var(--gold);border-color:#5a4a1f">${EQ_TAG[e.eq]}</span>`:''}</div></div><button class="sm howbtn" data-a="howto" data-id="${e.id}" aria-label="How to do ${e.name}">?</button><button class="sm" data-a="pickslot" data-i="${i}" aria-label="Choose exercise">✎</button><button class="sm" data-a="swap" data-i="${i}" aria-label="Swap exercise">⇄</button></div>`; }).join('')}
       <button class="relbtn" data-a="relinfo" aria-label="How the Relentless bonus works"><b style="color:var(--gold)">⚡ Relentless bonus: +${relPay(d.boss)}g</b><span class="relq">?</span></button>
       <p class="muted" style="font-size:12px;margin:10px 0 0">${d.boss.redo ? `A win pays the XP of a standard ${d.rank}-Rank Gate.${redoXP(d.rank, d.items.map(i => Object.assign({}, i, {target:applyDmg(i, bossDmg(d.boss.stat))})), false) < redoXP(d.rank, d.items, true) ? ' Without Relentless, it\'s a bit less, because your gear cuts the reps.' : ''} Rematches don\'t use a key or give stats or drops, and leaving early doesn\'t count as an early exit.` : 'Your key is only used if you win. Retreat any time and keep it.'}</p>
       <div class="row mt" style="gap:8px"><button class="grow" data-a="bosscancel">Back</button><button class="grow primary" data-a="start" style="border-color:${B.color}">Fight!</button></div>
@@ -5431,7 +5526,7 @@ function renderGates(){
       ${boostRow(d)}
       <p class="muted" style="margin:6px 0 4px">${d.items.length} exercises · ${d.items.reduce((a,i)=>a+i.sets,0)} sets total · ${d.items.some(liftRest) && restAuto() ? 'rest set for each lift' : restTxt(S.settings.rest) + ' rest'}</p>
       ${(() => { const F = focusOf(d.focus, d.muscles, d.planName); if (F.split || F.isPlan) return ''; const off = d.items.filter(it => !F.plan.some(m => EXM[it.id].m.includes(m))).length; return off ? `<p class="muted" style="font-size:12px;margin:0 0 4px">Only ${d.items.length - off} exercise${d.items.length-off===1?'':'s'} for ${F.label} fit your equipment and rank, so ${off} related move${off>1?'s were':' was'} added. Pick more muscle groups or more equipment for a fuller workout.</p>` : ''; })()}
-      ${d.items.map((it,i) => { const e = EXM[it.id]; return `<div class="exi"><div class="grow" style="min-width:0"><b>${esc(e.name)}</b><div class="muted">${it.sets} × <button class="repbtn" data-a="greps" data-i="${i}" aria-label="Change ${e.unit === 'sec' ? 'seconds' : 'reps'}">${amountText(e.unit,it.target)}${it.cust ? ' ✎' : ''}</button>${d.focus !== 'plan' && !d.boss && !itemCounts(e, it.target, stdTarget(e, d.rank)) ? ` <span style="color:var(--bad)">· too light, doesn't count</span>` : ''}${liftHint(it, e)}</div><div class="tagrow">${EQ_TAG[e.eq]?`<span class="tag" style="color:var(--gold);border-color:#5a4a1f">${EQ_TAG[e.eq]}</span>`:''}${MUSCLE_TAG(e)}${PP_TAG(e.pp)}</div></div><button class="sm howbtn" data-a="howto" data-id="${e.id}" aria-label="How to do ${e.name}">?</button><button class="sm" data-a="pickslot" data-i="${i}" aria-label="Choose exercise">✎</button><button class="sm" data-a="swap" data-i="${i}" aria-label="Swap exercise">⇄</button></div>`; }).join('')}
+      ${d.items.map((it,i) => { const e = EXM[it.id]; return `<div class="exi"><div class="grow" style="min-width:0"><b>${esc(e.name)}</b><div class="muted">${it.sets} × <button class="repbtn" data-a="greps" data-i="${i}" aria-label="Change ${e.unit === 'sec' ? 'seconds' : 'reps'}">${amountText(e.unit,it.target)}${it.cust ? ' ✎' : ''}</button>${eachSide(e)}${d.focus !== 'plan' && !d.boss && !itemCounts(e, it.target, stdTarget(e, d.rank)) ? ` <span style="color:var(--bad)">· too light, doesn't count</span>` : ''}${liftHint(it, e)}</div><div class="tagrow">${EQ_TAG[e.eq]?`<span class="tag" style="color:var(--gold);border-color:#5a4a1f">${EQ_TAG[e.eq]}</span>`:''}${MUSCLE_TAG(e)}${PP_TAG(e.pp)}</div></div><button class="sm howbtn" data-a="howto" data-id="${e.id}" aria-label="How to do ${e.name}">?</button><button class="sm" data-a="pickslot" data-i="${i}" aria-label="Choose exercise">✎</button><button class="sm" data-a="swap" data-i="${i}" aria-label="Swap exercise">⇄</button></div>`; }).join('')}
       ${d.items.some(it => EXM[it.id].eq !== 'bw' && EXM[it.id].unit === 'reps') ? `<p class="muted" style="font-size:12px;margin:10px 0 0">Weighted moves: pick a load you can lift for the target reps with 1–2 reps left in the tank. When that gets easy, add weight.</p>` : ''}
       <div class="row mt" style="gap:8px"><button class="grow" data-a="gen" data-r="${d.rank}">Reroll</button><button class="grow primary" data-a="start">Enter Gate</button></div>
     </div>`;
@@ -5543,16 +5638,16 @@ function renderWorkout(){
     const nx = w.items[w.idx], ne = EXM[nx.id];
     const last = w.setup ? null : nx, need = !w.boss && !w.restAuto && liftOn() && last && nx.done ? liftRest(last) : 0, more = need - T.total;
     main = `<div class="center"><div class="h">${w.setup ? 'Rest and set up' : 'Rest'}</div><div class="timer" id="tval"></div><div class="bar"><i id="tbar"></i></div>
-      <p class="muted">Next: <b style="color:var(--text)">${ne.name}</b> — set ${nx.done+1} of ${nx.sets}, ${amountText(ne.unit,nx.target)}${liftNext(w, w.idx)}</p>${w.setup ? `<p class="muted" style="font-size:12px;margin-top:0">Includes ${restTxt(w.setup)} to get your ${ne.eq === 'db' ? 'dumbbells' : 'equipment'} ready.</p>` : ''}<button class="sm howbtn" data-a="howto" data-id="${ne.id}" style="margin-bottom:10px">▶ Preview next exercise</button>
+      <p class="muted">Next: <b style="color:var(--text)">${ne.name}</b> — set ${nx.done+1} of ${nx.sets}, ${amountText(ne.unit,nx.target)}${eachSide(ne)}${liftNext(w, w.idx)}</p>${w.setup ? `<p class="muted" style="font-size:12px;margin-top:0">Includes ${restTxt(w.setup)} to get your ${ne.eq === 'db' ? 'dumbbells' : 'equipment'} ready.</p>` : ''}<button class="sm howbtn" data-a="howto" data-id="${ne.id}" style="margin-bottom:10px">▶ Preview next exercise</button>
       ${more >= 15 ? `<div class="splitinfo" style="margin:0 0 10px">About ${restTxt(need)} of rest suits this lift better. <button class="sm" data-a="restmore" data-v="${more}">Add ${restTxt(more)}</button></div>` : ''}
       <div class="row" style="gap:8px"><button class="grow" data-a="rest15">+15 s</button><button class="grow primary" data-a="skiprest">Skip rest</button></div></div>`;
   } else if (timed){
-    main = `<div class="center">${finTitle}<div style="font-size:24px;font-weight:800">${esc(e.name)}</div>${finText}<p class="muted" style="margin-bottom:8px">${esc(e.cue)}</p><button class="sm howbtn" data-a="howto" data-id="${e.id}" style="margin-bottom:10px">▶ How to do it</button>
+    main = `<div class="center">${finTitle}<div style="font-size:24px;font-weight:800">${esc(e.name)}</div>${finText}<p class="muted" style="margin-bottom:8px">${esc(e.cue)}</p><button class="sm howbtn" data-a="howto" data-id="${e.id}" style="margin-bottom:10px">▶ How to do it</button>${sideNote(e, it)}
       ${T && T.kind === 'work' ? `<div class="timer" id="tval"></div><div class="bar"><i id="tbar"></i></div><button class="full mt" data-a="setdone">Done early</button>`
-      : `<div class="timer">${it.target} s</div><button class="full primary" data-a="worktimer">Start timer</button>`}</div>`;
+      : `<div class="timer">${it.target} s</div><button class="full primary" data-a="worktimer">${it.half ? 'Start the other side' : 'Start timer'}</button>`}</div>`;
   } else {
     main = `<div class="center">${finTitle}<div style="font-size:24px;font-weight:800">${esc(e.name)}</div><p class="muted" style="margin-bottom:8px">${esc(e.cue)}</p><button class="sm howbtn" data-a="howto" data-id="${e.id}" style="margin-bottom:10px">▶ How to do it</button>
-      <div class="timer">${it.target}<span style="font-size:22px"> reps</span></div>${liftOn() && liftKind(e) ? liftBox(w, w.idx) : e.eq!=='bw'?'<p class="muted" style="margin-top:0;font-size:12px">Use a weight that leaves 1–2 reps in the tank.</p>':''}<button class="full primary" data-a="setdone">Set complete</button></div>`;
+      ${sideNote(e, it)}<div class="timer">${it.target}<span style="font-size:22px"> reps${eachSide(e)}</span></div>${liftOn() && liftKind(e) ? liftBox(w, w.idx) : e.eq!=='bw'?'<p class="muted" style="margin-top:0;font-size:12px">Use a weight that leaves 1–2 reps in the tank.</p>':''}<button class="full primary" data-a="setdone">Set complete</button></div>`;
   }
   let head;
   if (w.boss){
@@ -5574,9 +5669,9 @@ function renderWorkout(){
   </div>
   ${liftAskCard(w)}
   <div class="panel">
-    ${w.items.map((x,i) => { const xe = EXM[x.id], ok = x.done >= x.sets; return `<div class="exi" data-a="jump" data-i="${i}" style="${i===w.idx?'color:var(--glow)':''}"><div class="grow"><b>${xe.name}</b><div class="muted">${x.fin ? `<span class="finale">Final phase</span> · ${x.target} s` : `${x.sets} × ${amountText(xe.unit,x.target)}`}</div></div><span class="num ${ok?'done':'muted'}">${ok?'✓':`${x.done}/${x.sets}`}</span></div>`; }).join('')}
+    ${w.items.map((x,i) => { const xe = EXM[x.id], ok = x.done >= x.sets; return `<div class="exi" data-a="jump" data-i="${i}" style="${i===w.idx?'color:var(--glow)':''}"><div class="grow"><b>${xe.name}</b><div class="muted">${x.fin ? `<span class="finale">Final phase</span> · ${x.target} s` : `${x.sets} × ${amountText(xe.unit,x.target)}${eachSide(xe)}`}</div></div><span class="num ${ok?'done':'muted'}">${ok?'✓':`${x.done}/${x.sets}`}</span></div>`; }).join('')}
   </div>
-  <div class="row" style="gap:8px"><button class="grow" data-a="skipex">Skip exercise</button><button class="grow ${done===total?'primary':''}" data-a="finish">${w.boss?'Retreat':w.rival?(done===total?'Finish':'Walk away'):'Finish Gate'}</button></div>`;
+  <div class="row" style="gap:8px"><button class="grow" data-a="skipex">${w.boss || w.rival ? 'Do it later' : 'Skip exercise'}</button><button class="grow ${done===total?'primary':''}" data-a="finish">${w.boss?'Retreat':w.rival?(done===total?'Finish':'Walk away'):'Finish Gate'}</button></div>`;
 }
 
 function renderAvatar(){
@@ -6838,6 +6933,7 @@ const LIFT = {
   mchest:['mach',.25], latpd:['mach',.3], crow:['mach',.3], mshoulder:['mach',.15], legext:['mach',.22], legcurl:['mach',.18], lpcalf:['mach',.5], mcalf:['mach',.35], legpress:['mach',.7], hack:['mach',.3],
   facepull:['cable',.09], pushdown:['cable',.12], cfly:['side',.05], pallof:['cable',.07], ccrunch:['cable',.16], chop:['cable',.09], wdips:['add',.04], wpullup:['add',.04]
 };
+WEIGHTED.forEach(w => { if (w[10]) LIFT[w[0]] = w[10]; });
 const LIFT_OF = {each:'each dumbbell', one:'one dumbbell', kb:'kettlebell', bar:'total, with the bar', ez:'total, with the bar', mach:'on the machine', cable:'on the cable', side:'each side', add:'added weight', own:'weight used'};
 const LIFT_FEEL = {easy:'Too easy', ok:'Just right', hard:'Too hard'}, LIFT_FIT = [1, 1.25, 1.5];
 function liftData(){ if (!S.lift || typeof S.lift !== 'object') S.lift = {on:false, h:{}}; if (!S.lift.h || typeof S.lift.h !== 'object') S.lift.h = {}; return S.lift; }
@@ -6996,6 +7092,8 @@ const BW_SHARE = {wallpush:.25, stagpush:.64, tpush:.64, sphinx:.55, bwtriext:.4
   doorrow:.3, tablerow:.6, uhrow:.6, elevrow:.7, archrow:.6, onerow:.6, pullup:.95, chinup:.95, wpullup:.95, pdips:.95, wdips:.95,
   sq:.88, sumo:.88, jsq:.88, jsq180:.88, rlunge:.85, curtsy:.85, latlunge:.85, jlunge:.85, stepup:.88, bss:.85, cossack:.85, pistol:.9, pistolf:.9, skater:.9, shrimp:.9, sissy:.7,
   slrdl:.6, bridge:.5, slbridge:.5, calf:.95, slcalf:.95, burpee:.64, bbj:.64, btj:.64, tuck:.88, star:.88};
+WEIGHTED.forEach(w => { if (BW_SHARE[w[8]]) BW_SHARE[w[0]] = BW_SHARE[w[8]]; });
+delete BW_SHARE.bbsumo;   // a deadlift moves the bar, not the body
 const SET_AIM = {lean:6, athletic:8, muscular:10, power:8};
 const TRAIN_KEEP = 120;   // days of daily detail kept
 let pbAll = false;
@@ -7264,7 +7362,7 @@ const A = {
       ${workMap(e) || `<p style="margin:8px 0 0"><b>Works:</b> <span class="muted" style="font-size:15px">${h.m}</span></p>`}
       <ol class="steps">${h.s.map(x => `<li>${x}</li>`).join('')}</ol>
       <p style="margin:6px 0 0"><b style="color:var(--gold)">Key tip:</b> ${e.custom ? esc(e.cue) : e.cue}</p>`,
-      btns:(e.custom ? [] : [{label:skipped(e.id) ? 'Allow again' : 'Leave out', fn:() => skipAsk(e.id)}]).concat({label:'Got it', primary:true})});
+      btns:(e.custom || S.workout ? [] : [{label:skipped(e.id) ? 'Allow again' : 'Leave out', fn:() => skipAsk(e.id)}]).concat({label:'Got it', primary:true})});
   },
   leaveout: d => skipAsk(d.id),
   recap: d => recapShow(+d.w || 0),
@@ -7463,7 +7561,7 @@ const A = {
   jread: d => journalPlay(d.k, d.id),
   rvgo: () => rivalGo(),
   rvinfo: d => { if (RIV[d.id]) rivalInfo(d.id); },
-  worktimer: () => { const it = S.workout.items[S.workout.idx]; T = {kind:'work', endAt:Date.now() + it.target*1000, total:it.target}; render(); },
+  worktimer: () => { const it = S.workout.items[S.workout.idx]; T = {kind:'work', endAt:Date.now() + it.target*1000, total:it.target, swap:!!it.fin && ['one','half'].includes(sideOf(EXM[it.id]))}; render(); },
   rest15: () => { if (T){ T.endAt += 15000; T.total += 15; tick(); } },
   skiprest: () => { T = null; render(); },
   jump: d => { const w = S.workout; if (!w || !w.items[+d.i]) return; if (w.idx !== +d.i) w.setup = setupOf(w.items[+d.i]); w.idx = +d.i; T = null; save(); render(); },
