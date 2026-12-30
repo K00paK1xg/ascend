@@ -328,8 +328,8 @@ const SHOP = [
    desc:'+30 seconds of rest between sets for one boss fight. Used up when the fight starts.', where:'Use it from a boss preview.'}
 ];
 // Bonus caps: all gear, sets, pets and rings together. Consumables are one-time and sit outside the cap.
-const APP_VERSION = '3.58.0';
-const XP_CAP = 30, GOLD_CAP = 40, REST_CAP = 40;
+const APP_VERSION = '3.59.0';
+const XP_CAP = 30, GOLD_CAP = 40, REST_CAP = 40, PACE_CAP = 15;
 const MYTHIC_LV = 100;
 const SHOPM = {}; SHOP.forEach(i => SHOPM[i.id] = i);
 function itemSVG(id, size){
@@ -1195,7 +1195,7 @@ function startGate(warm, warmIds){
     rest: d.boss ? bossRest() + gearFX().rest + (d.salts ? 30 : 0) : d.rival ? rivalRest() : S.settings.rest, restAuto: !d.boss && !d.rival && restAuto(), warm: warm ? {i:0, list:warmIds || buildWarm(d.items)} : null,
     elixir: !d.boss && !!d.elixir && (S.p.items.elixir || 0) > 0, charm: !!d.boss && !!d.charm && (S.p.items.charm || 0) > 0};
   if (d.boss && d.salts && (S.p.items.salts || 0) > 0){ S.p.items.salts--; log('potion', 'Used Smelling Salts (+30s boss rest)', 0); }
-  if (d.boss) S.workout.rel = {left:relRules(d.boss.lv).slow, lost:false, from:null, first:true};
+  if (d.boss) S.workout.rel = {left:relRules(d.boss.lv).slow, lost:false, from:null, first:true, pace:gearFX().pace};
   S.draft = null; S.cool = null; T = null;
   if (warm){ markGuide(S.workout.warm.list); startWarmStep(); }
   save(); keepAwake(true); render(); window.scrollTo(0,0);
@@ -1581,24 +1581,25 @@ function relSetSecs(it){   // time allowed for the set itself
 function relCheck(w, it){   // called as each boss set is finished
   const R = w.rel; if (!w.boss || !R) return;
   const now = Date.now();
-  if (R.from != null && !R.lost && (now - R.from)/1000 > (R.first ? relSetup(it) : w.rest + Math.min(60, w.setup || 0)) + relSetSecs(it) + relRules(w.boss.lv).buf){ if (R.left > 0) R.left--; else R.lost = true; }
+  if (R.from != null && !R.lost && (now - R.from)/1000 > (R.first ? relSetup(it) : w.rest + Math.min(60, w.setup || 0)) + relSetSecs(it) + relRules(w.boss.lv).buf + (R.pace || 0)){ if (R.left > 0) R.left--; else R.lost = true; }
   R.from = now; R.first = false;
 }
 const relStatus = R => R.lost ? '<span class="muted">Relentless bonus missed</span>' : `<b style="color:var(--gold)">⚡ Relentless</b> <span class="muted">· ${R.left ? `${R.left} slow set${R.left > 1 ? 's' : ''} left` : 'no slow sets left'}</span>`;
 function relInfo(){
   const w = S.workout, d = S.draft, b = w && w.boss || d && d.boss; if (!b) return;
   const Q = relRules(b.lv), items = w ? w.items : d.items, it = items.find(x => !x.fin) || items[0], e = EXM[it.id];
-  const tgt = w ? it : Object.assign({}, it, {target:applyDmg(it, bossDmg(b.stat))}), rest = w ? w.rest : bossRest() + gearFX().rest + (d.salts ? 30 : 0), set = relSetSecs(tgt), tot = rest + set + Q.buf;
+  const tgt = w ? it : Object.assign({}, it, {target:applyDmg(it, bossDmg(b.stat))}), rest = w ? w.rest : bossRest() + gearFX().rest + (d.salts ? 30 : 0), set = relSetSecs(tgt), pace = w ? (w.rel && w.rel.pace) || 0 : gearFX().pace, tot = rest + set + Q.buf + pace;
   modal({title:'⚡ Relentless', body:`<p style="margin-top:0">Keep up with the boss and earn <b style="color:var(--gold)">+${relPay(b)} gold</b> when you win.</p>
     <p>Each set has a time window that includes your rest:</p>
     <div class="exi"><div class="grow">Rest</div><b>${rest}s</b></div>
     <div class="exi"><div class="grow">${esc(e.name)}<div class="muted" style="font-size:12px">${it.fin ? 'the full time' : e.unit === 'sec' ? `the full time${eachSide(e) ? ', both sides' : ''}` : `${REL_REP}s for each rep${/per side/i.test(e.cue || '') ? ', both sides' : ''}`}${e.eq !== 'bw' ? `, plus ${REL_GEAR}s to set up the weight` : ''}</div></div><b>${set}s</b></div>
     <div class="exi"><div class="grow">Extra time</div><b>${Q.buf}s</b></div>
+    ${pace ? `<div class="exi"><div class="grow">Your shoes${setStatus(S.p.avatar, true).some(x => x.tier && x.tier[1].pace) ? ' and set' : ''}</div><b>+${pace}s</b></div>` : ''}
     ${items.some(x => relSetup(x)) ? `<div class="exi"><div class="grow">First set of a new exercise<div class="muted" style="font-size:12px">time to get to the equipment</div></div><b>+${Math.max(...items.map(relSetup))}s</b></div>` : ''}
     <div class="exi"><div class="grow"><b>Finish the set within</b></div><b style="color:var(--glow)">${fmtTime(tot)}</b></div>
     <p>You can go over <b>${Q.slow === 1 ? 'once' : Q.slow + ' times'}</b> against this boss and still get the bonus. Higher-level bosses allow less extra time and fewer slow sets.</p>
     <p>Winning with it also gives that boss a <b style="color:var(--gold)">gold border</b> in the Boss Codex. If you beat a boss without it, tap that boss in the Codex to try again.</p>
-    <p class="muted" style="font-size:13px">Missing it never costs you the fight, your key or your normal rewards. There's no need to rush: good form comes first. Armor, shields and Smelling Salts add rest, which makes every window longer. The full-body warm-up isn't timed.</p>`, btns:[{label:'Got it', primary:true}]});
+    <p class="muted" style="font-size:13px">Missing it never costs you the fight, your key or your normal rewards. There's no need to rush: good form comes first. Armor, shields and Smelling Salts add rest, which makes every window longer, and shoes add time directly. The full-body warm-up isn't timed.</p>`, btns:[{label:'Got it', primary:true}]});
 }
 function bossItem(ex, cfg){
   const m = ex.eq !== 'bw' && ex.unit === 'reps' ? clamp(cfg.vol, 0.85, 1.15) : cfg.vol * FIT_MULT[S.p.fit];
@@ -2110,6 +2111,9 @@ const GEAR_FX = {
   headband:{xp:3}, circlet:{xp:6}, crown:{xp:10},
   crimson:{gold:5}, royal:{gold:8}, vcloak:{gold:10, xp:4},
   azure:{xp:5}, violet:{xp:8}, golden:{gold:12, xp:4},
+  // shoes: pace = extra seconds on every Relentless window (boss fights), plus one small perk. Never faster XP or fewer reps.
+  wraps:{pace:3}, trailboots:{pace:2, gold:2}, swiftshoes:{pace:4}, huntboots:{pace:3, gold:2}, ironsabs:{pace:3, rest:4}, windboots:{pace:6}, ronin:{pace:5, form:{AGI:3}}, royalsabs:{pace:4, gold:4},
+  dragontreads:{pace:6, bossxp:3}, frostboots:{pace:6, pen:6}, voidsteps:{pace:8, xp:3}, solarsabs:{pace:8, gold:4}, ascsteps:{pace:10, xp:3, gold:3},
   // shields: boss rest + quest penalty protection
   buckler:{rest:3, pen:5}, round:{rest:5, pen:8}, kite:{rest:7, pen:12}, tower:{rest:12, pen:10}, aegis:{rest:12, pen:15}, voidward:{rest:15, pen:18},
   // rings: Daily Quest XP; amulets: boss XP and mixed small perks
@@ -2159,7 +2163,7 @@ const DYE_PRICE = 150;
 const DYES = [['ember','Ember',{hue:40}],['verdant','Verdant',{hue:120}],['tide','Tide',{hue:180}],['royal','Royal',{hue:240}],['rose','Rose',{hue:300}],
   ['shadow','Shadow',{sat:.15, slope:.55}],['frost','Frost',{sat:.25, slope:1.15, icept:.12}],['gilded','Gilded',{gild:true}]];
 const DYEM = {}; DYES.forEach(([id,name,f]) => DYEM[id] = {id, name, f});
-const DYE_SLOTS = ['armor','weapon','shield','cape','aura','head','pet'];
+const DYE_SLOTS = ['armor','weapon','shield','cape','aura','head','shoes','pet'];
 function dyeFilter(fid, d){
   const f = DYEM[d] && DYEM[d].f; if (!f) return '';
   let body = '';
@@ -2273,18 +2277,19 @@ function sceneSVG(id){
 const stageBG = av => av && av.scene && SCENEM[av.scene] ? sceneSVG(av.scene) : '';
 
 /* ================= GEAR SETS ================= */
-// Wear several pieces of a set for a bonus. Set bonuses count toward the same caps as gear.
+// Wear several pieces of a set for a bonus. The highest tier reached applies. glow = pieces needed for the set's glow (shoes came later, so full sets from before keep it).
+// Set bonuses count toward the same caps as gear.
 const GEAR_SETS = [
-  {id:'wanderer', name:"Wanderer's Kit", color:'#d1a676', pieces:['padded','sword','traveler','bandana'], tiers:[[2,{gold:2}],[4,{gold:3, xp:3}]]},
-  {id:'hunter',   name:'Forest Hunter',  color:'#4ade80', pieces:['hood','forest','ranger','verdant'], tiers:[[2,{gold:3}],[4,{xp:4, rest:5}]]},
-  {id:'ironguard',name:'Iron Guard',     color:'#cbd5e1', pieces:['steel','helm','kite','spear'], tiers:[[2,{pen:8}],[4,{pen:8, rest:8, bossxp:4}]]},
-  {id:'samurai',  name:'Samurai',        color:'#ef4444', pieces:['samurai','kabuto','katana'], tiers:[[2,{xp:3}],[3,{xp:5, form:{AGI:5}}]]},
-  {id:'royal',    name:'Royal Knight',   color:'#e0b040', pieces:['knight','royal','circlet','tower'], tiers:[[2,{gold:4}],[4,{gold:6, xp:4}]]},
-  {id:'dragonborn',name:'Dragonborn',    color:'#f97316', pieces:['dragon','dragonhelm','aegis','phoenix'], tiers:[[2,{bossxp:4}],[4,{bossxp:6, xp:4, form:{STR:5}}]]},
-  {id:'frost',    name:'Frostbound',     color:'#67e8f9', pieces:['frost','frostcape','diadem','moon'], tiers:[[2,{pen:10}],[4,{pen:10, xp:5, rest:8}]]},
-  {id:'abyssal',  name:'Abyssal',        color:'#b26bff', pieces:['void','vblade','vcloak','abyss','voidward'], tiers:[[3,{xp:4}],[5,{xp:6, gold:4, dmg:5}]]},
-  {id:'ascendant', name:'Ascendant', color:'#7dd3fc', pieces:['ascplate','ascblade','ascmantle','ascaura','asccrown'], tiers:[[3,{xp:3}],[5,{xp:5, gold:5}]]},
-  {id:'solar',    name:'Solar',          color:'#ffd166', pieces:['solar','solarcape','halo','golden','sovring'], tiers:[[3,{gold:5}],[5,{gold:6, xp:6, rest:5}]]}
+  {id:'wanderer', name:"Wanderer's Kit", color:'#d1a676', glow:4, pieces:['padded','sword','traveler','bandana','trailboots'], tiers:[[2,{gold:2}],[4,{gold:3, xp:3}],[5,{gold:3, xp:3, pace:2}]]},
+  {id:'hunter',   name:'Forest Hunter',  color:'#4ade80', glow:4, pieces:['hood','forest','ranger','verdant','huntboots'], tiers:[[2,{gold:3}],[4,{xp:4, rest:5}],[5,{xp:4, rest:5, pace:2}]]},
+  {id:'ironguard',name:'Iron Guard',     color:'#cbd5e1', glow:4, pieces:['steel','helm','kite','spear','ironsabs'], tiers:[[2,{pen:8}],[4,{pen:8, rest:8, bossxp:4}],[5,{pen:8, rest:8, bossxp:4, pace:3}]]},
+  {id:'samurai',  name:'Samurai',        color:'#ef4444', glow:3, pieces:['samurai','kabuto','katana','ronin'], tiers:[[2,{xp:3}],[3,{xp:5, form:{AGI:5}}],[4,{xp:5, form:{AGI:5}, pace:3}]]},
+  {id:'royal',    name:'Royal Knight',   color:'#e0b040', glow:4, pieces:['knight','royal','circlet','tower','royalsabs'], tiers:[[2,{gold:4}],[4,{gold:6, xp:4}],[5,{gold:6, xp:4, pace:3}]]},
+  {id:'dragonborn',name:'Dragonborn',    color:'#f97316', glow:4, pieces:['dragon','dragonhelm','aegis','phoenix','dragontreads'], tiers:[[2,{bossxp:4}],[4,{bossxp:6, xp:4, form:{STR:5}}],[5,{bossxp:6, xp:4, form:{STR:5}, pace:3}]]},
+  {id:'frost',    name:'Frostbound',     color:'#67e8f9', glow:4, pieces:['frost','frostcape','diadem','moon','frostboots'], tiers:[[2,{pen:10}],[4,{pen:10, xp:5, rest:8}],[5,{pen:10, xp:5, rest:8, pace:3}]]},
+  {id:'abyssal',  name:'Abyssal',        color:'#b26bff', glow:5, pieces:['void','vblade','vcloak','abyss','voidward','voidsteps'], tiers:[[3,{xp:4}],[5,{xp:6, gold:4, dmg:5}],[6,{xp:6, gold:4, dmg:5, pace:4}]]},
+  {id:'ascendant', name:'Ascendant', color:'#7dd3fc', glow:5, pieces:['ascplate','ascblade','ascmantle','ascaura','asccrown','ascsteps'], tiers:[[3,{xp:3}],[5,{xp:5, gold:5}],[6,{xp:5, gold:5, pace:5}]]},
+  {id:'solar',    name:'Solar',          color:'#ffd166', glow:5, pieces:['solar','solarcape','halo','golden','sovring','solarsabs'], tiers:[[3,{gold:5}],[5,{gold:6, xp:6, rest:5}],[6,{gold:6, xp:6, rest:5, pace:4}]]}
 ];
 const SET_OF = {}; GEAR_SETS.forEach(st => st.pieces.forEach(id => SET_OF[id] = st));
 // Sets worn by an avatar. checkOwned: only count gear the player owns (previews skip this).
@@ -2293,20 +2298,20 @@ function setStatus(av, checkOwned){
   return GEAR_SETS.map(st => {
     const worn = st.pieces.filter(id => { const g = GEARM[id]; return g && av[g.slot] === id && (!checkOwned || (p && p.owned && p.owned[id])); }).length;
     let tier = null; st.tiers.forEach(t => { if (worn >= t[0]) tier = t; });
-    return {set:st, worn, tier, full: worn === st.pieces.length};
+    return {set:st, worn, tier, full: worn >= st.glow};
   });
 }
 function gearFX(){
-  const p = S.p, av = (p && p.avatar) || {}, fx = {dmg:0, form:{STR:0,AGI:0,VIT:0}, rest:0, pen:0, xp:0, gold:0, bossxp:0, qxp:0};
+  const p = S.p, av = (p && p.avatar) || {}, fx = {dmg:0, form:{STR:0,AGI:0,VIT:0}, rest:0, pen:0, xp:0, gold:0, bossxp:0, qxp:0, pace:0};
   SLOT_KEYS.forEach(slot => {
     const id = av[slot], e = id && p.owned && p.owned[id] && GEAR_FX[id]; if (!e) return;
-    ['dmg','rest','pen','xp','gold','bossxp','qxp'].forEach(k => fx[k] += e[k] || 0);
+    ['dmg','rest','pen','xp','gold','bossxp','qxp','pace'].forEach(k => fx[k] += e[k] || 0);
     if (e.form) for (const k in e.form) fx.form[k] += e.form[k];
   });
   setStatus(av, true).forEach(ss => { if (!ss.tier) return; const e = ss.tier[1];
-    ['dmg','rest','pen','xp','gold','bossxp','qxp'].forEach(k => fx[k] += e[k] || 0);
+    ['dmg','rest','pen','xp','gold','bossxp','qxp','pace'].forEach(k => fx[k] += e[k] || 0);
     if (e.form) for (const k in e.form) fx.form[k] += e.form[k]; });
-  fx.pen = Math.min(60, fx.pen);
+  fx.pen = Math.min(60, fx.pen); fx.pace = Math.min(PACE_CAP, fx.pace);
   fx.rawxp = Math.max(fx.xp + fx.bossxp, fx.qxp); fx.rawgold = fx.gold; fx.rawrest = fx.rest;
   fx.qxp = Math.min(XP_CAP, fx.qxp); fx.rest = Math.min(REST_CAP, fx.rest);
   fx.xp = Math.min(XP_CAP, fx.xp); fx.bossxp = Math.min(fx.bossxp, XP_CAP - fx.xp); fx.gold = Math.min(GOLD_CAP, fx.gold);
@@ -2317,6 +2322,7 @@ function fxLines(e){
   const out = [];
   if (e.dmg) out.push(`⚔ −${e.dmg}% boss reps`);
   if (e.form) for (const k in e.form) if (e.form[k]) out.push(`⚔ extra −${e.form[k]}% vs ${FOCUS_FORM[k].label} bosses`);
+  if (e.pace) out.push(`⚡ +${e.pace}s Relentless time`);
   if (e.rest) out.push(`🛡 +${e.rest}s boss rest`);
   if (e.pen) out.push(`🛡 −${e.pen}% quest penalty`);
   if (e.qxp) out.push(`✦ +${e.qxp}% Daily Quest XP`);
@@ -2342,15 +2348,15 @@ function setsPanel(full){
     ${shown.map(x => { const S0 = x.set; return `<div style="border:1px solid ${x.tier ? S0.color + '88' : 'var(--line)'};border-radius:10px;padding:8px 10px;margin-bottom:6px;${x.full ? `box-shadow:0 0 12px ${S0.color}33` : ''}">
       <div class="row between"><b style="color:${S0.color}">${S0.name}</b><span class="muted num" style="font-size:12px">${x.worn} / ${S0.pieces.length} worn</span></div>
       ${full ? `<div class="muted" style="font-size:12px;margin:3px 0">${S0.pieces.map(id => { const g = GEARM[id], o = S.p.owned[id], w = av[g.slot] === id; return `<span style="color:${w ? S0.color : o ? 'var(--text)' : 'var(--dim)'}">${w ? '✓ ' : ''}${g.name} <span class="muted">(${g.rank})</span></span>`; }).join(' · ')}</div>` : ''}
-      ${S0.tiers.map(t => `<div style="font-size:12px;${x.worn >= t[0] ? 'color:var(--glow)' : 'color:var(--dim)'}">${t[0]} pieces: ${fxLines(t[1]).join(' · ')}${t[0] === S0.pieces.length ? ' · set glow' : ''}</div>`).join('')}</div>`; }).join('')}</div>`;
+      ${S0.tiers.map(t => `<div style="font-size:12px;${x.worn >= t[0] ? 'color:var(--glow)' : 'color:var(--dim)'}">${t[0]} pieces: ${fxLines(t[1]).join(' · ')}${t[0] === S0.glow ? ' · set glow' : ''}</div>`).join('')}</div>`; }).join('')}</div>`;
 }
 function powerPanel(){
   const fx = gearFX(), lines = fxLines(gatesOnly() ? Object.assign({}, fx, {pen:0, qxp:0}) : fx);
   return `<div class="panel"><div class="row between"><div class="h" style="margin:0">Power</div><button class="sm" data-a="tab" data-t="shop">Gear</button></div>
     ${lines.length ? `<div class="chips mt">${lines.map(l => `<span class="tag" style="text-transform:none;letter-spacing:0;font-size:12.5px;color:var(--text);padding:5px 8px">${l}</span>`).join('')}</div>`
-    : `<p class="muted" style="margin:8px 0 0">No gear bonuses yet. Weapons weaken bosses, armor protects you, and capes, auras and headgear boost your rewards.</p>`}
+    : `<p class="muted" style="margin:8px 0 0">No gear bonuses yet. Weapons weaken bosses, armor protects you, shoes give you more time for Relentless, and capes, auras and headgear boost your rewards.</p>`}
     ${setsPanel(false)}
-    <p class="muted" style="font-size:12px;margin:8px 0 0">Bonus caps: +${XP_CAP}% XP (each source) · +${GOLD_CAP}% gold · −30% boss reps · +${REST_CAP}s boss rest${gatesOnly() ? '' : ' · −60% quest penalty'}.${fx.gold ? ' Gold bonuses don\'t raise the Relentless bonus.' : ''}${fx.rawxp > XP_CAP || fx.rawgold > GOLD_CAP || fx.rawrest > REST_CAP ? ` <b style="color:#ff9f43">You've hit a cap; extra bonus is wasted.</b>` : ''}</p></div>`;
+    <p class="muted" style="font-size:12px;margin:8px 0 0">Bonus caps: +${XP_CAP}% XP (each source) · +${GOLD_CAP}% gold · −30% boss reps · +${REST_CAP}s boss rest · +${PACE_CAP}s Relentless time${gatesOnly() ? '' : ' · −60% quest penalty'}.${fx.gold ? ' Gold bonuses don\'t raise the Relentless bonus.' : ''}${fx.rawxp > XP_CAP || fx.rawgold > GOLD_CAP || fx.rawrest > REST_CAP ? ` <b style="color:#ff9f43">You've hit a cap; extra bonus is wasted.</b>` : ''}</p></div>`;
 }
 
 /* ================= TIMERS / AUDIO / WAKE LOCK ================= */
@@ -2497,6 +2503,12 @@ const GEAR = [
   ['head','kabuto','Kabuto Helmet','B',1000], ['head','laurel','Laurel Wreath','B',950],
   ['head','dragonhelm','Dragon Helm','A',1600], ['head','diadem','Moon Diadem','A',1500],
   ['head','crown','Sovereign Crown','S',2000], ['head','halo','Radiant Halo','S',2200],
+  ['shoes','wraps',"Runner's Wraps",'E',100], ['shoes','trailboots','Trail Boots','E',130],
+  ['shoes','swiftshoes','Swift Shoes','D',320], ['shoes','huntboots','Forest Treads','D',340],
+  ['shoes','ironsabs','Iron Sabatons','C',620], ['shoes','windboots','Windrunner Boots','C',650],
+  ['shoes','ronin','Ronin Sandals','B',980], ['shoes','royalsabs','Royal Sabatons','B',1000],
+  ['shoes','dragontreads','Dragonscale Treads','A',1550], ['shoes','frostboots','Frostwalker Boots','A',1550],
+  ['shoes','voidsteps','Abyssal Steps','S',2200], ['shoes','solarsabs','Solar Sabatons','S',2250],
   ['shield','buckler','Wooden Buckler','E',150], ['shield','round','Iron Round Shield','D',380], ['shield','kite','Kite Shield','C',680],
   ['shield','tower','Tower Shield','B',1050], ['shield','aegis','Dragon Aegis','A',1600], ['shield','voidward','Abyssal Ward','S',2400],
   ['ring','copper','Copper Ring','E',150], ['ring','silver','Silver Ring','D',350], ['ring','sapphire','Sapphire Ring','C',650],
@@ -2511,7 +2523,7 @@ const GEAR = [
   ['pet','voiddragon','Void Dragon','S',3200], ['pet','stag','Celestial Stag','S',3200],
   // Mythic tier (level 100): a little stronger than S-Rank, mostly for showing off. Caps still apply.
   ['armor','ascplate','Ascendant Plate','M',7000], ['weapon','ascblade','Ascendant Blade','M',7000], ['cape','ascmantle','Ascendant Mantle','M',6000],
-  ['aura','ascaura','Ascendant Aura','M',6500], ['head','asccrown','Ascendant Crown','M',6000], ['pet','eclipse','Eclipse Dragon','M',8000],
+  ['aura','ascaura','Ascendant Aura','M',6500], ['head','asccrown','Ascendant Crown','M',6000], ['shoes','ascsteps','Ascendant Steps','M',6000], ['pet','eclipse','Eclipse Dragon','M',8000],
   // boss drops
   ['weapon','hammer','Golem Hammer','BOSS',0], ['cape','wolfpelt','Stormwolf Pelt','BOSS',0], ['aura','serpent','Serpent Aura','BOSS',0],
   ['head','horns','Bone Horns','BOSS',0], ['cape','wings','Wyvern Wings','BOSS',0], ['aura','hellfire','Hellfire Aura','BOSS',0], ['weapon','sovend',"Sovereign's End",'BOSS',0]
@@ -2527,7 +2539,7 @@ GEAR.push({slot:'weapon', id:'relent', name:'The Relentless Edge', rank:'SECRET'
 GEAR.push({slot:'aura', id:'serene', name:'Serene Aura', rank:'SECRET', price:0, rec:100});
 GEAR.push({slot:'aura', id:'valor', name:'Aura of Valor', rank:'SECRET', price:0, secret:true, how:'Defeat all 20 bosses without ever retreating'});
 const GEARM = {}; GEAR.forEach(g => GEARM[g.id] = g);
-const SLOTS = [['armor','Armor'],['weapon','Weapons'],['shield','Shields'],['cape','Capes'],['aura','Auras'],['head','Headgear'],['ring','Rings'],['amulet','Amulets'],['pet','Pets']];
+const SLOTS = [['armor','Armor'],['weapon','Weapons'],['shield','Shields'],['cape','Capes'],['aura','Auras'],['head','Headgear'],['shoes','Shoes'],['ring','Rings'],['amulet','Amulets'],['pet','Pets']];
 const SLOT_KEYS = SLOTS.map(x => x[0]);
 // Small trinkets: shown as an icon in the Shop (too small to read on the avatar preview).
 const TRINKET = {copper:['#b87333','#b87333'], silver:['#cbd5e1','#e2e8f0'], sapphire:['#cbd5e1','#2563eb'], ruby:['#e0b040','#dc2626'], emeraldring:['#e0b040','#10b981'], sovring:['#f5e6b8','#b026ff'],
@@ -2586,7 +2598,7 @@ function trinketSVG(id, size){
 }
 function defaultAvatar(g){
   return {g, skin:2, hair:g==='f'?'long':'short', hairC:1, eyes:'round', eyeC:1, brows:'normal', nose:'small', mouth:'smile', mark:'none',
-    fh:'none', acc:'none', top:'tee', topC:3, pantsC:0, bottom:'pants', shoeC:0, shoe:'sneaker', hat:'none', hatC:2, hairS:'none', hairC2:4, armor:null, weapon:null, cape:null, aura:null, head:null, shield:null, ring:null, amulet:null, pet:null};
+    fh:'none', acc:'none', top:'tee', topC:3, pantsC:0, bottom:'pants', shoeC:0, shoe:'sneaker', hat:'none', hatC:2, hairS:'none', hairC2:4, armor:null, weapon:null, cape:null, aura:null, head:null, shoes:null, shield:null, ring:null, amulet:null, pet:null};
 }
 function blend(a, b, t){ const p = h => [1,3,5].map(i => parseInt(h.slice(i, i+2), 16)), x = p(a), y = p(b); return '#' + x.map((v, i) => Math.round(v + (y[i]-v)*t).toString(16).padStart(2, '0')).join(''); }
 function shade(hex, amt){
@@ -2611,6 +2623,30 @@ const ARMOR_STYLE = {
   ascplate:{base:'#f8fafc', dark:'#7c8ea3', trim:'#ffd166', metal:true, paul:'spike', bracer:true, greave:true, faulds:true, glow:true, core:'#e0f7ff', gc:'#38bdf8', tabard:'#0ea5e9'},
   solar:  {base:'#f5e6b8', dark:'#a07a1a', trim:'#ffd166', metal:true, paul:'spike', bracer:true, greave:true, faulds:true, glow:true, core:'#fff7d6', tabard:'#fffaf0'}
 };
+// Shop shoes, drawn for the left foot (x = ankle center) and mirrored. They cover the everyday shoes and the bottom of any leg armor.
+const SHOE_ART = (() => {
+  const OLN = '#0b0f1a', el = (x, c, ry) => `<ellipse cx="${x}" cy="280" rx="15.500" ry="${ry || 7.500}" fill="${c}" stroke="${OLN}" stroke-width="1.400"/>`, shaft = (x, y, c) => `<path d="M${x-10},${y} H${x+13} L${x+12},280 H${x-9}Z" fill="${c}" stroke="${OLN}" stroke-width="1.400" stroke-linejoin="round"/>`,
+    sole = (x, c) => `<path d="M${x-15},282.500 Q${x},291 ${x+15},282.500" stroke="${c}" stroke-width="3.500" fill="none" stroke-linecap="round"/>`, cuff = (x, y, c, h) => `<rect x="${x-11}" y="${y-1}" width="25" height="${h || 6}" rx="2" fill="${c}" stroke="${OLN}" stroke-width="1"/>`,
+    lace = (x, ys, c) => `<path d="${ys.map(y => `M${x-4},${y} l10,4 m0,-4 l-10,4`).join(' ')}" stroke="${c}" stroke-width="1.500"/>`, gl = u => `filter="url(#${u}gl)"`,
+    plates = (x, y, c, t) => [0,1,2].map(i => `<path d="M${x-10.500},${y+i*7} Q${x+1.500},${y+6+i*7} ${x+13.500},${y+i*7} L${x+13},${y+7+i*7} Q${x+1.500},${y+13+i*7} ${x-10},${y+7+i*7}Z" fill="${c}" stroke="${t}" stroke-width="1"/>`).join(''),
+    toe = (x, c, t) => `<path d="M${x-17},284 Q${x-17},273 ${x-3},271.500 Q${x+14},271 ${x+15},284 Q${x},289 ${x-17},284Z" fill="${c}" stroke="${OLN}" stroke-width="1.400"/><path d="M${x-14},280 Q${x-3},275 ${x+13},279 M${x-9},275.500 Q${x},272.500 ${x+13},275" stroke="${t}" stroke-width="1.500" fill="none"/>`,
+    wing = (x, y, c, e, u) => `<path d="M${x-9},${y+10} Q${x-20},${y+8} ${x-27},${y-6} Q${x-18},${y-3} ${x-16},${y-4} Q${x-22},${y-8} ${x-23},${y-14} Q${x-12},${y-9} ${x-9},${y}Z" fill="${c}" stroke="${e}" stroke-width="1.200" stroke-linejoin="round" ${u ? gl(u) : ''}/>`;
+  return {
+    wraps: (x, sk) => el(x, sk) + `<path d="M${x-9},258 H${x+12} V277 H${x-9}Z" fill="#e7dcc4" stroke="${OLN}" stroke-width="1.200"/><path d="M${x-9},263 L${x+12},259 M${x-9},269 L${x+12},264 M${x-9},275 L${x+12},270 M${x-14},279 Q${x},271 ${x+13},279" stroke="#a8936a" stroke-width="1.500" fill="none"/><path d="M${x-13},277 Q${x},270 ${x+12},276 L${x+13},282 Q${x},276 ${x-14},283Z" fill="#e7dcc4"/>`,
+    trailboots: x => shaft(x, 256, '#8b5a2b') + el(x, '#8b5a2b') + sole(x, '#3f2410') + cuff(x, 254, '#d1a676') + lace(x, [264,270], '#e7dcc4'),
+    swiftshoes: x => el(x, '#0ea5e9', 8) + `<path d="M${x-7},270 Q${x+3},266 ${x+13},271 L${x+13},277 H${x-9}Z" fill="#0369a1" stroke="${OLN}"/>` + sole(x, '#f8fafc') + `<path d="M${x-13},281 L${x-4},275 L${x-6},281 L${x+5},274" stroke="#fde047" stroke-width="2.200" fill="none" stroke-linejoin="round"/>`,
+    huntboots: x => shaft(x, 250, '#4a6b35') + el(x, '#5a3d22') + sole(x, '#2b1a0d') + cuff(x, 249, '#a3b86c') + `<path d="M${x-9},262 H${x+12} M${x-9},270 H${x+12}" stroke="#7c5a3a" stroke-width="3"/><path d="M${x+1},252 q7,3 3,10 q-7,-3 -3,-10z" fill="#86c25a"/>`,
+    ironsabs: x => shaft(x, 250, '#aab4bf') + plates(x, 252, '#c3ccd6', '#5b6470') + toe(x, '#c3ccd6', '#5b6470'),
+    windboots: x => wing(x, 262, '#e0f2fe', '#38bdf8') + shaft(x, 252, '#2f6f8f') + el(x, '#2f6f8f') + sole(x, '#e0f2fe') + cuff(x, 251, '#7dd3fc') + `<path d="M${x-7},268 Q${x+2},260 ${x+10},266 Q${x+4},270 ${x-2},268" stroke="#bae6fd" stroke-width="1.800" fill="none"/>`,
+    ronin: x => `<path d="M${x-9},254 H${x+12} V278 H${x-9}Z" fill="#f3f4f6" stroke="${OLN}" stroke-width="1.200"/>` + el(x, '#f3f4f6', 6.500) + `<path d="M${x-5},276 V284" stroke="#94a3b8" stroke-width="1.300"/><path d="M${x-13},281 Q${x-5},273 ${x+13},279 M${x-5},275 L${x+2},284" stroke="#9b1c1c" stroke-width="3" fill="none"/><path d="M${x-9},262 H${x+12}" stroke="#9b1c1c" stroke-width="2.500"/><rect x="${x-16}" y="284.500" width="32" height="4.500" rx="1.500" fill="#8a5a2c" stroke="${OLN}"/>`,
+    royalsabs: x => shaft(x, 248, '#d9e0e8') + plates(x, 254, '#d9e0e8', '#e0b040') + toe(x, '#d9e0e8', '#e0b040') + cuff(x, 248, '#e0b040') + `<path d="M${x+1.500},247 l3.500,5 l-3.500,5 l-3.500,-5Z" fill="#1d4ed8" stroke="#fff" stroke-width=".8"/>`,
+    dragontreads: x => shaft(x, 248, '#a11d1d') + [0,1,2].map(i => `<path d="M${x-10},${256+i*7} q3.800,5 7.600,0 q3.800,5 7.600,0 q3.800,5 7.600,0" stroke="#560d0d" stroke-width="1.800" fill="none"/>`).join('') + el(x, '#a11d1d', 8) + `<path d="M${x-16},281 l-4,5 l7,-1 M${x-9},285 l-2,5 l6,-3 M${x},286.500 l0,4 l5,-4" fill="#f5f5f4" stroke="${OLN}" stroke-width=".9"/>` + cuff(x, 247, '#e0a526') + `<path d="M${x-11},247 l-5,-8 l9,5Z" fill="#e0a526" stroke="${OLN}" stroke-width=".9"/>`,
+    frostboots: (x, sk, u) => shaft(x, 250, '#8fd0ea') + el(x, '#bfe6f5', 8) + sole(x, '#f0fbff') + `<path d="M${x-13},248 q3,-5 6,-1 q3,-5 6,-1 q3,-5 6,-1 q3,-5 6,-1 q4,1 2,8 H${x-12} q-3,-2 -1,-4Z" fill="#f8fdff" stroke="#7fb6cf" stroke-width="1.100"/><path d="M${x+1.500},259 v12 M${x-3.500},262 l10,6 M${x+6.500},262 l-10,6" stroke="#f0fbff" stroke-width="1.600" ${gl(u)}/>`,
+    voidsteps: (x, sk, u) => shaft(x, 246, '#1d1236') + plates(x, 254, '#2a1a4a', '#b26bff') + toe(x, '#2a1a4a', '#b26bff') + `<path d="M${x-11},248 l-6,-9 l10,5Z M${x+13},248 l2,-9 l-7,7Z" fill="#0d0820" stroke="#b26bff"/><path d="M${x-9},249 Q${x+1.500},254 ${x+12},249 M${x-13},283 Q${x},287 ${x+12},283" stroke="#d29bff" stroke-width="2" fill="none" ${gl(u)}/>`,
+    solarsabs: (x, sk, u) => wing(x, 258, '#fff7d6', '#ffd166', u) + shaft(x, 246, '#f5e6b8') + plates(x, 255, '#f5e6b8', '#c9971f') + toe(x, '#f5e6b8', '#c9971f') + cuff(x, 246, '#ffd166') + `<circle cx="${x+1.500}" cy="251" r="4" fill="#fff7d6" stroke="#c9971f" stroke-width="1.200" ${gl(u)}/>`,
+    ascsteps: (x, sk, u) => wing(x, 254, '#e0f7ff', '#38bdf8', u) + wing(x, 265, '#ffffff', '#ffd166', u) + shaft(x, 244, '#f8fafc') + plates(x, 254, '#f8fafc', '#ffd166') + toe(x, '#f8fafc', '#ffd166') + cuff(x, 244, '#ffd166') + `<path d="M${x+1.500},242 l4,6 l-4,6 l-4,-6Z" fill="#38bdf8" stroke="#fff" ${gl(u)}/>`
+  };
+})();
 let AVU = 0;
 const mirror = s => `<g transform="translate(200,0) scale(-1,1)">${s}</g>`;
 
@@ -2776,7 +2812,10 @@ function avatarSVG(av, h, opt){
     if (av.bottom === 'gipants') two(`<path d="M${L+2},206 Q${L-qd-3},228 ${L-1},264 L97,264 L99,206Z" fill="${pc}" stroke="${OL}" stroke-width="1.5"/><path d="M${L+8},228 Q${L+12},240 ${L+8},256 M${L+20},216 Q${L+18},238 ${L+21},258" stroke="${pcD}" stroke-width="1.5" fill="none"/>`);
     if (av.bottom === 'skirt') legs += `<path d="M${L+1},203 L${200-L-1},203 L${200-L+9},238 Q100,247 ${L-9},238Z" fill="${pc}" stroke="${OL}" stroke-width="1.5"/>${[-.7,-.35,0,.35,.7].map(k => `<path d="M${(100+k*hw*.8).toFixed(1)},206 L${(100+k*hw*1.25).toFixed(1)},241" stroke="${pcD}" stroke-width="1.6"/>`).join('')}`; }
   if (!['shorts','hoops','skirt','gipants','cargo'].includes(av.bottom) && pl >= 3) { const ql = `<path d="M${100-hw+4},214 Q${100-hw+9-qd*0.3},226 ${100-hw+8},236" stroke="${pcD}" stroke-width="1.4" fill="none"/>`; legs += ql + mirror(ql); }
-  { const x = (100-hw+7+97)/2 - 3, st = av.shoe, foot = c => `<ellipse cx="${x}" cy="280" rx="15" ry="7" fill="${c}" stroke="${OL}"/>`, sole = shoe === '#f3f4f6' ? '#cbd5e1' : '#f3f4f6', dk = shade(shoe, shoe === '#15161c' ? .3 : -.3);
+  let shoeG = '';
+  const gearShoe = SHOE_ART[av.shoes];
+  if (gearShoe){ const t = gearShoe((100-hw+7+97)/2 - 3, skin, u); shoeG = t + mirror(t); }
+  else { const x = (100-hw+7+97)/2 - 3, st = av.shoe, foot = c => `<ellipse cx="${x}" cy="280" rx="15" ry="7" fill="${c}" stroke="${OL}"/>`, sole = shoe === '#f3f4f6' ? '#cbd5e1' : '#f3f4f6', dk = shade(shoe, shoe === '#15161c' ? .3 : -.3);
     let ft = foot(st === 'sandals' || st === 'bare' ? skin : shoe);
     if (st === 'runner') ft += `<path d="M${x-14},282 Q${x},289 ${x+14},282" stroke="${sole}" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M${x-8},279 L${x-3},274 M${x-3},281 L${x+3},274" stroke="${sole}" stroke-width="2" stroke-linecap="round"/>`;
     if (st === 'hightop') ft = `<rect x="${x-7}" y="262" width="21" height="18" rx="4" fill="${shoe}" stroke="${OL}"/>` + ft + `<path d="M${x-14.5},281 Q${x-13},275 ${x-6},274.5 Q${x-6},281 ${x-13},285Z" fill="${sole}"/><path d="M${x-2},267 h9 M${x-2},271 h9 M${x-3},275 h9" stroke="${sole}" stroke-width="1.5"/>`;
@@ -3177,10 +3216,11 @@ function avatarSVG(av, h, opt){
     petS = `<g transform="translate(${226 - 60*sc},${286 - 58*sc}) scale(${sc})">${petArt(av.pet, k)}</g>`;
   }
   const dy = (slot, str) => { const gid = av[slot], d = gid && av.dyes && av.dyes[gid]; if (!str || !d || !DYEM[d]) return str; const fid = `${u}dy${slot}`; if (!defs.some(x => x.includes(`id="${fid}"`))) defs.push(dyeFilter(fid, d)); return `<g filter="url(#${fid})">${str}</g>`; };
+  shoeG = dy('shoes', shoeG);
   aura = dy('aura', aura); capeB = dy('cape', capeB); armLegs = dy('armor', armLegs); armBody = dy('armor', armBody); armArms = dy('armor', armArms);
   weapon = dy('weapon', weapon); shieldS = dy('shield', shieldS); headg = dy('head', headg); petS = dy('pet', petS);
   const svgOpen = `<svg viewBox="-30 0 260 300" height="${h}" width="${Math.round(h*260/300)}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Player avatar"${A ? ' class="avA"' : ''}><defs>${defs.join('')}</defs>`;
-  if (!A) return `${svgOpen}${aura}${setGlow}${capeB}${hairB}${neck}${legs}${armLegs}${torso}${armBody}${amuS}${arms}${armArms}${weapon}${hands}${ringS}${shieldS}${head}${face}${hairF}${headg}${petS}</svg>`;
+  if (!A) return `${svgOpen}${aura}${setGlow}${capeB}${hairB}${neck}${legs}${armLegs}${shoeG}${torso}${armBody}${amuS}${arms}${armArms}${weapon}${hands}${ringS}${shieldS}${head}${face}${hairF}${headg}${petS}</svg>`;
   // ---- animated version: split into moving parts ----
   // ---- jointed arms: every pose bends at the shoulder and elbow continuously ----
   const longSleeve = SL > 0, sleeveAdd = SL, colA = longSleeve ? slC : skin;
@@ -3224,7 +3264,7 @@ function avatarSVG(av, h, opt){
     return `<path d="M${x},${y0} l1.6,-4 l1.6,4 l4,1.6 l-4,1.6 l-1.6,4 l-1.6,-4 l-4,-1.6 Z" fill="#fff7d6" opacity="0" filter="url(#${u}gl)"><animateTransform data-pose="rankup" attributeName="transform" type="translate" values="0,0;0,${260 - y0}" dur="${d + 1}s" begin="indefinite"/><animate data-pose="rankup" attributeName="opacity" values="0;1;1;0" keyTimes="0;.15;.7;1" dur="${d + 1}s" begin="indefinite"/></path>`; }).join('');
   const rankFront = `<ellipse cx="100" cy="110" rx="80" ry="110" fill="url(#${u}gw)" opacity="0" style="mix-blend-mode:screen">${SPL('rankup','opacity',[0,0,.55,.35,0],RK,RKD)}</ellipse>${rankMotes}`;
   return `${svgOpen}${aura}${setGlow}${rankGlow}<g>
-    <g>${capeB}${sway}</g>${legs}${armLegs}
+    <g>${capeB}${sway}</g>${legs}${armLegs}${shoeG}
     <g>${hairB}${neck}${torso}${armBody}${amuS}${armRg}${armLg}${head}${face}${blinkLid}${hairF}${headg}
       <animateTransform attributeName="transform" type="translate" values="0,0;0,-1.5;0,0" keyTimes="0;.5;1" calcMode="spline" keySplines="${EASE};${EASE}" dur="3.4s" repeatCount="indefinite"/></g>
     ${TRN('victory',[0,4,-11,2,0,0],[0,.08,.2,.3,.38,1],2.6)}
@@ -5683,7 +5723,7 @@ function renderAvatar(){
   if (avCat === 'body') body = grp('Gender', chips('g', AV_OPTS.g)) + grp('Skin tone', swatches('skin', SKINS)) + physiquePanel();
   if (avCat === 'hair') body = grp('Style', chips('hair', AV_OPTS.hair)) + grp('Color', swatches('hairC', HAIRC)) + grp('Second color', chips('hairS', AV_OPTS.hairS)) + (av.hairS && av.hairS !== 'none' ? swatches('hairC2', HAIRC) : '');
   if (avCat === 'face') body = grp('Eyes', chips('eyes', AV_OPTS.eyes)) + grp('Eye color', swatches('eyeC', EYEC)) + grp('Brows', chips('brows', AV_OPTS.brows)) + grp('Nose', chips('nose', AV_OPTS.nose)) + grp('Mouth', chips('mouth', AV_OPTS.mouth)) + grp('Facial hair', chips('fh', AV_OPTS.fh)) + grp('Accessories', chips('acc', AV_OPTS.acc)) + grp('Face details', chips('mark', AV_OPTS.mark));
-  if (avCat === 'outfit') body = grp('Top', chips('top', AV_OPTS.top)) + grp('Top color', swatches('topC', CLOTH)) + grp('Bottoms', chips('bottom', AV_OPTS.bottom)) + grp('Bottoms color', swatches('pantsC', PANTS)) + grp('Shoes', chips('shoe', AV_OPTS.shoe)) + (av.shoe === 'bare' ? '' : grp('Shoe color', swatches('shoeC', SHOES))) + grp('Hats and extras', chips('hat', AV_OPTS.hat)) + (av.hat && av.hat !== 'none' ? (av.head ? `<p class="muted" style="font-size:13px;margin:0 0 14px">Hidden while you're wearing headgear. Take that off under Gear to see it.</p>` : '') + grp('Hat color', swatches('hatC', CLOTH)) : '');
+  if (avCat === 'outfit') body = grp('Top', chips('top', AV_OPTS.top)) + grp('Top color', swatches('topC', CLOTH)) + grp('Bottoms', chips('bottom', AV_OPTS.bottom)) + grp('Bottoms color', swatches('pantsC', PANTS)) + grp('Shoes', chips('shoe', AV_OPTS.shoe)) + (av.shoes ? `<p class="muted" style="font-size:13px;margin:0 0 14px">Hidden while you're wearing shoes from the Shop. Take those off under Gear to see them.</p>` : '') + (av.shoe === 'bare' ? '' : grp('Shoe color', swatches('shoeC', SHOES))) + grp('Hats and extras', chips('hat', AV_OPTS.hat)) + (av.hat && av.hat !== 'none' ? (av.head ? `<p class="muted" style="font-size:13px;margin:0 0 14px">Hidden while you're wearing headgear. Take that off under Gear to see it.</p>` : '') + grp('Hat color', swatches('hatC', CLOTH)) : '');
   if (avCat === 'title'){
     const L = titleList(), cur = currentTitle();
     body = `<p class="muted" style="font-size:13px;margin-top:0">Titles are cosmetic. Pick one to show under your name.</p>` + L.filter(t => t.got).map(t => `<button class="full" style="margin-bottom:6px;text-align:left;${cur.id === t.id ? `border-color:${t.color};box-shadow:0 0 10px ${t.color}44` : ''}" data-a="settitle" data-id="${t.id}"><b style="color:${t.color}">${t.name}</b> <span class="muted" style="font-size:12px">· ${t.how}</span>${cur.id === t.id ? ' ✓' : ''}</button>`).join('')
@@ -5745,7 +5785,7 @@ function renderShop(){
       else if (!unlocked) btn = `<button class="sm" disabled>🔒 ${isMyth ? `Level ${MYTHIC_LV}` : `${g.rank}-Rank`}</button>`;
       else btn = `<button class="sm ${can?'primary':''}" data-a="buygear" data-id="${g.id}" ${can?'':'disabled'}>${COIN} ${g.price}</button>`;
       return `<div class="panel gearcard ${!owned&&!unlocked?'locked':''}">
-        <div class="gearthumb" ${TRINKET[g.id] || g.slot === 'pet' ? 'style="align-items:center"' : ''}>${TRINKET[g.id] ? trinketSVG(g.id, 70) : g.slot === 'pet' ? petSVG(g.id, isMyth ? 92 : 70 + 4*RANKS.indexOf(g.rank)) : avatarSVG(preview, 124)}</div>
+        <div class="gearthumb" ${TRINKET[g.id] || g.slot === 'pet' || g.slot === 'shoes' ? 'style="align-items:center"' : ''}>${TRINKET[g.id] ? trinketSVG(g.id, 70) : g.slot === 'pet' ? petSVG(g.id, isMyth ? 92 : 70 + 4*RANKS.indexOf(g.rank)) : g.slot === 'shoes' ? avatarSVG(Object.assign({}, preview, {cape:null, aura:null, weapon:null, shield:null, pet:null}), 124).replace(/viewBox="[^"]+"/, 'viewBox="52 212 96 84"').replace(/width="[\d.]+"/, 'width="100%"').replace(/height="124"/, 'height="104"') : avatarSVG(preview, 124)}</div>
         <div class="grow" style="min-width:0"><b>${g.name}</b>
           <div class="muted" style="font-size:12px;margin:3px 0 8px">${g.rec ? '<span style="color:#86efac;font-weight:700">Recovery reward · looks only</span>' : isSecretR ? `<span class="mythtag" style="background:linear-gradient(90deg,#f472b6,#60a5fa)">Secret reward</span>` : isBoss ? `<span style="color:${bossFor.color};font-weight:700">Boss drop</span>` : isMyth ? `<span class="mythtag">Mythic</span>` : `<span style="color:${RANK_COLORS[gi]};font-weight:700">${g.rank}-Rank</span>`} · ${owned?(worn?'<span class="done">Equipped</span>':'Owned'):isBoss?'Not for sale':`${g.price} gold`}</div>
           ${fxText(g.id) ? `<div style="font-size:12px;color:var(--glow);margin:-4px 0 8px">${fxText(g.id)}${goldNote(g.id)}</div>` : ''}
@@ -5757,7 +5797,7 @@ function renderShop(){
   return `
   <div class="panel sys">
     <div class="row between"><div class="h" style="margin:0">Shop</div><b style="color:var(--gold);font-size:18px">${COIN} ${p.gold.toLocaleString()}</b></div>
-    <p class="muted" style="margin:8px 0 0;font-size:12px">Earn gold by clearing Gates (E ${GATE_GOLD.E} → S ${GATE_GOLD.S}), leveling up (${LEVEL_GOLD} per level) and reaching a new rank (${RANK_GOLD}). Better gear unlocks as your rank rises. ⚔ Weapons cut boss reps · 🛡 Armor adds boss rest and softens quest penalties · ✦ Capes, auras and headgear boost XP and gold. Bonuses count while equipped.</p>
+    <p class="muted" style="margin:8px 0 0;font-size:12px">Earn gold by clearing Gates (E ${GATE_GOLD.E} → S ${GATE_GOLD.S}), leveling up (${LEVEL_GOLD} per level) and reaching a new rank (${RANK_GOLD}). Better gear unlocks as your rank rises. ⚔ Weapons cut boss reps · 🛡 Armor adds boss rest and softens quest penalties · ⚡ Shoes add time to every Relentless window. ✦ Capes, auras and headgear boost XP and gold. Bonuses count while equipped.</p>
   </div>
   <div class="catgrid" style="margin-bottom:12px">${cats.map(([k,l]) => `<button class="chip ${shopCat===k?'on':''}" data-a="shopcat" data-c="${k}">${l}</button>`).join('')}</div>
   ${list}
