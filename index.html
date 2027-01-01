@@ -330,7 +330,7 @@ const SHOP = [
    desc:'+30 seconds of rest between sets for one boss fight. Used up when the fight starts.', where:'Use it from a boss preview.'}
 ];
 // Bonus caps: all gear, sets, pets and rings together. Consumables are one-time and sit outside the cap.
-const APP_VERSION = '3.65.0';
+const APP_VERSION = '3.66.0';
 const XP_CAP = 30, GOLD_CAP = 40, REST_CAP = 40, PACE_CAP = 15;
 const MYTHIC_LV = 100;
 const SHOPM = {}; SHOP.forEach(i => SHOPM[i.id] = i);
@@ -2765,7 +2765,7 @@ function petArt(id, k){
     case 'phoenixpet': { const fe = (d, c) => P(d, c, '#fde047', 1.100, glow);
       return `<defs>${grad('b','#ffc04d','#f97316','#c2340a')}${grad('w','#fde047','#fb7a1e','#d93a0c')}</defs>${shd(28,16,'#ff4500',.35)}<g>${bob(4,1.800)}<g>${wag('20 42',7,1.500)}${fe('M22,40 Q6,44 -2,58 Q-5,62 -7,57 Q-4,42 18,34Z','#ea580c')}${fe('M23,43 Q12,50 9,61 Q6,64.500 3.500,60 Q5,46 20,38Z','#f97316')}${fe('M27,45 Q21,53 22,62 Q19.500,65 16.500,61 Q15,50 23,41Z','#fb923c')}${[[-4,56.500],[6,59],[19,60]].map(([x,y]) => `<circle cx="${x}" cy="${y}" r="2.300" fill="#fde047" stroke="#b4480f" stroke-width=".9"/><circle cx="${x}" cy="${y}" r="1" fill="#1d4ed8"/>`).join('')}</g><g transform="translate(6 1)" opacity=".8">${P('M28,32 Q20,10 6,4 Q10,14 7,20 Q15,20 15,28 Q21,28 26,38Z', '#c2340a', '#fde047', 1)}</g>${P('M19,40 Q18,29 31,28 Q36,27 37,20 Q39,13 46,13.500 Q54,14.500 54,23 Q53,30 47,32 Q45,48 31,49 Q20,48 19,40Z', G('b'), '#8a2a06', 1.600)}${P('M44,32 Q43,45 32,47.500 Q34,40 38,36 Q41,33 44,32Z', '#ffe08a')}<g>${wag('28 34',15,.9)}${P('M32,33 Q22,10 1,2 Q5,10 1,14 Q8,15 6,21 Q13,21 13,28 Q19,27 21,35 Q26,38 32,37Z', G('w'), '#8a2a06', 1.500, glow)}${N('M29,33 Q20,17 5,7 M27,33 Q18,24 7,17 M25,34 Q19,29 13,25', '#fff2b0', 1.300)}</g>${fe('M43,15 Q36,9 38,-2 Q42,3 44,8 Q45,1 50,-3 Q49,5 50,9 Q54,6 57,6 Q55,13 49,16Z','#fb923c')}${P('M44,14 Q42,8 44,4 Q47,8 48,13Z', '#fde047')}${EY(47.500,21.500,'#b91c1c',1)}${blink(47.5,21.5,'#f97316')}${P('M53.500,20 Q61,21 61.500,26.500 Q57,25.500 53,27Z', '#fbbf24', '#8a2a06', 1)}${N('M29,49 V56 M26,58 L29,55.500 L32,58 M36,47.500 V55 M33.500,57 L36,54.500 L39,57', '#b45309', 1.700)}${star(60,42,2.600,'#fde68a')}${star(14,4,2,'#fde68a',.8)}</g>`; }
     case 'voiddragon': return shd(28,23,'#b026ff',.4) + `<g>${bob(3,1.900)}${[[2,54,0],[62,46,.6],[22,0,1.200]].map(([x,y,d]) => star(x,y,2.300,'#e9d5ff',d)).join('')}` + dragon({sp:1.200, gw:1, hi:'#6b46b8', base:'#35205f', dark:'#140a2a', line:'#0a0518', belly:'#8b5cf6', bellyL:'#4c1d95', trim:'#b26bff', trim2:'#b26bff', horn:'#e9d5ff', bone:'#b26bff', w1:'#5b2fa8', w2:'#2b1554', wingD:'#170b33', claw:'#e9d5ff', iris:'#f0abfc', front:N('M20,40 l4,3 l-2,4 l4,3 M34,20 l-3,3.500 l2,3 l-3,4 M54,16.500 l3,1.500', '#c084fc', 1.400, glow) + `<path d="M64,26 Q71,24 70,31 Q74,31 71,36 Q66,34 64,30Z" fill="#c084fc" ${glow}><animate attributeName="opacity" values="0;0;1;.7;0" dur="3.400s" repeatCount="indefinite"/></path>`}) + '</g>';
-    case 'eclipse': return `<g>${[0,1,2,3,4,5,6,7,8,9,10,11].map(i => `<path d="M29,1 L32,-7.500 L35,1Z" fill="#ffd166" opacity="${i%2 ? .55 : .9}" transform="rotate(${i*30} 32 24)"/>`).join('')}<animateTransform attributeName="transform" type="rotate" from="0 32 24" to="360 32 24" dur="30s" repeatCount="indefinite"/></g><circle cx="32" cy="24" r="23" fill="#0b0b10" stroke="#ffd166" stroke-width="2.500" ${glow}><animate attributeName="stroke-width" values="2;4;2" dur="2.400s" repeatCount="indefinite"/></circle><path d="M14,12 A22,22 0 0 1 44,5.500" stroke="#fffbe8" stroke-width="2" fill="none" stroke-linecap="round"/><filter id="${k}ec" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values=".75 .65 .25 0 .16  .6 .52 .18 0 .1  .22 .2 .08 0 .02  0 0 0 1 0"/></filter><g filter="url(#${k}ec)">${petArt('voiddragon', k)}</g>`;
+    case 'eclipse': return `<g>${[0,1,2,3,4,5,6,7,8,9,10,11].map(i => `<path d="M29,1 L32,-7.500 L35,1Z" fill="#ffd166" opacity="${i%2 ? .55 : .9}" transform="rotate(${i*30} 32 24)"/>`).join('')}<animateTransform attributeName="transform" type="rotate" from="0 32 24" to="360 32 24" dur="30s" repeatCount="indefinite"/></g><circle cx="32" cy="24" r="23" fill="#0b0b10" stroke="#ffd166" stroke-width="2.500" ${glow}><animate attributeName="stroke-width" values="2;4;2" dur="2.400s" repeatCount="indefinite"/></circle><path d="M14,12 A22,22 0 0 1 44,5.500" stroke="#fffbe8" stroke-width="2" fill="none" stroke-linecap="round"/><g>${recolor(petArt('voiddragon', k), ECLIPSE_TINT)}</g>`;
     case 'stag': { const leg = (x, y, b) => P(`M${x},${y} Q${x-.3},50 ${x+(b ? -1 : .6)},56 L${x+(b ? 2.300 : 3.900)},56 Q${x+4.200},50 ${x+5},${y}Z`, '#fdf6dc', '#a16f0b', 1.200) + P(`M${x+(b ? -1.300 : .4)},55 h3.900 l.5,3.800 h-4.800Z`, '#c98a12', '#7c5408', .8), ant = 'M46,15 Q40,10 37,2 M41.500,10 Q36,9 32,10.500 M39,6.500 Q34.500,4 33,-.500 M43.500,12.500 Q43,6 45,2';
       return `<defs>${grad('b','#ffffff','#fdf3d0','#e3bf6a')}</defs><circle cx="36" cy="22" r="23" fill="#fff7d6" opacity=".14"/><circle cx="36" cy="22" r="23" fill="none" stroke="#ffd166" stroke-width=".8" stroke-dasharray="1.500 4" opacity=".7"/>${shd(28,22,'#ffd166',.4)}${[[6,16,0],[62,44,.5],[0,42,1],[20,8,1.500]].map(([x,y,d]) => star(x,y,2.800,'#fff7d6',d)).join('')}<g>${bob(.8,2.800)}${leg(13,45,1)}${leg(33,45,0)}${P('M11,41 Q5,40 6,33.500 Q10,33.500 13,37Z', '#fff', '#a16f0b', 1.200)}${P('M10,42 Q10,33.500 21,33.500 L34,34 Q36,24 42,18.500 Q50,16 53,22 L60,26 Q61,29.500 57.500,30.500 L50,30.500 Q46,34 45,42 Q43,49 35,48.500 L17,49 Q10.500,48.500 10,42Z', G('b'), '#a16f0b', 1.600)}${leg(18,46,1)}${leg(38,46,0)}${P('M37,32 L38,41 L41,38 L42.500,44 L45,38.500 L46.500,33 Q42,34.500 37,32Z', '#fff', '#d6a94a', 1)}${P('M42,20 Q36,19 33.500,15 Q40,13.500 44.500,17.500Z', '#fdf3d0', '#a16f0b', 1.100)}${N(ant, '#8a5f08', 4)}${N(ant, '#ffd166', 2.500, glow)}<g transform="translate(97 0) scale(-1 1)">${N(ant, '#8a5f08', 4)}${N(ant, '#ffd166', 2.5, glow)}</g>${[[37,2],[32,10.500],[33,-.5],[45,2],[60,2],[65,10.500],[64,-.5],[52,2]].map(([x,y]) => `<circle cx="${x}" cy="${y}" r="1.400" fill="#fff" ${glow}/>`).join('')}${EY(50,23.500,'#b7791f',.85)}${blink(50,23.5,'#fdf3d0',.85)}<ellipse cx="59" cy="27.300" rx="1.300" ry="1" fill="#7c5408"/>${N('M52.500,29 Q55.500,29.500 58,29', '#a16f0b', 1)}${P('M46.500,15.500 l1.500,2.500 l-1.500,2.500 l-1.500,-2.500Z', '#7dd3fc', '#fff', .6, glow)}${N('M16,40 L21,37.500 L25,42 L31,39 L33,44', '#e0a93a', .9)}${[[16,40],[21,37.500],[25,42],[31,39],[33,44]].map(([x,y]) => `<circle cx="${x}" cy="${y}" r="1.300" fill="#ffd166" ${glow}/>`).join('')}</g>`; }
   }
@@ -2884,8 +2884,41 @@ const _ks = n => Array(n).fill(EASE).join(';');
 const _kt = kt => kt.map(t => +t.toFixed(3)).join(';');
 const ROT = (pose, vals, kt, dur, ctr) => `<animateTransform data-pose="${pose}" attributeName="transform" type="rotate" values="${vals.map(v => `${v} ${ctr}`).join(';')}" keyTimes="${_kt(kt)}" calcMode="spline" keySplines="${_ks(vals.length-1)}" dur="${dur}s" begin="indefinite"/>`;
 const SCL = (pose, vals, kt, dur) => `<animateTransform data-pose="${pose}" attributeName="transform" type="scale" values="${vals.map(v => `${v} 1`).join(';')}" keyTimes="${_kt(kt)}" calcMode="spline" keySplines="${_ks(vals.length-1)}" dur="${dur}s" begin="indefinite"/>`;
-const TRN = (pose, vals, kt, dur) => `<animateTransform data-pose="${pose}" attributeName="transform" type="translate" values="${vals.map(v => `0,${v}`).join(';')}" keyTimes="${_kt(kt)}" calcMode="spline" keySplines="${_ks(vals.length-1)}" dur="${dur}s" begin="indefinite"/>`;
+const TRN = (pose, vals, kt, dur, ks) => `<animateTransform data-pose="${pose}" attributeName="transform" type="translate" values="${vals.map(v => `0,${v}`).join(';')}" keyTimes="${_kt(kt)}" calcMode="spline" keySplines="${ks ? ks.join(';') : _ks(vals.length-1)}" dur="${dur}s" begin="indefinite"/>`;
 const SPL = (pose, attr, vals, kt, dur) => `<animate data-pose="${pose}" attributeName="${attr}" values="${vals.join(';')}" keyTimes="${_kt(kt)}" calcMode="spline" keySplines="${_ks(vals.length-1)}" dur="${dur}s" begin="indefinite"/>`;
+// Arms and weapons move like springs: a small wind-up, a quick rise, a slight overshoot, then they settle. Without this they'd come to a dead stop at every step.
+// springT(values, times, seconds, {w: speed, z: damping, late: start delay, wind: wind-up}) gives the angle 60 times a second.
+function springT(vals, kt, d, o){
+  o = o || {}; const n = Math.round(d*60), sub = 4, dt = 1/60/sub, out = [], last = vals.length - 1, late = o.late || 0, top = vals[1] || 0;
+  let x = 0, v = 0, k = 1, wound = false;
+  for (let i = 0; i <= n; i++){
+    const e = Math.min(1, Math.max(0, (n - i)/9)); out.push(x*(e*e*(3 - 2*e)));   // exactly at rest by the last frame
+    for (let j = 0; j < sub; j++){
+      const t = (i + j/sub)/60 - late; if (t < 0) continue;
+      if (!wound){ wound = true; v = -(o.wind || 0)*top; }
+      while (k < last && t/d >= kt[k]) k++;
+      const home = k === last, w = home ? 10 : o.w || 11, z = home ? .85 : o.z || .62;
+      v += (w*w*(vals[k] - x) - 2*z*w*v)*dt; x += v*dt;
+    }
+  }
+  return out;
+}
+const MOVES = {};
+function moveOf(Q){   // both joints of an arm for a pose
+  const key = [Q.a1, Q.a2, Q.kt, Q.d].join('|'); if (MOVES[key]) return MOVES[key];
+  const a1 = springT(Q.a1, Q.kt, Q.d, {late:.08, wind:.45}), bends = Q.a2.some(x => x);
+  // a straight arm's forearm trails a little behind the upper arm
+  const a2 = bends ? springT(Q.a2, Q.kt, Q.d, {late:.13, wind:.2, w:12}) : a1.map((x, i) => i && i < a1.length - 1 ? -9*Math.tanh((a1[i+1] - a1[i-1])*30/420) : 0);
+  if (Object.keys(MOVES).length > 60) Object.keys(MOVES).forEach(k => delete MOVES[k]);
+  return MOVES[key] = {a1, a2};
+}
+// The fewest points that keep the curve within a quarter of a degree.
+function thin(a, tol){
+  const keep = new Set([0, a.length - 1]), go = (i, j) => { let m = 0, at = 0; for (let k = i + 1; k < j; k++){ const q = Math.abs(a[k] - (a[i] + (a[j] - a[i])*(k - i)/(j - i))); if (q > m){ m = q; at = k; } } if (m > tol){ keep.add(at); go(i, at); go(at, j); } };
+  go(0, a.length - 1); return [...keep].sort((x, y) => x - y);
+}
+const FLOW = (pose, a, dur, ctr) => { const K = thin(a, .25); return `<animateTransform data-pose="${pose}" attributeName="transform" type="rotate" values="${K.map(i => `${+a[i].toFixed(1)} ${ctr}`).join(';')}" keyTimes="${K.map(i => +(i/(a.length - 1)).toFixed(4)).join(';')}" dur="${dur}s" begin="indefinite"/>`; };
+const POSE_SECS = {victory:2.6, power:2.2, flex:2.6, wave:2.6, spin:2.2, rankup:3.2};
 const REDUCED_MOTION = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch(e){ return false; } })();
 // How far each weapon swings past the left and top of the picture in each pose. The picture zooms out by that much while the pose plays.
 const POSE_REACH = {dagger:{victory:[4,0], flex:[10,0], spin:[12,0]}, sword:{victory:[15,15], power:[4,6], flex:[16,0], spin:[12,0]}, axe:{victory:[31,51], power:[19,35], flex:[32,10], spin:[34,0]}, mace:{victory:[30,15], power:[21,6], flex:[29,0], spin:[17,0]}, spear:{victory:[47,106], power:[24,103], flex:[58,57], spin:[16,40]}, twin:{victory:[19,0], power:[10,0], flex:[18,0], spin:[17,0]}, katana:{victory:[17,49], power:[2,39], flex:[22,4], spin:[12,0]}, halberd:{victory:[49,110], power:[32,107], flex:[60,60], spin:[40,44]}, great:{victory:[33,63], power:[17,57], flex:[38,17], spin:[12,0]}, scythe:{victory:[66,119], power:[42,107], flex:[77,76], spin:[91,44]}, vblade:{victory:[33,63], power:[16,57], flex:[39,16], spin:[12,0]}, stormlance:{victory:[62,119], power:[36,117], flex:[74,69], spin:[26,53]}, ascblade:{victory:[34,65], power:[17,59], flex:[41,18], spin:[16,0]}, hammer:{victory:[55,68], power:[37,57], flex:[60,24], spin:[30,0]}, sovend:{victory:[35,72], power:[19,67], flex:[43,25], spin:[12,3]}, r_racket:{victory:[47,83], power:[32,72], flex:[50,39], spin:[31,9]}, r_maul:{victory:[61,98], power:[43,93], flex:[68,49], spin:[35,30]}, r_stamp:{victory:[61,76], power:[43,63], flex:[66,32], spin:[35,0]}, r_hollow:{victory:[38,74], power:[21,69], flex:[46,26], spin:[17,6]}, relent:{victory:[34,67], power:[15,62], flex:[41,20], spin:[15,0]}};
@@ -2894,7 +2927,7 @@ function homeBox(w, up){ const l = ({scythe:14, stormlance:10, hammer:4}[w] || 0
 function poseZoom(w, P, home){
   return Object.entries(POSE_REACH[w] || {}).map(([pose, [l, t]]) => {
     const Q = P[pose]; if (!Q) return '';
-    const L = l ? l + 5 : 0, z = Math.max(1 + (t ? t + 5 : 0)/288, 1 + L/260), x = -30 - Math.max(L, (z-1)*130), n = Q.kt.length;   // the ground stays where it is
+    const L = l ? l + (pose === 'victory' ? 14 : 7) : 0, z = Math.max(1 + (t ? t + 5 : 0)/288, 1 + L/260), x = -30 - Math.max(L, (z-1)*130), n = Q.kt.length;   // the ground stays where it is
     const far = [x, 288 - 288*z, 260*z, 300*z].map(v => v.toFixed(1)).join(' ');
     return SPL(pose, 'viewBox', [home, far, far, home], [0, +(Q.kt[1]*.35).toFixed(3), +(Q.kt[n-2] + .07).toFixed(3), 1], Q.d);
   }).join('');
@@ -2906,7 +2939,7 @@ function playPose(svg, pose){
 }
 // Attach poses to the modal just queued; they play when that modal is actually shown.
 function poseInModal(...poses){ const o = MQ[MQ.length-1]; if (!o) return; o.poses = poses; if (o === MQ[0]) schedulePoses(o); }
-function schedulePoses(o){ let t = 350; o.poses.forEach(pz => { setTimeout(() => { if (MQ[0] !== o) return; playPose(document.querySelector('#modal svg.avA'), pz); }, t); t += 1300; }); }
+function schedulePoses(o){ let t = 350; o.poses.forEach(pz => { setTimeout(() => { if (MQ[0] !== o) return; playPose(document.querySelector('#modal svg.avA'), pz); }, t); t += (POSE_SECS[pz] || 1.3)*1000; }); }
 const avBig = (h, pose) => `<div class="avstage" style="height:${h}px;overflow:hidden;margin:0 auto 8px;max-width:${Math.round(h*0.95)}px">${stageBG(S.p.avatar)}${avatarSVG(S.p.avatar, h - 4, {anim:true})}</div>`;
 const HEAD_SHAPES = {
   round:   {d:'M63,80 Q63,37 100,37 Q137,37 137,80 Q137,108 119,119 Q100,128 81,119 Q63,108 63,80 Z', chin:124},
@@ -2970,6 +3003,61 @@ function auraArt(id, col, u){
   }
   return '';
 }
+// Blur filters are redrawn on every frame, which is slow on phones. The moving avatar gets the same look without them:
+// glows become a few wide see-through outlines, and dyes recolor the art itself. Still pictures (the Shop, lists) keep the real filters.
+function dyeMath(f){   // what dyeFilter does, as a function on [r, g, b] from 0 to 1
+  const mat = m => c => [0,1,2].map(i => m[i][0]*c[0] + m[i][1]*c[1] + m[i][2]*c[2] + (m[i][3] || 0));
+  const sat = q => mat([[.213+.787*q,.715-.715*q,.072-.072*q],[.213-.213*q,.715+.285*q,.072-.072*q],[.213-.213*q,.715-.715*q,.072+.928*q]]);
+  if (f.hue){ const a = f.hue*Math.PI/180, c = Math.cos(a), n = Math.sin(a); return mat([[.213+c*.787-n*.213,.715-c*.715-n*.715,.072-c*.072+n*.928],[.213-c*.213+n*.143,.715+c*.285+n*.14,.072-c*.072-n*.283],[.213-c*.213-n*.787,.715-c*.715+n*.715,.072+c*.928+n*.072]]); }
+  if (f.gild) return mat([[.5,.45,.1,.08],[.42,.38,.08,.05],[.16,.14,.04,0]]);
+  const st = sat(f.sat), ic = f.icept || 0; return c => st(c).map(x => Math.max(0, Math.min(1, x))).map((x, i) => x*f.slope + ic + (i === 2 && ic ? .05 : 0));
+}
+function colorRGB(c){   // '#abc', '#aabbcc' or rgb()/rgba() to [r, g, b, a]
+  let m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(c || ''); if (m){ const h = m[1].length === 3 ? m[1].replace(/./g, '$&$&') : m[1]; return [0,2,4].map(i => parseInt(h.slice(i, i+2), 16)/255).concat(1); }
+  m = /^rgba?\(([^)]+)\)$/.exec(c || ''); if (m){ const v = m[1].split(',').map(Number); return [v[0]/255, v[1]/255, v[2]/255, v[3] == null ? 1 : v[3]]; }
+  return null;
+}
+const recolor = (str, fn) => str.replace(/#(?:[0-9a-f]{6}|[0-9a-f]{3})(?![0-9a-z_-])/gi, c => '#' + fn(colorRGB(c)).slice(0, 3).map(x => Math.round(Math.max(0, Math.min(1, x))*255).toString(16).padStart(2, '0')).join(''));
+// Only for Safari and everything on iPhone and iPad, where blur is the slow part. Chrome and Android handle it better than the extra outlines.
+let NO_BLUR = (() => { const u = navigator.userAgent; return /AppleWebKit/.test(u) && !/Chrome|Chromium|Android|Edg\//.test(u); })();
+function noBlur(svg, dyes){
+  if (!NO_BLUR) return svg;
+  const T = document.createElement('template'); T.innerHTML = svg; const root = T.content, byId = id => root.querySelector(`[id="${id}"]`);
+  const ref = v => (/^url\(["']?#([^"')]+)/.exec(v || '') || [])[1];
+  const made = {};   // recolored gradients, shared by every part with the same dye
+  root.querySelectorAll('g[filter]').forEach(g => {
+    const id = ref(g.getAttribute('filter')), d = dyes && dyes[id]; if (!d) return;
+    const fn = dyeMath(d), done = made[id] = made[id] || {}, paint = (e, a) => { const v = e.getAttribute(a), c = colorRGB(v); if (c){ const o = fn(c).map(x => Math.round(Math.max(0, Math.min(1, x))*255)); e.setAttribute(a, c[3] < 1 ? `rgba(${o.join(',')},${c[3]})` : `rgb(${o.join(',')})`); return; }
+      const rid = ref(v), src = rid && byId(rid); if (!src) return;
+      if (!done[rid]){ const cl = src.cloneNode(true); cl.id = rid + '_' + id; cl.querySelectorAll('*').forEach(x => ['stop-color','fill','stroke'].forEach(k => x.hasAttribute(k) && paint(x, k))); src.parentNode.appendChild(cl); done[rid] = cl.id; }
+      e.setAttribute(a, `url(#${done[rid]})`); };
+    g.querySelectorAll('*').forEach(e => ['fill','stroke','stop-color'].forEach(a => e.hasAttribute(a) && paint(e, a)));
+    g.removeAttribute('filter');
+  });
+  // glows
+  const SHAPES = 'path,circle,ellipse,rect,line,polygon,polyline', solid = v => { let c = colorRGB(v); if (!c && ref(v)){ const q = byId(ref(v)), st = q && q.querySelectorAll('stop'); c = st && st.length ? colorRGB(st[st.length >> 1].getAttribute('stop-color')) : null; } return c; };
+  const lum = c => c ? c[0]*.3 + c[1]*.6 + c[2]*.1 : -1;
+  function halo(e, add, op){   // turns a copied shape into one ring of its glow
+    const f = solid(e.getAttribute('fill')), k = solid(e.getAttribute('stroke')), c = lum(k) >= lum(f) ? k : f, w = k ? parseFloat(e.getAttribute('stroke-width') || 1) : 0;
+    if (!c){ e.remove(); return; }
+    e.setAttribute('fill', 'none'); e.setAttribute('stroke', `rgb(${c.slice(0, 3).map(x => Math.round(x*255)).join(',')})`); e.setAttribute('stroke-width', +(w + add).toFixed(2)); e.setAttribute('stroke-opacity', op); e.setAttribute('stroke-linejoin', 'round');
+    if (!e.hasAttribute('stroke-dasharray')) e.setAttribute('stroke-linecap', 'round');
+    e.querySelectorAll('[attributeName^="stroke"]').forEach(x => x.remove()); e.removeAttribute('id');
+  }
+  const glows = [...root.querySelectorAll('[filter]')].filter(e => { const q = byId(ref(e.getAttribute('filter'))); return q && q.querySelector('feGaussianBlur') && q.querySelector('feMerge'); });
+  const sizes = glows.map(e => parseFloat(byId(ref(e.getAttribute('filter'))).querySelector('feGaussianBlur').getAttribute('stdDeviation')));
+  glows.forEach(e => e.removeAttribute('filter'));   // so the copies below don't carry one
+  glows.forEach((e, i) => {
+    const b = sizes[i], busy = glows.length > 40 || e.getAttribute('opacity') === '0', group = e.tagName.toLowerCase() === 'g';
+    (group || busy ? [[b*2, .24]] : [[b*3, .15], [b*1.3, .25]]).forEach(([add, op]) => {
+      const c = e.cloneNode(true);
+      if (group){ c.removeAttribute('data-pose'); [...c.querySelectorAll(SHAPES)].forEach(x => halo(x, add, op)); e.parentNode.insertBefore(c, e); }
+      else { e.parentNode.insertBefore(c, e); halo(c, add, op); }
+    });
+  });
+  return T.innerHTML;
+}
+const ECLIPSE_TINT = c => [.75*c[0]+.65*c[1]+.25*c[2]+.16, .6*c[0]+.52*c[1]+.18*c[2]+.1, .22*c[0]+.2*c[1]+.08*c[2]+.02];
 function avatarSVG(av, h, opt){
   const A = !!(opt && opt.anim) && !REDUCED_MOTION;   // idle motion + poses, only on big views
   const u = 'av' + (++AVU);
@@ -3258,14 +3346,14 @@ function avatarSVG(av, h, opt){
   const A1F = 185 - u0, A2F = (275 - f0) - A1F, A2W = (262 - f0) - A1F;   // flex: upper arm level, forearm up; wave: forearm up, a bit outward
   const Z = n => Array(n).fill(0), hasWpn = !!av.weapon;
   const PL = {   // left arm (weapon hand)
-    victory: hasWpn ? {a1:[0,156,145,145,0], a2:Z(5), kt:[0,.16,.26,.78,1], d:2.6, tilt:-22}
+    victory: hasWpn ? {a1:[0,145,145,0], a2:Z(4), kt:[0,.2,.78,1], d:2.6, tilt:-22}
                     : {a1:[0,A1F+4,A1F,A1F,A1F,A1F,0], a2:[0,A2F,A2F+14,A2F,A2F+14,A2F,0], kt:[0,.18,.34,.48,.62,.78,1], d:2.6, bulge:true},
-    power: {a1:[0,138,126,126,0], a2:Z(5), kt:[0,.16,.26,.78,1], d:2.2, tilt:-8},
-    flex:  {a1:[0,A1F,A1F,A1F,A1F,A1F,0], a2:[0,A2F,A2F+8,A2F,A2F+8,A2F,0], kt:[0,.24,.38,.52,.66,.8,1], d:2.8, tilt:-30, bulge:true}
+    power: {a1:[0,126,126,0], a2:Z(4), kt:[0,.2,.78,1], d:2.2, tilt:-8},
+    flex:  {a1:[0,A1F,A1F,A1F,A1F,A1F,0], a2:[0,A2F,A2F+8,A2F,A2F+8,A2F,0], kt:[0,.18,.34,.5,.66,.8,1], d:2.6, tilt:-30, bulge:true}
   };
-  if (hasWpn) PL.spin = {a1:[0,72,62,62,0], a2:Z(5), kt:[0,.16,.24,.84,1], d:2.2, tilt:-8};
+  if (hasWpn) PL.spin = {a1:[0,62,62,0], a2:Z(4), kt:[0,.2,.82,1], d:2.2, tilt:-8};
   const PRT = {  // right arm (shield hand)
-    victory: {a1:[0,18,14,14,0], a2:Z(5), kt:[0,.16,.26,.78,1], d:2.6},
+    victory: {a1:[0,14,14,0], a2:Z(4), kt:[0,.2,.78,1], d:2.6},
     power: PL.power, flex: PL.flex,
     wave: {a1:[0,A1F,A1F,A1F,A1F,A1F,A1F,0], a2:[0,A2W,A2W-24,A2W+10,A2W-24,A2W+10,A2W,0], kt:[0,.2,.33,.45,.57,.69,.82,1], d:2.6}
   };
@@ -3452,7 +3540,7 @@ function avatarSVG(av, h, opt){
       const cnt = (a, tilt) => (tilt == null ? -8 : tilt) - a + 16;
       const trail = `<ellipse cx="0" cy="-62" rx="20" ry="64" fill="none" stroke="#fff" stroke-width="3" opacity="0" filter="url(#${u}gl)">${SPL('spin','opacity',[0,0,.75,.75,0,0],[0,.22,.32,.7,.82,1],2.2)}</ellipse>`;
       weapon = `<g transform="translate(${wr[0]},${wr[1]+5})"><g>
-        ${Object.entries(PL).map(([pose, P]) => ROT(pose, P.a1.map((a, k) => k === 0 || k === P.a1.length-1 ? 0 : cnt(a + P.a2[k], P.tilt)), P.kt, P.d, '0 0')).join('')}
+        ${Object.entries(PL).map(([pose, P]) => FLOW(pose, springT(P.a1.map((a, k) => k === 0 || k === P.a1.length-1 ? 0 : cnt(a + P.a2[k], P.tilt)), P.kt, P.d, {late:.1, w:10, z:.58}), P.d, '0 0')).join('')}
         <animateTransform attributeName="transform" type="rotate" values="-2 0 0;2 0 0;-2 0 0" dur="3.4s" repeatCount="indefinite" calcMode="spline" keyTimes="0;.5;1" keySplines="${EASE};${EASE}" additive="sum"/>
         <g transform="rotate(-16)">${trail}<g>${draw}${glint}${SCL('spin',[1,1,-1,1,-1,1,1],[0,.24,.36,.48,.6,.72,1],2.2)}</g></g></g></g>`;
     }
@@ -3819,7 +3907,8 @@ function avatarSVG(av, h, opt){
     defs.push(`<filter id="${k}g" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="1.4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`);
     petS = `<g transform="translate(${(224 - 65*sc).toFixed(1)},${286 - 58*sc}) scale(${sc})">${petArt(av.pet, k)}</g>`;
   }
-  const dy = (slot, str) => { const gid = av[slot], d = gid && av.dyes && av.dyes[gid]; if (!str || !d || !DYEM[d]) return str; const fid = `${u}dy${slot}`; if (!defs.some(x => x.includes(`id="${fid}"`))) defs.push(dyeFilter(fid, d)); return `<g filter="url(#${fid})">${str}</g>`; };
+  const dyed = {};
+  const dy = (slot, str) => { const gid = av[slot], d = gid && av.dyes && av.dyes[gid]; if (!str || !d || !DYEM[d]) return str; const fid = `${u}dy${slot}`; if (!defs.some(x => x.includes(`id="${fid}"`))) { defs.push(dyeFilter(fid, d)); dyed[fid] = DYEM[d].f; } return `<g filter="url(#${fid})">${str}</g>`; };
   shoeG = dy('shoes', shoeG);
   aura = dy('aura', aura); capeB = dy('cape', capeB); capeF = dy('cape', capeF); armLegs = dy('armor', armLegs); armBody = dy('armor', armBody); armArms = dy('armor', armArms);
   weapon = dy('weapon', weapon); shieldS = dy('shield', shieldS); headg = dy('head', headg); petS = dy('pet', petS);
@@ -3843,12 +3932,12 @@ function avatarSVG(av, h, opt){
   };
   const bulgeOp = P => Object.entries(P).filter(([, Q]) => Q.bulge).map(([pose, Q]) => SPL(pose, 'opacity', Q.a1.map((a, k) => k === 0 || k === Q.a1.length-1 ? 0 : 1), Q.kt, Q.d)).join('');
   const bulgeS = P => `<g opacity="0">${bulgeOp(P)}<path d="${bD(0)} Z" fill="${colA}">${bulgeFor(P)}</path></g>`;
-  const anims = (P, which, ctr) => Object.entries(P).map(([pose, Q]) => ROT(pose, Q[which], Q.kt, Q.d, ctr)).join('');
+  const anims = (P, which, ctr) => Object.entries(P).map(([pose, Q]) => FLOW(pose, moveOf(Q)[which], Q.d, ctr)).join('');
   const elC = `${JE[0].toFixed(1)} ${JE[1].toFixed(1)}`;
   const armLg = `<g>${anims(PL,'a1',`${sh[0]} ${sh[1]}`)}${upO}<g>${anims(PL,'a2',elC)}${loO}</g>${upperS}${bulgeS(PL)}<g>${anims(PL,'a2',elC)}${lowerS}${weapon}${handL}${ringS}</g>${paulS}</g>`;
   // the shield stays upright: counter-rotate it by the whole arm angle
   const shX = 88 - sw, shY = 190;
-  const shieldLocal = shieldS ? `<g>${Object.entries(PRT).map(([pose, Q]) => ROT(pose, Q.a1.map((a, k) => -(a + Q.a2[k])), Q.kt, Q.d, `${shX} ${shY}`)).join('')}${shieldS.replace(/translate\(([-\d.]+),([-\d.]+)\)/, `translate(${shX},${shY})`)}</g>` : '';
+  const shieldLocal = shieldS ? `<g>${Object.entries(PRT).map(([pose, Q]) => FLOW(pose, moveOf(Q).a1.map((a, k) => -(a + moveOf(Q).a2[k])), Q.d, `${shX} ${shY}`)).join('')}${shieldS.replace(/translate\(([-\d.]+),([-\d.]+)\)/, `translate(${shX},${shY})`)}</g>` : '';
   const armRg = mirror(`<g>${anims(PRT,'a1',`${sh[0]} ${sh[1]}`)}${upO}<g>${anims(PRT,'a2',elC)}${loO}</g>${upperS}${bulgeS({flex:PRT.flex})}<g>${anims(PRT,'a2',elC)}${lowerR}${handR}${shieldLocal}</g>${paulS}</g>`);
   const blinkLid = ['happy','calm','sleepy','intense'].includes(av.eyes) || ['shades','visor','starsh','aviator'].includes(av.acc) ? '' : (av.eyes === 'wink' || av.acc === 'eyepatch' ? [av.acc === 'eyepatch' ? 115 : 85] : av.hair === 'fringe' ? [115] : [85,115]).map(cx => `<ellipse cx="${cx}" cy="89" rx="9.5" ry="0" fill="${skin}"><animate attributeName="ry" values="0;0;9.5;0" keyTimes="0;.94;.97;1" dur="4.6s" repeatCount="indefinite"/></ellipse>`).join('');
   const sway = `<animateTransform attributeName="transform" type="rotate" values="-1.4 100 140;1.4 100 140;-1.4 100 140" keyTimes="0;.5;1" calcMode="spline" keySplines="${EASE};${EASE}" dur="3.8s" repeatCount="indefinite"/>` + ROT('victory',[0,4,-2,0],[0,.2,.5,1],2.6,'100 140') + ROT('rankup',[0,0,5,-2,0],[0,.24,.42,.7,1],3.2,'100 140');
@@ -3864,15 +3953,15 @@ function avatarSVG(av, h, opt){
   const rankMotes = Array.from({length:10}, (_, i) => { const x = 40 + (i*37) % 120, d = 1.6 + (i%4)*0.35, y0 = -10 - (i%3)*30;
     return `<path d="M${x},${y0} l1.6,-4 l1.6,4 l4,1.6 l-4,1.6 l-1.6,4 l-1.6,-4 l-4,-1.6 Z" fill="#fff7d6" opacity="0" filter="url(#${u}gl)"><animateTransform data-pose="rankup" attributeName="transform" type="translate" values="0,0;0,${260 - y0}" dur="${d + 1}s" begin="indefinite"/><animate data-pose="rankup" attributeName="opacity" values="0;1;1;0" keyTimes="0;.15;.7;1" dur="${d + 1}s" begin="indefinite"/></path>`; }).join('');
   const rankFront = `<ellipse cx="100" cy="110" rx="80" ry="110" fill="url(#${u}gw)" opacity="0" style="mix-blend-mode:screen">${SPL('rankup','opacity',[0,0,.55,.35,0],RK,RKD)}</ellipse>${rankMotes}`;
-  return `${svgOpen}${poseZoom(av.weapon, PL, home)}${aura}${setGlow}${rankGlow}<g>
+  return noBlur(`${svgOpen}${poseZoom(av.weapon, PL, home)}${aura}${setGlow}${rankGlow}<g>
     <g>${capeB}${sway}</g>${legs}${armLegs}${shoeG}
     <g>${hairB}${neck}${torso}${armBody}${capeF}${amuS}${armRg}${armLg}${head}${face}${blinkLid}${faceAcc}${hairF}${headg}
       <animateTransform attributeName="transform" type="translate" values="0,0;0,-1.5;0,0" keyTimes="0;.5;1" calcMode="spline" keySplines="${EASE};${EASE}" dur="3.4s" repeatCount="indefinite"/></g>
-    ${TRN('victory',[0,4,-11,2,0,0],[0,.08,.2,.3,.38,1],2.6)}
+    ${TRN('victory',[0,4,-12,2,0,0],[0,.055,.15,.245,.32,1],2.6,['.4 0 .6 1','.15 .4 .5 1','.5 0 .85 .6','.15 .5 .4 1',EASE])}
     ${TRN('rankup',[0,0,4,-12,-12,0,0],[0,.16,.24,.36,.6,.72,1],3.2)}
     ${TRN('power',[0,3,-4,0,0],[0,.08,.18,.28,1],2.2)}
-    ${TRN('flex',[0,0,2,0,2,0,0],[0,.24,.38,.52,.66,.8,1],2.8)}
-  </g>${burst}${rankFront}${petS}</svg>`;
+    ${TRN('flex',[0,0,2,0,2,0,0],[0,.18,.34,.5,.66,.8,1],2.6)}
+  </g>${burst}${rankFront}${petS}</svg>`, dyed);
 }
 
 /* ================= EXERCISE DEMOS (animated diagrams) ================= */
@@ -8044,9 +8133,10 @@ const A = {
   avcat: d => { avCat = d.c; render(); },
   avpoke: (d, el) => {
     const svg = (el && el.querySelector('svg.avA')) || document.querySelector('svg.avA'); if (!svg) { if (tab === 'status'){ tab = 'avatar'; render(); } return; }
+    if (svg.poseEnd > Date.now()) return;   // let the current pose finish instead of cutting it short
     const opts = ['flex','wave','victory'];
     let pick = opts[Math.floor(Math.random()*opts.length)]; if (pick === avpoke.last) pick = opts[(opts.indexOf(pick)+1) % opts.length]; avpoke.last = pick;
-    playPose(svg, pick);
+    playPose(svg, pick); svg.poseEnd = Date.now() + POSE_SECS[pick]*1000;
   },
   settitle: d => { S.p.title = d.id; save(); render(); },
   buyscene: d => {
