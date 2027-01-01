@@ -1,7 +1,7 @@
 // Ascend service worker: makes the app work offline.
 // When you change any file, bump the version below so phones pick up the update.
 // Pages are always fetched fresh (no-store), so a new index.html shows up even if you forget.
-const CACHE = 'ascend-v53';
+const CACHE = 'ascend-v61';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
@@ -27,7 +27,11 @@ self.addEventListener('fetch', e => {
   if (req.mode === 'navigate') {
     e.respondWith(
       fetch(req.url, {cache:'no-store', credentials:'same-origin'})
-        .then(res => { const copy = res.clone(); caches.open(CACHE).then(c => c.put('./index.html', copy)); return res; })
+        .then(res => {
+          // only a good page replaces the offline copy; an error page (site down, 404) falls back to the saved app
+          if (!res.ok) return caches.match('./index.html').then(hit => hit || res);
+          const copy = res.clone(); caches.open(CACHE).then(c => c.put('./index.html', copy)); return res;
+        })
         .catch(() => caches.match('./index.html'))
     );
     return;
