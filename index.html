@@ -21,6 +21,7 @@ html,body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-sys
 body{min-height:100vh;padding-top:env(safe-area-inset-top);padding-bottom:calc(70px + env(safe-area-inset-bottom));background:radial-gradient(120% 60% at 50% -10%,#10234a 0%,var(--bg) 60%) fixed}
 body.noNav{padding-bottom:env(safe-area-inset-bottom)}
 header{display:flex;align-items:center;justify-content:space-between;padding:10px 16px 4px;max-width:560px;margin:0 auto}
+.dev .logo::after{content:'TEST';margin-left:4px;padding:2px 7px;border-radius:6px;background:#fbbf24;color:#1a1200;font-size:11px;letter-spacing:.08em;text-shadow:none;vertical-align:1px}
 .logo{font-weight:800;letter-spacing:.32em;font-size:15px;color:var(--glow);text-shadow:0 0 12px rgba(79,209,255,.6)}
 .pill{font-size:12px;color:var(--dim);border:1px solid var(--line);border-radius:99px;padding:4px 10px}
 main{padding:8px 16px 24px;max-width:560px;margin:0 auto}
@@ -260,7 +261,7 @@ body.hasInst{padding-bottom:calc(250px + env(safe-area-inset-bottom))}body.noNav
 #peek{position:fixed;top:0;left:0;right:0;bottom:0;overflow:hidden;pointer-events:none;z-index:1;padding-top:env(safe-area-inset-top);will-change:transform}
 html.swiping{overflow-x:hidden;overflow-x:clip}
 html.swiping #view,html.swiping #top{will-change:transform}
-.favbtn{min-width:30px;padding-left:6px!important;padding-right:6px!important;color:#64748b}.favbtn.on{color:var(--gold);border-color:#5a4a1f}
+.favbtn{min-width:30px;padding-left:6px!important;padding-right:6px!important;color:#8ea3c2}.favbtn.on{color:var(--gold);border-color:#5a4a1f}
 .favtag{color:var(--gold);border-color:#5a4a1f}
 </style>
 </head>
@@ -272,7 +273,10 @@ html.swiping #view,html.swiping #top{will-change:transform}
 <script>
 'use strict';
 /* ================= CONFIG ================= */
-const KEY = 'ascend.save.v1';
+// The test copy is the same files opened from an address with "ascend-dev" in it (or a Cloudflare "dev." preview link). It keeps its own save and offline copy, so testing never touches real progress.
+const DEV = /^\/ascend-dev(\/|$)/i.test(location.pathname) || /^(([\w-]+\.)?ascend-dev[\w-]*|dev\.[\w-]+)\.pages\.dev$/i.test(location.hostname);
+const KEY = DEV ? 'ascend-dev.save.v1' : 'ascend.save.v1';
+if (DEV){ document.documentElement.classList.add('dev'); document.title = 'Ascend TEST'; const m = document.querySelector('meta[name="apple-mobile-web-app-title"]'); if (m) m.content = 'Ascend TEST'; }
 const RANKS = ['E','D','C','B','A','S'];
 const RANK_MIN_LEVEL = [1,10,20,35,50,70];
 const TITLES = ['Novice','Awakened','Hunter','Elite Hunter','Vanguard','Monarch'];
@@ -340,7 +344,7 @@ const SHOP = [
    desc:'+30 seconds of rest between sets for one boss fight. Used up when the fight starts.', where:'Use it from a boss preview.'}
 ];
 // Bonus caps: all gear, sets, pets and rings together. Consumables are one-time and sit outside the cap.
-const APP_VERSION = '3.67.0';
+const APP_VERSION = '3.69.0';
 const XP_CAP = 30, GOLD_CAP = 40, REST_CAP = 40, PACE_CAP = 15;
 const MYTHIC_LV = 100;
 const SHOPM = {}; SHOP.forEach(i => SHOPM[i.id] = i);
@@ -684,16 +688,24 @@ function blank(){
     settings:{rest:60, sound:true, focus:'full', muscles:[], setsMode:'auto', repsMode:'auto', equip:'bw', dist:'km', favMode:false},
     counts:{workouts:0, quests:0, missed:0, potions:0}, vacations:[], customEx:[], plans:[], favs:[]};
 }
+var LOAD_BAD;   // the text of a save that couldn't be read, so the player can be told and keep a copy
+function keepDamaged(raw){   // the newest three copies are kept
+  if (!raw) return; try {
+    Object.keys(localStorage).filter(k => k.startsWith(KEY + '.damaged-')).sort().slice(0, -2).forEach(k => localStorage.removeItem(k));
+    localStorage.setItem(KEY + '.damaged-' + Date.now(), raw);
+  } catch(e){}
+}
 function load(){
   let s = null, raw = null;
   try { raw = localStorage.getItem(KEY); s = JSON.parse(raw); }
   catch(e){
     console.log('save unreadable', e);
     // keep a copy of the damaged save instead of letting the next save overwrite it
-    try { if (raw) localStorage.setItem(KEY + '.damaged-' + Date.now(), raw); } catch(e2){}
+    keepDamaged(raw); LOAD_BAD = raw;
   }
   if (!s || !s.v) return blank();
-  try { return mergeSave(s); }
+  if (s.p != null && (typeof s.p !== 'object' || Array.isArray(s.p))){ keepDamaged(raw); LOAD_BAD = raw; return blank(); }
+  try { const o = mergeSave(s); if (o._fixed){ delete o._fixed; keepDamaged(raw); } return o; }
   catch(e){ console.log('save upgrade failed, keeping raw data', e); let c = s; try { c = cleanSave(s); } catch(_){} return Object.assign(blank(), c); }  // never fall back to a blank game over real data
 }
 // Runs after every definition exists (bosses are defined later in the file than load()).
@@ -730,7 +742,32 @@ function cleanSave(v, path, deep){
   const o = {}; Object.keys(v).forEach(k => { const c = k.replace(/[<>"'`&]/g, ''); if (c && !['__proto__','constructor','prototype'].includes(c)) o[c] = cleanSave(v[k], sub(c), deep + 1); });
   return o;
 }
-function mergeSave(s){ s = cleanSave(s); const b = blank(); const out = Object.assign(b, s); out.settings = Object.assign(blank().settings, s.settings || {});
+// One damaged part of a save shouldn't stop the whole app. Anything of the wrong kind is dropped or reset here, and everything else is left alone.
+function fixShapes(s){
+  let n = 0; const obj = v => !!v && typeof v === 'object' && !Array.isArray(v), num = Number.isFinite, day = v => typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v);
+  const drop = (o, k) => { if (o[k] !== undefined){ if (o[k] !== null) n++; delete o[k]; } };
+  const list = (o, k, ok) => { if (o[k] == null){ delete o[k]; return; } if (!Array.isArray(o[k])) return drop(o, k); const L = o[k].filter(ok); if (L.length !== o[k].length){ n++; o[k] = L; } };
+  const items = o => obj(o) && Array.isArray(o.items) && o.items.length > 0 && o.items.every(it => obj(it) && typeof it.id === 'string');
+  list(s, 'logs', l => obj(l) && num(l.t) && Math.abs(l.t) < 8e15);
+  if (Array.isArray(s.plans)) s.plans.forEach(p => { if (obj(p) && Array.isArray(p.items)) list(p, 'items', it => obj(it) && typeof it.id === 'string'); });
+  list(s, 'plans', p => obj(p) && Array.isArray(p.items)); list(s, 'customEx', obj); list(s, 'vacations', v => obj(v) && day(v.from)); list(s, 'favs', x => typeof x === 'string');
+  ['draft','workout'].forEach(k => { if (s[k] != null && !items(s[k])) drop(s, k); });
+  if (s.quest != null && !(obj(s.quest) && day(s.quest.date) && Array.isArray(s.quest.tasks) && s.quest.tasks.length && s.quest.tasks.every(t => obj(t) && num(t.target) && num(t.done)))) drop(s, 'quest');
+  ['settings','counts','bk','board','body','food','cool'].forEach(k => { if (s[k] != null && !obj(s[k])) drop(s, k); });
+  if (s.bk && s.bk.d && !day(s.bk.d)){ n++; s.bk.d = ''; } if (s.bk && s.bk.s && !day(s.bk.s)) drop(s, 'bk');
+  const p = s.p; if (!obj(p)) return n;
+  [['level',1],['peak',1],['xp',0],['totalXP',0],['points',0],['streak',0],['best',0],['gold',0]].forEach(([k, d]) => { if (!num(p[k])){ if (p[k] !== undefined) n++; else if (k === 'peak') return; p[k] = d; } });
+  if (p.level < 1){ n++; p.level = 1; }
+  if (!obj(p.stats)){ n++; p.stats = {STR:10, AGI:10, VIT:10}; } ['STR','AGI','VIT'].forEach(k => { if (!num(p.stats[k])){ n++; p.stats[k] = 10; } });
+  ['trained','trainedUL','assigned','physStage','items','owned','bossWins','avatar','rv','story'].forEach(k => { if (p[k] != null && !obj(p[k])) drop(p, k); });
+  if (p.rv && !(num(p.rv.n) && obj(p.rv.w))) drop(p, 'rv');
+  ['trained','assigned'].forEach(k => { if (p[k] && ['STR','AGI','VIT'].some(x => !num(p[k][x]))) drop(p, k); });
+  if (p.bossQueue !== undefined && !Array.isArray(p.bossQueue)) drop(p, 'bossQueue'); if (p.keysGranted !== undefined && !(num(p.keysGranted) && p.keysGranted >= 0)) drop(p, 'keysGranted');
+  if (p.trainDay != null){ if (!obj(p.trainDay)) drop(p, 'trainDay'); else Object.keys(p.trainDay).forEach(k => { if (!day(p.trainDay[k])) drop(p.trainDay, k); }); }
+  ['rust','rustApplied','rustFixed'].forEach(k => { if (p[k] != null && !obj(p[k])) drop(p, k); });
+  return n;
+}
+function mergeSave(s){ s = cleanSave(s); const fixed0 = fixShapes(s); const b = blank(); const out = Object.assign(b, s); out.settings = Object.assign(blank().settings, s.settings || {});
   if (s.settings && s.settings.equip === undefined && s.settings.db) out.settings.equip = 'db';
   delete out.settings.db;
   (out.customEx || []).forEach(c => { try { registerCustom(c); } catch(e){} });
@@ -759,8 +796,14 @@ function mergeSave(s){ s = cleanSave(s); const b = blank(); const out = Object.a
     if (!out.p.trainedUL) out.p.trainedUL = {upper:out.p.trained.STR/2, lower:out.p.trained.STR/2};
     if (!out.p.assigned){ const a = k => Math.max(0, Math.round(out.p.stats[k] - 10 - out.p.trained[k])); out.p.assigned = {STR:a('STR'), AGI:a('AGI'), VIT:a('VIT')}; }
     out.p.bossWins = out.p.bossWins || {}; }
+  if (fixed0) out._fixed = true;
   return out; }
-function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){ console.log('save failed', e); if (!save.warned){ save.warned = true; setTimeout(() => modal({title:'Progress Not Saved', cls:'bad', body:'<p>Your phone wouldn\'t let Ascend save, most likely because its storage is full.</p><p>Free up some space, then use <b>Settings → Export save file</b> to keep a backup before closing the app.</p>'}), 0); } }
+// If the app is open twice (two browser tabs), the copy that didn't save last stops saving and reloads when it's used again, so it can't undo newer progress.
+let STALE = false;
+window.addEventListener('storage', e => { if (e.key === KEY) STALE = true; });
+const freshen = () => { if (STALE && !document.hidden) location.reload(); };
+document.addEventListener('visibilitychange', freshen); window.addEventListener('focus', freshen); document.addEventListener('pointerdown', freshen, true);
+function save(){ if (STALE) return; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){ console.log('save failed', e); if (!save.warned){ save.warned = true; setTimeout(() => modal({title:'Progress Not Saved', cls:'bad', body:'<p>Your phone wouldn\'t let Ascend save, most likely because its storage is full.</p><p>Free up some space, then use <b>Settings → Export save file</b> to keep a backup before closing the app.</p>'}), 0); } }
   if (typeof checkPhysique === 'function' && !PHYS_CHECKING) { try { checkPhysique(); } catch(e){ console.log('physique check failed', e); } } }
 function addGold(n){ n = Math.round(n); if (n > 0){ S.p.gold += n; S.p.goldEarned += n; } return n; }
 function log(kind, text, xp, gold){ S.logs.unshift({t:Date.now(), kind, text, xp:xp||0, gold:gold||0}); if (S.logs.length > 400) S.logs.length = 400; }
@@ -2152,7 +2195,7 @@ function codexPanel(){
   return `<div class="panel">
     <div class="row between"><div class="h" style="margin:0">Boss Codex</div><span class="muted num">${beaten} / ${BOSS_LIST.length} defeated${SEC.length ? ` <span style="color:${SEC[0].color}">+ ${secWon} / ${SEC.length} secret</span>` : ''}</span></div>
     <div class="codex mt">${BOSS_LIST.map(b => { const won = (p.bossWins||{})[b.id], seen = won || p.keysGranted >= b.lv;
-      return `<button class="cx ${won?'won':seen?'seen':'locked'}${won && rel[b.id] ? ' rel' : ''}" data-a="codex" data-id="${b.id}" aria-label="${seen?b.name:'Unknown boss'}${won && rel[b.id] ? ', beaten with Relentless' : ''}">${bossSVG(b.id,46)}<span>${b.lv}</span></button>`; }).join('')}${SEC.map(b => `<button class="cx ${(p.bossWins||{})[b.id]?'won':''}${rel[b.id] ? ' rel' : ''}" style="border-color:${b.dark}" data-a="codex" data-id="${b.id}" aria-label="${b.name}">${bossSVG(b.id,46)}<span style="color:${b.color}">???</span></button>`).join('')}</div>
+      return `<button class="cx ${won?'won':seen?'seen':'locked'}${won && rel[b.id] ? ' rel' : ''}" data-a="codex" data-id="${b.id}" aria-label="${b.lv}, ${seen?b.name:'Unknown boss'}${won && rel[b.id] ? ', beaten with Relentless' : ''}">${bossSVG(b.id,46)}<span>${b.lv}</span></button>`; }).join('')}${SEC.map(b => `<button class="cx ${(p.bossWins||{})[b.id]?'won':''}${rel[b.id] ? ' rel' : ''}" style="border-color:${b.dark}" data-a="codex" data-id="${b.id}" aria-label="${b.name}">${bossSVG(b.id,46)}<span style="color:${b.color}">???</span></button>`).join('')}</div>
     ${beaten || secWon ? `<div class="row between muted" style="font-size:12px;margin-top:10px"><span><b style="color:var(--gold)">Gold border</b> = won with Relentless</span><span class="num">⚡ ${relN} / ${BOSS_LIST.length}</span></div>` : ''}
   </div>`;
 }
@@ -5994,6 +6037,7 @@ const PLAN_ACTIONS = {
     modal({title:esc(e.name), body:`<label for="mIn" style="margin-top:0">${e.unit === 'sec' ? 'Seconds' : 'Reps'} per set</label><input id="mIn" type="number" inputmode="numeric" min="1" max="600" value="${it.target}">`,
       btns:[{label:'Cancel'}, {label:'Save', primary:true, fn:v => { const n = parseInt(v, 10); if (n > 0){ it.target = clamp(n, 1, 600); render(); } }}]}); },
   planrun: d => {
+    { const q = (S.plans || []).find(x => x.id === d.id); if (q && !q.items.some(it => EXM[it.id])) return modal({title:'Plan is empty', body:'<p>None of the exercises in this plan are available anymore. Edit the plan to add some.</p>'}); }
     if (onVacation()) return;
     const pl = (S.plans || []).find(p => p.id === d.id); if (!pl || !pl.items.length) return;
     const R = planRating(pl.items); if (R && !canRunRank(R)) return;
@@ -6075,15 +6119,26 @@ const ICON = {
 
 /* ================= RENDER ================= */
 const pageFn = () => ({status:renderStatus, avatar:renderAvatar, quest:renderQuest, shop:renderShop, gates:S.workout?renderWorkout:S.cool?renderCool:renderGates, log:renderLog, settings:renderSettings})[tab];
+// If a screen fails to draw, show a way out instead of a blank page. The save isn't touched.
+let CRASH = null;
 function render(){
+  CRASH = null;
+  try { drawApp(); } catch(e){
+    CRASH = e; console.log('screen failed', e);
+    $('#view').innerHTML = `<div class="panel" role="alert"><div class="h">Something went wrong</div><p>This screen couldn't open. Your save is still on this device.</p><p class="muted" style="font-size:13px">Try again, or open another tab. If it keeps happening, back up your save and check for updates.</p>
+      <div class="row wrap" style="gap:8px"><button class="grow primary" data-a="crashretry">Try again</button><button class="grow" data-a="export">Back up save</button><button class="grow" data-a="checkupdate">Check for updates</button>${S.workout ? '<button class="grow danger" data-a="crashleave">Close this workout</button>' : ''}</div>
+      <p class="muted" style="font-size:11px;margin-bottom:0;overflow-wrap:anywhere">v${APP_VERSION} · ${esc(tab)} · ${esc(String(e && e.message || e).slice(0, 120))}</p></div>`;
+  }
+}
+function drawApp(){
   const v = $('#view'), nav = $('#tabs'), top = $('#top');
   if (!S.p){
-    document.body.classList.add('noNav'); nav.innerHTML = ''; top.innerHTML = `<div class="logo">ASCEND</div>`;
+    document.body.classList.add('noNav'); nav.innerHTML = ''; top.innerHTML = `<div class="logo" role="heading" aria-level="1">ASCEND</div>`;
     v.innerHTML = renderIntro(); syncInstall(); return;
   }
   document.body.classList.remove('noNav');
   const p = S.p, r = rankIdx(p.level);
-  top.innerHTML = `<div class="logo">ASCEND</div><div class="row" style="gap:6px"><div class="pill" style="color:var(--gold);border-color:#5a4a1f">${COIN} ${p.gold.toLocaleString()}</div>${vacActive() ? '<div class="pill" style="color:#67e8f9;border-color:#1f6f8b" title="Vacation mode">🏖</div>' : ''}<div class="pill">Lv ${p.level} · <b style="color:${RANK_COLORS[r]}">${RANKS[r]}</b></div></div>`;
+  top.innerHTML = `<div class="logo" role="heading" aria-level="1">ASCEND</div><div class="row" style="gap:6px"><div class="pill" style="color:var(--gold);border-color:#5a4a1f">${COIN} ${p.gold.toLocaleString()}</div>${vacActive() ? '<div class="pill" style="color:#67e8f9;border-color:#1f6f8b" title="Vacation mode">🏖</div>' : ''}<div class="pill">Lv ${p.level} · <b style="color:${RANK_COLORS[r]}">${RANKS[r]}</b></div></div>`;
   if (gatesOnly() && tab === 'quest') tab = 'status';
   const questDot = S.quest && !S.quest.claimed && !S.quest.skipped && !onVacation();
   nav.innerHTML = [['status','Status'],['quest','Quest'],['gates',S.workout?'In Gate':S.cool?(S.cool.rec?'Recovery':'Cool-down'):'Gates'],['shop','Shop'],['log','Log'],['settings','Settings']].filter(([k]) => tabOrder().includes(k))
@@ -7528,7 +7583,7 @@ const FOOD_ACTIONS = {
 /* ================= ADD TO HOME SCREEN ================= */
 // A banner for people using the website instead of the installed app, with steps for their device and browser. Its choices are kept apart from the
 // save, so they stay with this browser and never travel in a backup.
-const INST_KEY = 'ascend.install', INST_WAIT = 3*864e5;   // × hides it for 3 days, "Don't show again" for good
+const INST_KEY = DEV ? 'ascend-dev.install' : 'ascend.install', INST_WAIT = 3*864e5;   // × hides it for 3 days, "Don't show again" for good
 let INST_ASK = null;   // the browser's own install prompt, where there is one (Android and desktop Chrome, Edge, Samsung Internet)
 const inApp = () => !!navigator.standalone || ['standalone','fullscreen','minimal-ui'].some(m => matchMedia(`(display-mode: ${m})`).matches);
 function instState(v){ try { if (v !== undefined) localStorage.setItem(INST_KEY, String(v)); return localStorage.getItem(INST_KEY); } catch(e){ return v === undefined ? INST_MEM : (INST_MEM = String(v)); } }
@@ -8115,7 +8170,7 @@ function renderSettings(){
     <button class="full danger mt" data-a="reset">Reset all progress</button>
   </div>
   <button class="full mt" data-a="checkupdate">Check for updates</button>
-  <p class="muted center" style="font-size:12px">Ascend v${APP_VERSION} · works offline</p>`;
+  <p class="muted center" style="font-size:12px">Ascend v${APP_VERSION}${DEV ? ' · <b style="color:#fbbf24">TEST COPY</b>' : ''} · works offline</p>${DEV ? '<p class="muted center" style="font-size:12px">This copy has its own save. Your real progress is in the regular app.</p>' : ''}`;
 }
 
 /* ================= APP TOUR ================= */
@@ -8276,6 +8331,7 @@ const A = {
     modal({title:t.name, body:`<label style="margin-top:0">Amount done${isDist(t.unit)?` (${t.unit==='mi'?'miles':'km'})`:''}</label><input id="mIn" type="number" inputmode="decimal" min="0" step="${isDist(t.unit)?'0.1':'1'}" value="${t.done}">`,
       btns:[{label:'Cancel'}, {label:'Save', primary:true, fn:v => { const n = parseFloat(v); if (!isNaN(n) && n >= 0){ t.done = Math.min(questCap(t), Math.round(n*10)/10); checkSecret(); save(); render(); } }}]});
   },
+  crashretry: () => { S.draft = null; render(); }, crashleave: () => confirmBox('Close this workout?', '<p>Its progress will be lost. Everything else in your save stays.</p>', 'Close workout', () => { S.workout = null; T = null; save(); render(); }, true),
   checkupdate: () => checkForUpdate(true),
   tour: () => startTour('settings'), tournext: () => TOUR && tourGo(1), tourback: () => TOUR && tourGo(-1), tourend: () => endTour(),
   claim: () => { if (onVacation()) return; claimQuest(false); save(); render(); },
@@ -8449,16 +8505,15 @@ const A = {
   }, true)
 };
 
-async function exportSave(){
-  const data = JSON.stringify(S), name = `ascend-save-${todayStr()}.json`;
+async function shareText(data, name, type){   // true once it was shared or downloaded
   try {
-    const f = new File([data], name, {type:'application/json'});
-    if (navigator.canShare && navigator.canShare({files:[f]})){ await navigator.share({files:[f], title:'Ascend save'}); bkDone(); return; }
-  } catch(e){ if (e && e.name === 'AbortError') return; }
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([data], {type:'application/json'})); a.download = name;
-  document.body.appendChild(a); a.click(); a.remove(); bkDone();
+    const f = new File([data], name, {type:type || 'text/plain'});
+    if (navigator.canShare && navigator.canShare({files:[f]})){ await navigator.share({files:[f], title:'Ascend save'}); return true; }
+  } catch(e){ if (e && e.name === 'AbortError') return false; }
+  const a = document.createElement('a'), u = URL.createObjectURL(new Blob([data], {type:type || 'text/plain'}));
+  a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); return true;
 }
+async function exportSave(){ if (await shareText(JSON.stringify(S), `ascend-save-${todayStr()}.json`, 'application/json')) bkDone(); }
 function importSave(text){
   try {
     const s = JSON.parse(text);
@@ -8469,7 +8524,7 @@ function importSave(text){
     if (s.p.stats && typeof s.p.stats === 'object') ['STR','AGI','VIT'].forEach(k => { s.p.stats[k] = num(s.p.stats[k], 0, 1e5, 10); });
     confirmBox('Import save?', `<p>Replace current progress with <b>${esc(s.p.name)}</b> — Lv ${s.p.level}?</p>`, 'Import', () => {
       const was = S;
-      try { S = mergeSave(s); migratePhoenix(S); migrateBossQueue(S); migrateRepsMode(S); try { migrateGateStats(S); } catch(e){} try { migrateTrain(S); } catch(e){} cleanCool(S); T = null; bkData(); S.bk.d = todayStr(); S.bk.s = dayAgo(-BK_DAYS); rollover(); tab = 'status'; render(); save(); }
+      try { S = mergeSave(s); migratePhoenix(S); migrateBossQueue(S); migrateRepsMode(S); try { migrateGateStats(S); } catch(e){} try { migrateTrain(S); } catch(e){} cleanCool(S); T = null; bkData(); S.bk.d = todayStr(); S.bk.s = dayAgo(-BK_DAYS); rollover(); tab = 'status'; render(); if (CRASH) throw CRASH; delete S._fixed; save(); }
       catch(e){ console.log('import failed', e); S = was; MQ.length = 0; tab = 'settings'; save(); render(); modal({title:'Import failed', cls:'bad', body:'<p>That save is damaged, so nothing was changed.</p>'}); return; }
       modal({title:'Imported', body:'<p>Save loaded.</p>'});
     });
@@ -8631,14 +8686,14 @@ try { migrateTrain(S); backfillQuest(S); } catch(e){ console.log('training metri
 try { if (S.p) detrainState(S.p); } catch(e){}
 if (S.p && !S.p.physStage) S.p.physStage = physique();
 if (S.p && !Array.isArray(S.p.bossQueue)){ S.p.bossQueue = []; S.p.keysGranted = S.p.keysGranted || 0; }
-cleanCool(S);
-rollover();
+try { cleanCool(S); rollover(); } catch(e){ console.log('day change failed', e); }
 if (S.p){ if (S.p.missRun === undefined) S.p.missRun = 0; S.p.peak = Math.max(S.p.peak || 0, S.p.level); }
 if (S.workout || S.cool) keepAwake(true);
 render();
 if (S._planNotice){ const n = S._planNotice; delete S._planNotice; save(); modal({title:'Plans Updated', body:`<p>The towel exercises were removed from Ascend. ${n > 1 ? `${n} of your plans` : 'One of your plans'} used them, so they were swapped for similar rows.</p>`}); }
 if (S._keyNotice){ const n = S._keyNotice; delete S._keyNotice; save();
   modal({title:'System Notice', cls:'gold', body:`<div class="center"><div class="big" style="color:#ff9f43">🗝 ×${n}</div><p>Boss Battles have arrived! You earned <b>${n} Boss Key${n>1?'s':''}</b> for the levels you've already reached (one every 5 levels).</p><p class="muted">Find your first boss at the top of the Gates tab.</p></div>`}); }
+if (LOAD_BAD){ const raw = LOAD_BAD; modal({title:'Save Not Readable', cls:'bad', body:'<p>Ascend couldn\'t read the save on this device, so it has started fresh.</p><p>The old save was kept. If you have a backup, import it with <b>I already have a save</b>.</p>', btns:[{label:'Save a copy', fn:() => shareText(raw, `ascend-damaged-${todayStr()}.txt`)}, {label:'OK', primary:true}]}); }
 setInterval(tick, 250);
 setInterval(() => { const before = S.quest && S.quest.date; rollover(); if (S.quest && S.quest.date !== before) render(); }, 30000);
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
@@ -8688,7 +8743,7 @@ async function installUpdate(){
   const go = $('#updGo'); if (go){ go.disabled = true; go.textContent = 'Updating…'; }
   try {
     const {html} = await freshPage();
-    if ('caches' in window) for (const k of await caches.keys()) await (await caches.open(k)).put('./index.html', new Response(html, {headers:{'Content-Type':'text/html; charset=utf-8'}}));
+    if ('caches' in window) for (const k of (await caches.keys()).filter(k => k.startsWith(DEV ? 'ascend-dev-v' : 'ascend-v'))) await (await caches.open(k)).put('./index.html', new Response(html, {headers:{'Content-Type':'text/html; charset=utf-8'}}));
   } catch(e){
     if (go){ go.disabled = false; go.textContent = 'Update'; }
     return modal({title:'Couldn\'t Update', body:'<p>The new version didn\'t finish downloading. Your current version still works. Check your connection and try again.</p>'});
