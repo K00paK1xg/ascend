@@ -71,6 +71,16 @@ nav#tabs button{flex:1;min-width:0;background:none;border:0;border-radius:0;padd
 nav#tabs button svg{width:22px;height:22px}
 nav#tabs button.on{color:var(--glow)}
 nav#tabs .dot{position:absolute;margin-left:18px;width:8px;height:8px;border-radius:50%;background:var(--bad);box-shadow:0 0 8px var(--bad)}
+#tour{position:fixed;inset:0;z-index:8;touch-action:none}
+#tour .ring{position:absolute;border:2px solid var(--glow);border-radius:16px;box-shadow:0 0 0 9999px rgba(2,4,10,.8),0 0 20px var(--glow);transition:all .25s ease-out}
+#tour .tcard{position:absolute;left:12px;right:12px;bottom:calc(74px + env(safe-area-inset-bottom));max-width:496px;margin:0 auto;padding:16px;border-radius:16px;border:1px solid var(--glow);background:#0f1e3a;box-shadow:0 8px 30px #000a}
+#tour .tcard p{margin:6px 0 14px;line-height:1.45}
+#tour .tcard h2{margin:0;font-size:18px}
+#tour .tsafe{position:absolute;top:0;height:env(safe-area-inset-top);width:0}
+body.touring nav#tabs{z-index:9;pointer-events:none}
+body.touring nav#tabs button:not(.on){opacity:.35}
+body.touring #instbar,body.touring .updbar{display:none}
+@media (prefers-reduced-motion:reduce){#tour .ring{transition:none}}
 #modal{position:fixed;inset:0;background:rgba(2,4,10,.78);display:flex;align-items:center;justify-content:center;padding:24px;z-index:10}
 #modal[hidden]{display:none}
 .mbox{width:100%;max-width:420px;max-height:88vh;overflow-y:auto;background:linear-gradient(180deg,#0f1e3a,#0a1222);border:1px solid var(--glow);border-radius:16px;padding:18px;box-shadow:0 0 40px rgba(79,209,255,.35);animation:pop .25s ease-out}
@@ -330,7 +340,7 @@ const SHOP = [
    desc:'+30 seconds of rest between sets for one boss fight. Used up when the fight starts.', where:'Use it from a boss preview.'}
 ];
 // Bonus caps: all gear, sets, pets and rings together. Consumables are one-time and sit outside the cap.
-const APP_VERSION = '3.66.0';
+const APP_VERSION = '3.67.0';
 const XP_CAP = 30, GOLD_CAP = 40, REST_CAP = 40, PACE_CAP = 15;
 const MYTHIC_LV = 100;
 const SHOPM = {}; SHOP.forEach(i => SHOPM[i.id] = i);
@@ -6092,6 +6102,7 @@ function render(){
   syncGuide();
   syncInstall();
   tick();
+  if (TOUR) return tourPlace();   // no pop-ups in the middle of the tour
   storyCheck();
   rivalCheck();
   nudgeCheck();
@@ -8049,6 +8060,7 @@ function renderLog(){
 function renderSettings(){
   const st = S.settings, p = S.p;
   return `
+  ${tourPanel()}
   <div class="panel">
     <div class="h">Player</div>
     <label style="margin-top:0" for="setname">Name</label>
@@ -8105,6 +8117,53 @@ function renderSettings(){
   <button class="full mt" data-a="checkupdate">Check for updates</button>
   <p class="muted center" style="font-size:12px">Ascend v${APP_VERSION} · works offline</p>`;
 }
+
+/* ================= APP TOUR ================= */
+// A walk through the real screens: each step opens a tab, lights up one panel and explains it. Offered to new players, and always in Settings.
+// at: the heading of the panel to light up. If it isn't there (vacation mode, for example), the first panel is used.
+let TOUR = null;   // {i: step, back: tab to open afterward}
+const tourSteps = () => [
+  {t:'status', h:'This is you', p:'Your level, rank and avatar. Workouts earn XP, and XP raises your level. Tap <b>Customize</b> to change your look.'},
+  ...(gatesOnly() ? [] : [{t:'quest', at:/^daily quest/i, h:'Daily Quest', p:'A short workout every day. Tap the buttons as you do your reps, then claim your reward before midnight. Missing a day costs some XP.'}]),
+  {t:'gates', at:/^gate selection/i, h:'Gates', p:'Guided workouts. Pick what you want to train and a rank, and Ascend builds the workout and shows you how to do each exercise.'},
+  {t:'gates', at:/^boss gate/i, h:'Bosses', p:'You get a Boss Key every 5 levels. Use it to fight a boss: a tougher workout with bigger rewards.'},
+  {t:'shop', h:'Shop', p:'Spend the gold you earn on gear, pets and items. Most gear gives a small bonus while you wear it.'},
+  {t:'log', h:'Log', p:'Your records and workout history. You can also track your weight and food here, if you want to.'},
+  {t:'settings', at:/^app tour/i, h:'Settings', p:'Change your workout level and rest times, and back up your save. You can take this tour again from here.'}
+];
+function startTour(back){
+  if (S.workout || S.cool) return modal({title:'App tour', body:`<p>Finish your ${S.workout ? 'workout' : 'cool-down'} first, then take the tour.</p>`});
+  TOUR = {i:0, back}; document.body.classList.add('touring');
+  const el = document.createElement('div'); el.id = 'tour'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'App tour'); document.body.appendChild(el);
+  tourShow();
+}
+function endTour(){
+  if (!TOUR) return; const back = TOUR.back; TOUR = null; document.body.classList.remove('touring'); const el = $('#tour'); if (el) el.remove();
+  if (back === 'gates') gatesView = 'quick';
+  A.tab({t:back}); window.scrollTo(0, 0);
+}
+function tourGo(d){ const i = TOUR.i + d; if (i >= tourSteps().length) return endTour(); TOUR.i = Math.max(0, i); tourShow(); }
+function tourShow(){
+  const L = tourSteps(), o = L[TOUR.i], last = TOUR.i === L.length - 1;
+  if (o.t === 'gates') gatesView = 'quick';
+  A.tab({t:o.t});
+  const el = $('#tour'); if (!el.firstChild) el.innerHTML = '<div class="tsafe"></div><div class="ring"></div><div class="tcard"></div>';
+  el.querySelector('.tcard').innerHTML = `<div class="row between" style="margin-bottom:6px"><span class="muted" style="font-size:12px">${TOUR.i + 1} of ${L.length}</span>${last ? '' : '<button class="sm" data-a="tourend">Skip tour</button>'}</div>
+    <div aria-live="polite"><h2>${o.h}</h2><p>${o.p}</p></div>
+    <div class="row" style="gap:8px">${TOUR.i ? '<button class="grow" data-a="tourback">Back</button>' : ''}<button class="grow primary" data-a="tournext">${last ? 'Done' : 'Next'}</button></div>`;
+  tourPlace(); el.querySelector('.primary').focus({preventScroll:true});
+}
+function tourPlace(){   // scroll the panel to the top of the screen and draw the ring around the part above the card
+  const el = $('#tour'), o = TOUR && tourSteps()[TOUR.i]; if (!el || !o || !el.firstChild) return;
+  const P = [...document.querySelectorAll('#view .panel')], q = (o.at && P.find(x => { const h = x.querySelector('.h'); return h && o.at.test(h.textContent.trim()); })) || P[0], ring = el.querySelector('.ring'); if (!q) return;
+  const safe = el.querySelector('.tsafe').offsetHeight;   // the notch
+  window.scrollTo(0, Math.max(0, q.getBoundingClientRect().top + window.scrollY - safe - 14));
+  const b = q.getBoundingClientRect(), base = el.getBoundingClientRect(), end = Math.min(b.bottom + 5, el.querySelector('.tcard').getBoundingClientRect().top - 12);
+  Object.assign(ring.style, {left:b.left - base.left - 5 + 'px', width:b.width + 10 + 'px', top:b.top - base.top - 5 + 'px', height:Math.max(40, end - b.top + 5) + 'px'});
+}
+window.addEventListener('resize', () => { if (TOUR) tourPlace(); });
+document.addEventListener('keydown', e => { if (TOUR && !MQ.length && e.key === 'Escape') endTour(); });
+const tourPanel = () => `<div class="panel"><div class="row between" style="gap:12px"><div><div class="h" style="margin:0 0 4px">App tour</div><div class="muted" style="font-size:13px">A quick look at each screen.</div></div><button class="primary" data-a="tour">Start</button></div></div>`;
 
 /* ================= ACTIONS ================= */
 let introFit = 0, introQfit = 0, introG = 'm', avCat = 'body', shopCat = 'items';
@@ -8201,8 +8260,8 @@ const A = {
     S.p.story = {n:1, read:{0:1}};
     save(); tab = 'status'; render();
     chapterScene(0);
-    if (gatesOnly()) modal({title:'System Notice', body:`<p>Welcome, <b>${esc(name)}</b>.</p><p>The first <b>Gate</b> is open. Enter whenever you're ready.</p>`, btns:[{label:'Later'}, {label:'View Gates', primary:true, fn:() => { tab='gates'; gatesView='quick'; render(); }}]});
-    else modal({title:'System Notice', body:`<p>Welcome, <b>${esc(name)}</b>.</p><p>Your first <b>Daily Quest</b> has arrived. Complete it before midnight.</p>`, btns:[{label:'View quest', primary:true, fn:() => { tab='quest'; render(); }}]});
+    if (gatesOnly()) modal({title:'System Notice', body:`<p>Welcome, <b>${esc(name)}</b>.</p><p>The first <b>Gate</b> is open. Enter whenever you're ready.</p><p>New here? A 1-minute tour shows you around.</p>`, btns:[{label:'Skip tour', fn:() => { tab='gates'; gatesView='quick'; render(); }}, {label:'Take the tour', primary:true, fn:() => startTour('gates')}]});
+    else modal({title:'System Notice', body:`<p>Welcome, <b>${esc(name)}</b>.</p><p>Your first <b>Daily Quest</b> has arrived. Complete it before midnight.</p><p>New here? A 1-minute tour shows you around.</p>`, btns:[{label:'Skip tour', fn:() => { tab='quest'; render(); }}, {label:'Take the tour', primary:true, fn:() => startTour('quest')}]});
   },
   alloc: d => { if (S.p.points > 0){ S.p.points--; S.p.stats[d.s]++; S.p.assigned[d.s] = (S.p.assigned[d.s] || 0) + 1; save(); render(); } },
   qadd: d => {
@@ -8218,6 +8277,7 @@ const A = {
       btns:[{label:'Cancel'}, {label:'Save', primary:true, fn:v => { const n = parseFloat(v); if (!isNaN(n) && n >= 0){ t.done = Math.min(questCap(t), Math.round(n*10)/10); checkSecret(); save(); render(); } }}]});
   },
   checkupdate: () => checkForUpdate(true),
+  tour: () => startTour('settings'), tournext: () => TOUR && tourGo(1), tourback: () => TOUR && tourGo(-1), tourend: () => endTour(),
   claim: () => { if (onVacation()) return; claimQuest(false); save(); render(); },
   buy: d => {
     const it = SHOPM[d.id], p = S.p; if (!it || p.gold < it.price || (gatesOnly() && ['red','blue'].includes(it.id))) return;
@@ -8485,7 +8545,7 @@ function swPeek(dir){   // put the neighbor on the side the finger is pulling fr
 document.addEventListener('touchstart', e => {
   if (SWEND) SWEND();
   if (SW && SW.on){ swClear(); } SW = null; if (e.touches.length !== 1) return;
-  const el = e.target, p = e.touches[0]; if (!el.closest || el.closest('#modal,#tabs,#instbar,.updbar')) return;
+  const el = e.target, p = e.touches[0]; if (!el.closest || el.closest('#modal,#tour,#tabs,#instbar,.updbar')) return;
   const f = document.activeElement; if (f && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName)) return;
   const row = el.closest('.scrollchips'); if (row && row.scrollWidth > row.clientWidth + 2) return;   // rows that scroll sideways keep their own swipe
   const app = inApp();
